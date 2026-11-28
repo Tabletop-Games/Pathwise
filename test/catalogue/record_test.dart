@@ -76,10 +76,14 @@ void main() {
           ).board;
           final game = GameController(decoded);
           expect(game.begin(decoded.puzzle.start), isTrue);
-          for (final cell in decoded.solution.skip(1)) {
-            expect(game.step(cell), RouteEdit.advance);
+          // Ice and portals move the route on by themselves, so the next cell
+          // to step to is the one after the route so far.
+          while (!game.complete) {
+            final before = game.length;
+            expect(game.step(decoded.solution[before]), RouteEdit.advance);
+            expect(game.length, greaterThan(before));
           }
-          expect(game.complete, isTrue);
+          expect(game.path, decoded.solution);
         },
       );
     }

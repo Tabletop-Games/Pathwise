@@ -116,31 +116,31 @@ void main() {
   group('interrupted downloads', () {
     test('a dropped connection resumes from where it stopped', () async {
       final entry = fixture.manifest.entryNumbered(2)!;
-      net.cutAfter['one.example.test'] = 1500;
+      final cut = fixture.packs[2]!.length ~/ 3;
+      net.cutAfter['one.example.test'] = cut;
       final bytes = await downloader.fetchPack(entry);
       expect(bytes, fixture.packs[2]);
-      final later = net.requests.where(
-        (r) => r.contains('@') && !r.endsWith('@0'),
-      );
+      final later = net.requests.where((r) => !r.endsWith('@0'));
       expect(later, isNotEmpty);
-      expect(later.first.endsWith('@1500'), isTrue);
+      expect(later.first.endsWith('@$cut'), isTrue);
     });
 
     test('a later attempt picks up the partial file left behind', () async {
       final entry = fixture.manifest.entryNumbered(2)!;
+      final cut = fixture.packs[2]!.length ~/ 2;
       net.statusByHost['two.example.test'] = 500;
-      net.cutAfter['one.example.test'] = 2000;
+      net.cutAfter['one.example.test'] = cut;
       await expectLater(
         downloader.fetchPack(entry),
         throwsA(isA<DownloadFailure>()),
       );
       final name = '${entry.file}.${entry.sha256.substring(0, 12)}';
-      expect((await store.readPartial(name)).length, 2000);
+      expect((await store.readPartial(name)).length, cut);
       net.requests.clear();
       net.statusByHost.clear();
       final bytes = await downloader.fetchPack(entry);
       expect(bytes, fixture.packs[2]);
-      expect(net.requests.first.endsWith('@2000'), isTrue);
+      expect(net.requests.first.endsWith('@$cut'), isTrue);
       expect(await store.readPartial(name), isEmpty);
     });
 

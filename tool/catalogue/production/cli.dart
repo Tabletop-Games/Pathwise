@@ -8,6 +8,8 @@ import 'package:pathwise/catalogue/config.dart';
 import 'package:pathwise/catalogue/manifest.dart';
 import 'package:pathwise/catalogue/record.dart';
 import 'package:pathwise/catalogue/versions.dart';
+import 'package:pathwise/logic/engine/construct.dart' show GenerationStats;
+import 'package:pathwise/logic/engine/difficulty.dart' show bandRange;
 import 'package:pathwise/logic/engine/render.dart';
 import 'package:pathwise/logic/engine/schedule.dart';
 
@@ -412,6 +414,53 @@ int inspectCommand(Map<String, String> flags) {
   } finally {
     state.close();
   }
+}
+
+/// `explain`: why candidates for one level are accepted or rejected.
+int explainCommand(Map<String, String> flags) {
+  final level = int.parse(_need(flags, 'level'));
+  final count = _int(flags, 'candidates', 200);
+  final strict = !flags.containsKey('band-window');
+  final base = campaignSpec(level);
+  final (low, high) = bandRange(base.band);
+  stdout.writeln(
+    'Level $level: ${base.band.name} ${base.archetype.name} '
+    '${base.size}x${base.size} ${mechanicLabel(base)}, style ${base.style.name}; '
+    'band ${base.band.name} is difficulty $low to $high',
+  );
+  final reasons = <String, int>{};
+  final frontier = <double>[];
+  final accepted = <int>[];
+  var milliseconds = 0;
+  for (var c = 0; c < count; c++) {
+    final stats = GenerationStats();
+    final outcome = generateCandidate(level, c, strictBand: strict, statsOut: stats);
+    milliseconds += outcome.milliseconds;
+    frontier.addAll(stats.frontier);
+    if (outcome.valid) {
+      accepted.add(c);
+      reasons.update('accepted', (n) => n + 1, ifAbsent: () => 1);
+    } else {
+      reasons.update(outcome.primary, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
+  final sorted = reasons.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  for (final entry in sorted) {
+    stdout.writeln('  ${entry.key.padRight(26)} ${entry.value}');
+  }
+  if (frontier.isNotEmpty) {
+    frontier.sort();
+    String q(double f) => frontier[((frontier.length - 1) * f).round()].toStringAsFixed(1);
+    stdout.writeln(
+      '  difficulty at the logic frontier: min ${q(0)}, median ${q(.5)}, max ${q(1)}',
+    );
+  }
+  stdout.writeln(
+    '  ${(milliseconds / count).toStringAsFixed(0)} ms per candidate; '
+    'accepted candidates: ${accepted.take(10).join(', ')}',
+  );
+  return accepted.isEmpty ? 1 : 0;
 }
 
 /// `bench`: candidate throughput at several worker counts.

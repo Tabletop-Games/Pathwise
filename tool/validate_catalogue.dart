@@ -21,6 +21,7 @@ Produce (a directory holds accepted levels, resumable and extendable)
   validate_catalogue stop    --dir DIR
   validate_catalogue status  --dir DIR
   validate_catalogue inspect --dir DIR (--level N | --unresolved)
+  validate_catalogue explain --level N [--candidates 200] [--band-window]
   validate_catalogue bench   [--workers 1,4,6,8,10] [--levels 240]
                              [--first 1] [--last 100000]
 
@@ -120,6 +121,8 @@ Future<void> main(List<String> args) async {
         exit(inspectCommand(flags));
       case 'bench':
         exit(await benchCommand(flags, identity));
+      case 'explain':
+        exit(explainCommand(flags));
       case 'export':
         exit(exportCommand(flags));
       case 'keygen':

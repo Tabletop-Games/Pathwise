@@ -157,10 +157,11 @@ CandidateOutcome generateCandidate(
   bool strictBand = true,
   bool play = true,
   PuzzleSpec Function(int level)? schedule,
+  GenerationStats? statsOut,
 }) {
   final base = (schedule ?? campaignSpec)(level);
   final spec = candidateSpec(base, candidate);
-  final stats = GenerationStats();
+  final stats = statsOut ?? GenerationStats();
   final watch = Stopwatch()..start();
   final reasons = <String>[];
   VerifiedPuzzle? board;
