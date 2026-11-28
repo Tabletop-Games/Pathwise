@@ -1,0 +1,31 @@
+{
+  "channel": "production",
+  "trustedKeys": [
+    {
+      "id": "2026-a",
+      "publicKey": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "manifest": {
+    "package": "pathwise-catalogue-manifest",
+    "version": "1",
+    "tag": "latest"
+  },
+  "mirrors": [
+    {
+      "name": "jsdelivr",
+      "manifestUrl": "https://cdn.jsdelivr.net/npm/{package}@{version}/{file}",
+      "packUrl": "https://cdn.jsdelivr.net/npm/{package}@{version}/packs/{file}"
+    },
+    {
+      "name": "unpkg",
+      "manifestUrl": "https://unpkg.com/{package}@{version}/{file}",
+      "packUrl": "https://unpkg.com/{package}@{version}/packs/{file}"
+    },
+    {
+      "name": "github-releases",
+      "manifestUrl": "https://github.com/OWNER/REPO/releases/latest/download/{file}",
+      "packUrl": "https://github.com/OWNER/REPO/releases/download/{tag}/{file}"
+    }
+  ]
+}

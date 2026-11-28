@@ -14,7 +14,7 @@ The app tries these in order and falls over to the next on any failure (network 
 | 2 | UNPKG | `https://unpkg.com/<package>@<version>/packs/<file>` |
 | 3 | GitHub Releases | `https://github.com/<owner>/<repo>/releases/download/<tag>/<file>` |
 
-The templates are data in `assets/catalogue/config.json`, written by `validate_catalogue bundle`. Nothing in the code names a production host or package: change the configuration and the app uses other mirrors. Every pack template must contain `{file}` and pin `{version}` or `{tag}`, must be `https`, and must not contain `latest`; the configuration refuses to load otherwise.
+The templates are data in `assets/catalogue/config.json`, written by `validate_catalogue bundle` (`config/catalogue.example.json` shows the shape; replace `OWNER/REPO`, the package name and the key). Nothing in the code names a production host or package: change the configuration and the app uses other mirrors. Every pack template must contain `{file}` and pin `{version}` or `{tag}`, must be `https`, and must not contain `latest`; the configuration refuses to load otherwise.
 
 A partly downloaded pack carries over to the next mirror. Packs are immutable, so the bytes are the same everywhere, and the download resumes with an HTTP `Range` request where the mirror honours it and starts again where it does not. The SHA-256 in the signed manifest decides whether the result is accepted.
 

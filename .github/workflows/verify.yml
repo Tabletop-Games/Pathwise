@@ -56,6 +56,10 @@ jobs:
           if git grep -l -I -E -- '-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,}|AIza[A-Za-z0-9_-]{35}'; then
             exit 1
           fi
+          # The catalogue signing seed is 64 hex digits in a file named signing.key.
+          if git ls-files | grep -E '(^|/)signing\.key$'; then
+            exit 1
+          fi
   android:
     name: Verify minified Android release
     runs-on: ubuntu-latest
