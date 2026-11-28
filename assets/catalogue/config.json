@@ -1,0 +1,31 @@
+{
+  "channel": "production",
+  "trustedKeys": [
+    {
+      "id": "2026-a",
+      "publicKey": "7794d5d7dade24a084f19b7c09eca9d71f921558f2bd05d8e7b29108ad85e740"
+    }
+  ],
+  "manifest": {
+    "package": "@tabletop-games/pathwise-catalogue",
+    "version": "1",
+    "tag": "latest"
+  },
+  "mirrors": [
+    {
+      "name": "jsdelivr",
+      "manifestUrl": "https://cdn.jsdelivr.net/npm/{package}@{version}/{file}",
+      "packUrl": "https://cdn.jsdelivr.net/npm/{package}@{version}/packs/{file}"
+    },
+    {
+      "name": "unpkg",
+      "manifestUrl": "https://unpkg.com/{package}@{version}/{file}",
+      "packUrl": "https://unpkg.com/{package}@{version}/packs/{file}"
+    },
+    {
+      "name": "github-releases",
+      "manifestUrl": "https://github.com/Tabletop-Games/Pathwise/releases/latest/download/{file}",
+      "packUrl": "https://github.com/Tabletop-Games/Pathwise/releases/download/{tag}/{file}"
+    }
+  ]
+}
