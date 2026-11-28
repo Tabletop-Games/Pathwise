@@ -67,5 +67,6 @@ jobs:
         continue-on-error: true
         run: |
           echo "=====LAB-BEGIN====="
-          dart run tool/puzzle_lab.dart levels 9632,6437,874270,100000 2>&1
+          dart run tool/puzzle_lab.dart levels 9632,6437,874270,100000
+          dart run tool/puzzle_lab.dart campaign 4000 150 3 quiet 2>&1 | grep -v '^frontier' 2>&1
           echo "=====LAB-END====="

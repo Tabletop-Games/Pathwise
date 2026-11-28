@@ -236,7 +236,9 @@ PuzzleSpec campaignSpec(int level) {
   final count = level >= 261 && rng.chance(30) ? 3 : 2;
   final chosen = pool.take(math.min(count, pool.length)).toSet();
   return spec(
-    archetype: Archetype.mixed,
+    archetype: chosen.contains('walls') && rng.chance(60)
+        ? rng.pick(_wallArchetypes)
+        : Archetype.mixed,
     walls: chosen.contains('walls'),
     ice: chosen.contains('ice'),
     gate: chosen.contains('gate'),

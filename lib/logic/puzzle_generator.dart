@@ -57,10 +57,16 @@ VerifiedPuzzle? _search(
 ) {
   Accepted? best;
   var found = 0;
-  for (var index = 0; index < attempts; index++) {
+  var spent = 0;
+  // An attempt that fails before the solver runs (walls with no route, a
+  // skeleton with too many dead ends) costs almost nothing, so it does not use
+  // up the budget. The cap keeps the loop finite.
+  for (var index = 0; index < attempts * 8 && spent < attempts; index++) {
     stats.attempts++;
     final rng = PuzzleRandom(puzzleSeed('${spec.key}#$index'));
+    final before = stats.solverCalls;
     final candidate = attempt(spec, rng, stats);
+    if (stats.solverCalls != before) spent++;
     if (candidate == null) continue;
     stats.accepted++;
     found++;
