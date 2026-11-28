@@ -54,8 +54,11 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --no-pub
 flutter test --no-pub
 dart run tool/economy_simulation.dart
-dart run tool/validate_catalogue.dart
+dart run tool/validate_catalogue.dart run --dir build/validation --levels 1-1000 --workers 3 --restart
+dart run tool/validate_catalogue.dart modes
 ```
+
+The release validation of levels 1–100,000 runs locally with a compiled validator; see [catalogue-validation.md](catalogue-validation.md).
 
 CI (`.github/workflows/verify.yml`) runs these plus the credential-pattern scan, the Android debug build, the minified release APK and AAB, bundle validation and the R8 checks described in [release.md](release.md). Analyzer infos fail the build. The enforced lints are `prefer_relative_imports` and `directives_ordering`.
 
@@ -81,7 +84,7 @@ Use named, seeded fixtures, fake clocks and fake services. Do not make real netw
 | --- | --- |
 | `tool/economy_simulation.dart` | Seeded economy scenarios (run in CI) |
 | `tool/journey_economy.dart` | Campaign reward estimate |
-| `tool/validate_catalogue.dart` | Generates, certifies, logic-solves and plays boards, and checks for duplicates (first 1,000 levels by default; options for 10,000+, sampled high levels, Daily and Time Attack) |
+| `tool/validate_catalogue.dart`, `tool/validate.sh` | Standalone parallel catalogue validator: any level range, checkpoints and resume, engine identity, duplicate index, latency breakdowns, throughput benchmark ([catalogue-validation.md](catalogue-validation.md)) |
 | `tool/benchmark_puzzles.dart` | Generation latency by band and size on the host |
 | `tool/puzzle_lab.dart` | Prints generated boards with their measurements; `grid` mode sweeps band, size and archetype |
 | `tool/compare_generators.dart` | Judges two generators' boards with the same tools |

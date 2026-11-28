@@ -171,11 +171,17 @@ Measure with `dart run tool/benchmark_puzzles.dart`. The timings depend on the h
 ## Validation
 
 - `flutter test` covers the rules, the solver against the independent reference, soundness of the logic engine on random boards, every archetype, determinism, scheduling and the service.
-- `dart run tool/validate_catalogue.dart` generates, certifies, solves by logic, plays through the controller, hints to the end and checks symmetric duplicates for the first 1,000 levels. CI runs it. It also takes `--first/--count/--step`, `--sample N --max M` for high levels, and `--daily`/`--attack`.
-- The "Extended puzzle validation" workflow runs 10,000 consecutive levels in eight shards, 400 sampled levels up to 1,000,000, 120 daily sets and 40 timed runs.
+- `tool/validate_catalogue.dart` is the catalogue validator. CI runs it on levels 1–1,000 and on 30 days of Daily and 10 Time Attack runs. The release acceptance target is levels 1–100,000 with zero failures, fallbacks, emergency boards, missing profiles and repeated boards. It runs on a developer machine; commands, criteria and file formats are in [catalogue-validation.md](catalogue-validation.md).
+- The "Extended puzzle validation" workflow runs the same validator over 1–100,000 in ten shards on GitHub runners.
 - `dart run tool/compare_generators.dart` measures two generators with the same tools.
 
 A passing validation proves the boards are certified and varied. It does not prove they are fun. Play representative boards on a device before changing difficulty rules.
+
+### Fallbacks, variants and repeats
+
+- A **fallback** makes a request easier (a lower band, dropped mechanics) or, last, numbers every cell. It is recorded in `PuzzleProfile.fallback` and the release target is zero.
+- A **variant** keeps the band, size and mechanics and changes how the board is built: another checkpoint style, then another wall archetype. `PuzzleProfile.variant` records it, and the validator reports its rate separately. Variants are tried before any fallback.
+- A **repeat** is a level whose board equals another's up to rotation or reflection. The generator cannot see other levels, so the validator finds repeats and `emit-salts` writes `level_salts.dart`, which gives each repeating level a different seed. Salts apply only to validated levels; every other level is generated directly from its number. Regenerate the table after any engine change.
 
 ## Hints
 
