@@ -22,6 +22,11 @@ void main(List<String> args) {
         for (var i = 0; i < count; i++) campaignSpec(first + i * step),
       ];
       run(specs, detail: detail, quiet: args.length > 4 && args[4] == 'quiet');
+    case 'levels':
+      run(
+        [for (final level in args[1].split(',')) campaignSpec(int.parse(level))],
+        detail: false,
+      );
     case 'modes':
       final specs = <PuzzleSpec>[
         for (var day = 0; day < 14; day++)
