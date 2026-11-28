@@ -1,0 +1,79 @@
+name: Extended puzzle validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/puzzle-engine-2]
+    paths: ['.github/workflows/validate-extended.yml']
+permissions:
+  contents: read
+jobs:
+  consecutive:
+    name: Levels ${{ matrix.first }}–${{ matrix.last }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {first: 1, last: 1250}
+          - {first: 1251, last: 2500}
+          - {first: 2501, last: 3750}
+          - {first: 3751, last: 5000}
+          - {first: 5001, last: 6250}
+          - {first: 6251, last: 7500}
+          - {first: 7501, last: 8750}
+          - {first: 8751, last: 10000}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/flutter
+            ~/.pub-cache
+          key: flutter-${{ runner.os }}-3.50.1-${{ hashFiles('pubspec.lock') }}
+      - name: Install Flutter
+        run: |
+          if [ ! -x "$RUNNER_TEMP/flutter/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          fi
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - name: Validate
+        run: |
+          echo "=====VALIDATE-BEGIN"
+          dart run tool/validate_catalogue.dart --first ${{ matrix.first }} --count 1250 --verify-every 5 --fingerprints 1
+          echo "=====VALIDATE-END"
+  sampled:
+    name: High levels, daily and timed boards
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/flutter
+            ~/.pub-cache
+          key: flutter-${{ runner.os }}-3.50.1-${{ hashFiles('pubspec.lock') }}
+      - name: Install Flutter
+        run: |
+          if [ ! -x "$RUNNER_TEMP/flutter/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          fi
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - name: Levels up to 1,000,000
+        run: |
+          echo "=====SAMPLE-BEGIN"
+          dart run tool/validate_catalogue.dart --sample 400 --max 1000000 --verify-every 1
+          echo "=====SAMPLE-END"
+      - name: Daily and timed boards
+        run: |
+          echo "=====MODES-BEGIN"
+          dart run tool/validate_catalogue.dart --count 0 --daily 120 --attack 40
+          echo "=====MODES-END"
+      - name: Benchmark
+        run: |
+          echo "=====BENCH-BEGIN"
+          dart run tool/benchmark_puzzles.dart 10
+          echo "=====BENCH-END"

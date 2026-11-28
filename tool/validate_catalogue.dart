@@ -100,6 +100,8 @@ class _Options {
           attack = value;
         case '--verify-every':
           verifyEvery = value;
+        case '--fingerprints':
+          fingerprints = value != 0;
         default:
           throw ArgumentError('Unknown option ${args[i]}');
       }
@@ -114,6 +116,7 @@ class _Options {
   int daily = 0;
   int attack = 0;
   int verifyEvery = 4;
+  bool fingerprints = false;
 }
 
 class _Report {
@@ -174,7 +177,12 @@ class _Report {
   }
 }
 
-void check(_Report report, PuzzleSpec spec, {required bool verify}) {
+void check(
+  _Report report,
+  PuzzleSpec spec, {
+  required bool verify,
+  bool emit = false,
+}) {
   final id = spec.id;
   void fail(String message) => report.failures.add('$id: $message');
   final watch = Stopwatch()..start();
@@ -289,6 +297,7 @@ void check(_Report report, PuzzleSpec spec, {required bool verify}) {
   }
 
   final signature = canonicalBoard(puzzle);
+  if (emit) stdout.writeln('FP $id ${puzzleSeed(signature)} ${profile.band.name} ${profile.archetype.name} ${puzzle.size} ${puzzle.checkpoints.length} ${puzzle.walls.length} ${puzzle.iceTiles.length} ${puzzle.gate != null ? 1 : 0} ${puzzle.portal != null ? 1 : 0} ${profile.difficulty.toStringAsFixed(1)} ${profile.fallback} ${watch.elapsedMilliseconds}');
   final earlier = report.canonical[signature];
   if (earlier != null) {
     report.duplicates.add('$earlier / $id');
