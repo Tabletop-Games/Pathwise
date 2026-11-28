@@ -33,8 +33,10 @@ final class PuzzleCancelled implements Exception {
 }
 
 /// Builds one board. Tests replace it with a fake.
-typedef PuzzleBuilder =
-    Future<VerifiedPuzzle> Function(PuzzleSpec spec, CancelToken token);
+typedef PuzzleBuilder = Future<VerifiedPuzzle> Function(
+  PuzzleSpec spec,
+  CancelToken token,
+);
 
 /// Generates boards off the UI isolate, remembers the ones already built and
 /// merges duplicate requests.

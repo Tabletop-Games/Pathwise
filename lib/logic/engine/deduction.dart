@@ -662,15 +662,11 @@ class _Engine {
 
   /// Assumes the undecided edge [e] both ways on a copy of [s]. The
   /// assumption that breaks a rule decides the edge the other way.
-  _Hit? probeEdge(
-    _State s,
-    _State scratch,
-    int e, {
-    required bool counting,
-  }) {
+  _Hit? probeEdge(_State s, _State scratch, int e, {required bool counting}) {
     scratch.copyFrom(s);
     scratch.assign(e, 1);
-    final ifIn = propagate(scratch, null) ?? detect(scratch, counting: counting);
+    final ifIn =
+        propagate(scratch, null) ?? detect(scratch, counting: counting);
     scratch.copyFrom(s);
     scratch.assign(e, 2);
     final ifOut =

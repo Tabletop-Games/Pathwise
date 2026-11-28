@@ -68,9 +68,7 @@ List<int> sizesFor(DifficultyBand band, Archetype archetype) {
           ? const [6, 7]
           : const [5, 6, 7],
     DifficultyBand.expert =>
-      roomy || archetype == Archetype.bottleneck
-          ? const [7]
-          : const [6, 7],
+      roomy || archetype == Archetype.bottleneck ? const [7] : const [6, 7],
     DifficultyBand.master => const [7],
   };
 }
@@ -146,7 +144,8 @@ PuzzleSpec campaignSpec(int level) {
   }
 
   PuzzleSpec single(String mechanic) => switch (mechanic) {
-    'walls' when band.index >= DifficultyBand.expert.index && level >= iceIntro =>
+    'walls'
+        when band.index >= DifficultyBand.expert.index && level >= iceIntro =>
       spec(archetype: Archetype.mixed, walls: true, ice: true),
     'walls' => spec(archetype: rng.pick(_wallArchetypes), walls: true),
     'ice' => spec(archetype: Archetype.directional, ice: true),

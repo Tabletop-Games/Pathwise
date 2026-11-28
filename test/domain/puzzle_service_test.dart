@@ -48,20 +48,23 @@ void main() {
     expect(held.specs, ['campaign/2']);
   });
 
-  test('the cache is bounded and evicts the least recently used board', () async {
-    final service = PuzzleService(
-      capacity: 2,
-      builder: (spec, token) async => fake(spec),
-    );
-    await service.load(specFor(1));
-    await service.load(specFor(2));
-    await service.load(specFor(1));
-    await service.load(specFor(3));
-    expect(service.cached, 2);
-    expect(service.has(specFor(1)), isTrue);
-    expect(service.has(specFor(2)), isFalse);
-    expect(service.has(specFor(3)), isTrue);
-  });
+  test(
+    'the cache is bounded and evicts the least recently used board',
+    () async {
+      final service = PuzzleService(
+        capacity: 2,
+        builder: (spec, token) async => fake(spec),
+      );
+      await service.load(specFor(1));
+      await service.load(specFor(2));
+      await service.load(specFor(1));
+      await service.load(specFor(3));
+      expect(service.cached, 2);
+      expect(service.has(specFor(1)), isTrue);
+      expect(service.has(specFor(2)), isFalse);
+      expect(service.has(specFor(3)), isTrue);
+    },
+  );
 
   test('only one prefetch runs and a load never waits behind it', () async {
     final held = Held();
@@ -84,17 +87,20 @@ void main() {
     expect(service.has(specFor(6)), isTrue);
   });
 
-  test('retain cancels unwanted prefetches but never a build someone awaits', () async {
-    final held = Held();
-    final service = PuzzleService(builder: held.build);
-    service.prefetch(specFor(5));
-    final wanted = service.load(specFor(7));
-    service.retain([specFor(8)]);
-    expect(held.tokens['campaign/5']!.cancelled, isTrue);
-    expect(held.tokens['campaign/7']!.cancelled, isFalse);
-    held.finish(7);
-    await wanted;
-  });
+  test(
+    'retain cancels unwanted prefetches but never a build someone awaits',
+    () async {
+      final held = Held();
+      final service = PuzzleService(builder: held.build);
+      service.prefetch(specFor(5));
+      final wanted = service.load(specFor(7));
+      service.retain([specFor(8)]);
+      expect(held.tokens['campaign/5']!.cancelled, isTrue);
+      expect(held.tokens['campaign/7']!.cancelled, isFalse);
+      held.finish(7);
+      await wanted;
+    },
+  );
 
   test('a prefetch that becomes wanted is promoted, not rebuilt', () async {
     final held = Held();

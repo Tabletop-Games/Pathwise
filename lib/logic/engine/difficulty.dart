@@ -29,12 +29,14 @@ double logicDifficulty(DeductionResult result) {
     } else if (tier >= 3) {
       deep += entry.value;
     } else {
-      local += entry.value * switch (entry.key) {
-        'portal_link' => 0.0,
-        'forced_degree' || 'saturated_cell' => 0.1,
-        'ice_straight' => 0.3,
-        _ => 0.8,
-      };
+      local +=
+          entry.value *
+          switch (entry.key) {
+            'portal_link' => 0.0,
+            'forced_degree' || 'saturated_cell' => 0.1,
+            'ice_straight' => 0.3,
+            _ => 0.8,
+          };
     }
   }
   local += result.depth * 0.4;

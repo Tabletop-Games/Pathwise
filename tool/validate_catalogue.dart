@@ -32,11 +32,16 @@ void main(List<String> args) {
   final levels = options.sample > 0
       ? _sampledLevels(options.sample, options.max)
       : [
-          for (var i = 0; i < options.count; i++) options.first + i * options.step,
+          for (var i = 0; i < options.count; i++)
+            options.first + i * options.step,
         ];
   var index = 0;
   for (final level in levels) {
-    check(report, campaignSpec(level), verify: index++ % options.verifyEvery == 0);
+    check(
+      report,
+      campaignSpec(level),
+      verify: index++ % options.verifyEvery == 0,
+    );
   }
   final days = options.daily;
   for (var day = 0; day < days; day++) {

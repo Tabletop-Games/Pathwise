@@ -59,10 +59,17 @@ void main() {
     });
 
     test('a hand-built board with no profile uses a size estimate', () {
-      final plain = VerifiedPuzzle(
-        Puzzle(3, [0, 8]),
-        const [0, 1, 2, 5, 4, 3, 6, 7, 8],
-      );
+      final plain = VerifiedPuzzle(Puzzle(3, [0, 8]), const [
+        0,
+        1,
+        2,
+        5,
+        4,
+        3,
+        6,
+        7,
+        8,
+      ]);
       final thresholds = starThresholdsForBoard(plain);
       expect(thresholds.multiplier, inInclusiveRange(1.0, 4.0));
       expect(thresholds.threeStarMs, greaterThanOrEqualTo(baselineThreeStarMs));

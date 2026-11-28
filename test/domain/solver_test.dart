@@ -17,14 +17,11 @@ void main() {
       final actual = solve(puzzle);
       expect(actual.count, expected, reason: checkpoints.join(' → '));
       expect(actual.unique, expected == 1);
-      expect(
-        actual.status,
-        switch (expected) {
-          0 => SolveStatus.none,
-          1 => SolveStatus.unique,
-          _ => SolveStatus.multiple,
-        },
-      );
+      expect(actual.status, switch (expected) {
+        0 => SolveStatus.none,
+        1 => SolveStatus.unique,
+        _ => SolveStatus.multiple,
+      });
     }
 
     for (final start in cells) {
@@ -83,14 +80,17 @@ void main() {
     expect(withWalls, greaterThan(100));
   });
 
-  test('parity pruning stays sound when a portal joins cells of one colour', () {
-    // Cells 0 and 2 have the same colour, so a route that jumps between them
-    // breaks the usual alternation of colours.
-    final puzzle = Puzzle(3, [4, 8], portal: (0, 2));
-    final expected = referenceCount(puzzle, limit: 5);
-    final actual = solve(puzzle, limit: 5);
-    expect(actual.count, expected);
-  });
+  test(
+    'parity pruning stays sound when a portal joins cells of one colour',
+    () {
+      // Cells 0 and 2 have the same colour, so a route that jumps between them
+      // breaks the usual alternation of colours.
+      final puzzle = Puzzle(3, [4, 8], portal: (0, 2));
+      final expected = referenceCount(puzzle, limit: 5);
+      final actual = solve(puzzle, limit: 5);
+      expect(actual.count, expected);
+    },
+  );
 
   test('an incomplete search is never a certificate', () {
     final puzzle = Puzzle(3, [0, 8]);
@@ -110,10 +110,13 @@ void main() {
     final resumed = solve(puzzle, prefix: prefix);
     expect(resumed.unique, isTrue);
     expect(resumed.first, route);
-    final wrong = [route.first, ...[
-      for (final cell in puzzle.movesFrom(route.first))
-        if (cell != route[1]) cell,
-    ].take(1)];
+    final wrong = [
+      route.first,
+      ...[
+        for (final cell in puzzle.movesFrom(route.first))
+          if (cell != route[1]) cell,
+      ].take(1),
+    ];
     final refuted = solve(puzzle, prefix: wrong);
     expect(refuted.status, SolveStatus.none);
     expect(refuted.deepest, greaterThanOrEqualTo(2));

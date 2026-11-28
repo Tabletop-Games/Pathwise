@@ -93,11 +93,7 @@ List<PuzzleSpec> gridSpecs(int seeds) {
   return specs;
 }
 
-void run(
-  List<PuzzleSpec> specs, {
-  required bool detail,
-  bool quiet = false,
-}) {
+void run(List<PuzzleSpec> specs, {required bool detail, bool quiet = false}) {
   final byBand = <String, List<double>>{};
   final fallbackBy = <String, List<int>>{};
   final frontier = <String, List<double>>{};
@@ -121,7 +117,11 @@ void run(
     total++;
     times.add(watch.elapsedMilliseconds);
     for (final entry in stats.phases.entries) {
-      phaseTotals.update(entry.key, (v) => v + entry.value, ifAbsent: () => entry.value);
+      phaseTotals.update(
+        entry.key,
+        (v) => v + entry.value,
+        ifAbsent: () => entry.value,
+      );
     }
     frontier
         .putIfAbsent('${spec.size}/${spec.archetype.name}', () => [])

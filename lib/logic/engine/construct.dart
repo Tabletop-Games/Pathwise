@@ -620,13 +620,12 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
     var keep = !proof.unique;
     if (!keep) {
       stats.deduceCalls++;
-      keep =
-          !deduce(
-            puzzle,
-            maxTier: cap,
-            trace: false,
-            deepBudget: _trialBudget,
-          ).solved;
+      keep = !deduce(
+        puzzle,
+        maxTier: cap,
+        trace: false,
+        deepBudget: _trialBudget,
+      ).solved;
     }
     if (keep) {
       b.clues.add(cell);
@@ -638,7 +637,12 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   stats.phase('relevance');
   // Drop mechanic parts that do not change how the board is solved.
   stats.deduceCalls++;
-  var full = deduce(b.puzzle(), maxTier: cap, trace: false, deepBudget: _trialBudget);
+  var full = deduce(
+    b.puzzle(),
+    maxTier: cap,
+    trace: false,
+    deepBudget: _trialBudget,
+  );
   if (!full.solved) {
     stats.reject('lost_logic');
     return null;
@@ -654,11 +658,21 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   };
   final ceiling = low + (math.min(high, 100) - low) * fraction;
   stats.deduceCalls++;
-  full = deduce(b.puzzle(), maxTier: cap, trace: false, deepBudget: _trialBudget);
+  full = deduce(
+    b.puzzle(),
+    maxTier: cap,
+    trace: false,
+    deepBudget: _trialBudget,
+  );
   while (logicDifficulty(full) > ceiling && removed.isNotEmpty) {
     b.clues.add(removed.removeLast());
     stats.deduceCalls++;
-    full = deduce(b.puzzle(), maxTier: cap, trace: false, deepBudget: _trialBudget);
+    full = deduce(
+      b.puzzle(),
+      maxTier: cap,
+      trace: false,
+      deepBudget: _trialBudget,
+    );
   }
   if (!full.solved) {
     stats.reject('lost_logic');
@@ -797,7 +811,12 @@ void _dropRedundant(
     }
     if (changed) {
       stats.deduceCalls++;
-      baseline = deduce(b.puzzle(), maxTier: cap, trace: false, deepBudget: _trialBudget);
+      baseline = deduce(
+        b.puzzle(),
+        maxTier: cap,
+        trace: false,
+        deepBudget: _trialBudget,
+      );
     }
   }
 }

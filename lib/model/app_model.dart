@@ -1776,7 +1776,8 @@ class AppModel extends ChangeNotifier
       _puzzles.retain([spec, if (following != null) following.spec]);
       final board = await (_loader?.call(spec) ?? _puzzles.load(spec));
       if (_disposed || request != _request) return;
-      if (_loader == null && following != null) _puzzles.prefetch(following.spec);
+      if (_loader == null && following != null)
+        _puzzles.prefetch(following.spec);
       final game = GameController(board);
       _game = game;
       if (id.mode != PlayMode.attack) {

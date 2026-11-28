@@ -9,9 +9,7 @@ int referenceCount(Puzzle puzzle, {int limit = 3}) {
   final n = puzzle.size;
   final area = n * n;
   final checkpoints = puzzle.checkpoints;
-  final walls = {
-    for (final (a, b) in puzzle.walls) a < b ? '$a-$b' : '$b-$a',
-  };
+  final walls = {for (final (a, b) in puzzle.walls) a < b ? '$a-$b' : '$b-$a'};
   final ice = puzzle.iceTiles;
   final gate = puzzle.gate;
   final portal = puzzle.portal;
@@ -67,7 +65,12 @@ int referenceCount(Puzzle puzzle, {int limit = 3}) {
     final tip = path.last;
     final row = tip ~/ n;
     final column = tip % n;
-    for (final (rowStep, columnStep) in const [(-1, 0), (1, 0), (0, -1), (0, 1)]) {
+    for (final (rowStep, columnStep) in const [
+      (-1, 0),
+      (1, 0),
+      (0, -1),
+      (0, 1),
+    ]) {
       final r = row + rowStep;
       final c = column + columnStep;
       if (r < 0 || r >= n || c < 0 || c >= n) continue;

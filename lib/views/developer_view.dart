@@ -374,13 +374,15 @@ class _DeveloperViewState extends State<DeveloperView> {
                           onPressed: _busy
                               ? null
                               : () {
-                            final seed = int.tryParse(_seedInput.text.trim());
-                            if (seed == null) {
-                              _setStatus('Enter a numeric seed.');
-                              return;
-                            }
-                            _generate(seed);
-                          },
+                                  final seed = int.tryParse(
+                                    _seedInput.text.trim(),
+                                  );
+                                  if (seed == null) {
+                                    _setStatus('Enter a numeric seed.');
+                                    return;
+                                  }
+                                  _generate(seed);
+                                },
                           child: const Text('Generate'),
                         ),
                       ],

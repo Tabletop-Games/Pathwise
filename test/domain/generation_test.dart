@@ -78,16 +78,77 @@ void expectCertified(PuzzleSpec spec, VerifiedPuzzle board) {
 void main() {
   group('boards for every archetype are certified', () {
     final specs = [
-      spec('open', size: 5, band: DifficultyBand.easy, archetype: Archetype.openOrder),
-      spec('corridors', size: 6, band: DifficultyBand.advanced, archetype: Archetype.corridors, walls: true),
-      spec('chambers', size: 6, band: DifficultyBand.intermediate, archetype: Archetype.chambers, walls: true),
-      spec('bottleneck', size: 5, band: DifficultyBand.intermediate, archetype: Archetype.bottleneck, walls: true),
-      spec('interlock', size: 6, band: DifficultyBand.intermediate, archetype: Archetype.interlock, walls: true),
-      spec('ice', size: 5, band: DifficultyBand.intermediate, archetype: Archetype.directional, ice: true),
-      spec('gate', size: 5, band: DifficultyBand.intermediate, archetype: Archetype.keyed, gate: true),
-      spec('portal', size: 5, band: DifficultyBand.easy, archetype: Archetype.wormhole, portal: true),
-      spec('split', size: 6, band: DifficultyBand.intermediate, archetype: Archetype.wormhole, walls: true, portal: true),
-      spec('mixed', size: 6, band: DifficultyBand.advanced, archetype: Archetype.mixed, walls: true, ice: true),
+      spec(
+        'open',
+        size: 5,
+        band: DifficultyBand.easy,
+        archetype: Archetype.openOrder,
+      ),
+      spec(
+        'corridors',
+        size: 6,
+        band: DifficultyBand.advanced,
+        archetype: Archetype.corridors,
+        walls: true,
+      ),
+      spec(
+        'chambers',
+        size: 6,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.chambers,
+        walls: true,
+      ),
+      spec(
+        'bottleneck',
+        size: 5,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.bottleneck,
+        walls: true,
+      ),
+      spec(
+        'interlock',
+        size: 6,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.interlock,
+        walls: true,
+      ),
+      spec(
+        'ice',
+        size: 5,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.directional,
+        ice: true,
+      ),
+      spec(
+        'gate',
+        size: 5,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.keyed,
+        gate: true,
+      ),
+      spec(
+        'portal',
+        size: 5,
+        band: DifficultyBand.easy,
+        archetype: Archetype.wormhole,
+        portal: true,
+      ),
+      spec(
+        'split',
+        size: 6,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.wormhole,
+        walls: true,
+        portal: true,
+      ),
+      spec(
+        'mixed',
+        size: 6,
+        band: DifficultyBand.advanced,
+        archetype: Archetype.mixed,
+        walls: true,
+        ice: true,
+      ),
     ];
     for (final entry in specs) {
       test(entry.id, () {
@@ -112,12 +173,20 @@ void main() {
 
   test('walls are structural: every surviving formation matters', () {
     final board = boardFor(
-      spec('corridors', size: 6, band: DifficultyBand.advanced, archetype: Archetype.corridors, walls: true),
+      spec(
+        'corridors',
+        size: 6,
+        band: DifficultyBand.advanced,
+        archetype: Archetype.corridors,
+        walls: true,
+      ),
     );
     final walls = board.profile!.formations.where((f) => f.kind == 'wall');
     expect(walls, isNotEmpty);
     expect(
-      walls.any((f) => f.cells >= 5 || f.shape == 'stagger' || f.shape == 'partition'),
+      walls.any(
+        (f) => f.cells >= 5 || f.shape == 'stagger' || f.shape == 'partition',
+      ),
       isTrue,
     );
     for (final f in walls) {
@@ -127,7 +196,14 @@ void main() {
 
   test('a split board is joined only by its portal', () {
     final board = boardFor(
-      spec('split', size: 6, band: DifficultyBand.intermediate, archetype: Archetype.wormhole, walls: true, portal: true),
+      spec(
+        'split',
+        size: 6,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.wormhole,
+        walls: true,
+        portal: true,
+      ),
     );
     final puzzle = board.puzzle;
     final (a, b) = puzzle.portal!;
@@ -138,9 +214,22 @@ void main() {
   });
 
   test('generation is deterministic and independent of earlier boards', () {
-    final one = spec('same', size: 5, band: DifficultyBand.intermediate, archetype: Archetype.corridors, walls: true);
+    final one = spec(
+      'same',
+      size: 5,
+      band: DifficultyBand.intermediate,
+      archetype: Archetype.corridors,
+      walls: true,
+    );
     final a = generatePuzzle(one);
-    generatePuzzle(spec('other', size: 4, band: DifficultyBand.easy, archetype: Archetype.openOrder));
+    generatePuzzle(
+      spec(
+        'other',
+        size: 4,
+        band: DifficultyBand.easy,
+        archetype: Archetype.openOrder,
+      ),
+    );
     final b = generatePuzzle(one);
     expect(b.puzzle.checkpoints, a.puzzle.checkpoints);
     expect(b.puzzle.walls, a.puzzle.walls);
@@ -149,7 +238,13 @@ void main() {
     expect(b.profile!.techniques, a.profile!.techniques);
     expect(b.profile!.expectedSolveMs, a.profile!.expectedSolveMs);
     final other = generatePuzzle(
-      spec('same2', size: 5, band: DifficultyBand.intermediate, archetype: Archetype.corridors, walls: true),
+      spec(
+        'same2',
+        size: 5,
+        band: DifficultyBand.intermediate,
+        archetype: Archetype.corridors,
+        walls: true,
+      ),
     );
     expect(canonicalBoard(other.puzzle), isNot(canonicalBoard(a.puzzle)));
   });
@@ -170,7 +265,18 @@ void main() {
   });
 
   test('early, boundary and very high levels are certified and repeatable', () {
-    for (final level in [1, 2, 12, 36, 150, 500, 1000, 10000, 100000, 1000000]) {
+    for (final level in [
+      1,
+      2,
+      12,
+      36,
+      150,
+      500,
+      1000,
+      10000,
+      100000,
+      1000000,
+    ]) {
       final board = levelBoard(level);
       expectCertified(campaignSpec(level), board);
       final again = generatePuzzle(campaignSpec(level));
@@ -183,7 +289,8 @@ void main() {
     final specs = [
       for (final day in ['2026-11-24', '2026-11-25', '2026-11-28'])
         for (final checkpoint in [1, 2, null]) dailySpec(day, checkpoint),
-      for (var index = 0; index < 8; index++) attackSpec('test-run/$index', index),
+      for (var index = 0; index < 8; index++)
+        attackSpec('test-run/$index', index),
     ];
     for (final entry in specs) {
       final board = generatePuzzle(entry);
@@ -192,27 +299,35 @@ void main() {
     }
   });
 
-  test('timed boards stay quick to read: no tutorial mechanics, short logic', () {
-    for (var index = 0; index < 12; index++) {
-      final board = generatePuzzle(attackSpec('read/$index', index));
-      final mechanics = mechanicsOnBoard(board.puzzle);
-      expect(
-        mechanics.where((m) => m != MechanicTutorial.walls),
-        isEmpty,
-        reason: 'board $index',
-      );
-      expect(board.profile!.hardestTier, lessThanOrEqualTo(2));
-      expect(
-        board.puzzle.walls.length,
-        lessThanOrEqualTo(wallLimit(board.puzzle.size, DifficultyBand.easy)),
-      );
-    }
-  });
+  test(
+    'timed boards stay quick to read: no tutorial mechanics, short logic',
+    () {
+      for (var index = 0; index < 12; index++) {
+        final board = generatePuzzle(attackSpec('read/$index', index));
+        final mechanics = mechanicsOnBoard(board.puzzle);
+        expect(
+          mechanics.where((m) => m != MechanicTutorial.walls),
+          isEmpty,
+          reason: 'board $index',
+        );
+        expect(board.profile!.hardestTier, lessThanOrEqualTo(2));
+        expect(
+          board.puzzle.walls.length,
+          lessThanOrEqualTo(wallLimit(board.puzzle.size, DifficultyBand.easy)),
+        );
+      }
+    },
+  );
 
   test('requests that cannot be met are relaxed, never left uncertified', () {
     // A master board on 4×4 is out of reach, so the generator must fall back
     // and say so, and the result must still be exactly certified.
-    final impossible = spec('impossible', size: 4, band: DifficultyBand.master, archetype: Archetype.openOrder);
+    final impossible = spec(
+      'impossible',
+      size: 4,
+      band: DifficultyBand.master,
+      archetype: Archetype.openOrder,
+    );
     final stats = GenerationStats();
     final board = generatePuzzle(impossible, stats: stats);
     expect(stats.fallback, greaterThan(0));
@@ -237,10 +352,15 @@ void main() {
     expect(const PuzzleId.attack('run/4').spec.style, CheckpointStyle.sparse);
     expect(const PuzzleId.attack('run/5').spec.style, CheckpointStyle.standard);
     expect(const PuzzleId.level(5).following!.key, const PuzzleId.level(6).key);
-    expect(const PuzzleId.dailyCheckpoint('2026-11-24', 1).following!.checkpoint, 2);
-    expect(const PuzzleId.dailyCheckpoint('2026-11-24', 2).following!.checkpoint, isNull);
+    expect(
+      const PuzzleId.dailyCheckpoint('2026-11-24', 1).following!.checkpoint,
+      2,
+    );
+    expect(
+      const PuzzleId.dailyCheckpoint('2026-11-24', 2).following!.checkpoint,
+      isNull,
+    );
     expect(const PuzzleId.daily('2026-11-24').following, isNull);
     expect(const PuzzleId.attack('run/4').following!.key, 'attack/run/5');
   });
 }
-

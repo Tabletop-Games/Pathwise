@@ -47,7 +47,11 @@ void main() {
   });
 
   test('a mechanic is practised alone before it is combined', () {
-    for (var level = iceIntro + 1; level <= iceIntro + practiceLevels; level++) {
+    for (
+      var level = iceIntro + 1;
+      level <= iceIntro + practiceLevels;
+      level++
+    ) {
       final spec = campaignSpec(level);
       expect(spec.ice, isTrue, reason: 'level $level');
       expect(spec.mechanicCount, 1, reason: 'level $level');
@@ -95,7 +99,9 @@ void main() {
   });
 
   test('late levels stay varied: no long runs, many structures', () {
-    final specs = [for (var level = 3000; level < 3300; level++) campaignSpec(level)];
+    final specs = [
+      for (var level = 3000; level < 3300; level++) campaignSpec(level),
+    ];
     final shapes = specs.map(shape).toSet();
     expect(shapes.length, greaterThan(20));
     var run = 1;
@@ -105,7 +111,10 @@ void main() {
       if (run > longest) longest = run;
     }
     expect(longest, lessThanOrEqualTo(4));
-    expect(specs.map((s) => s.archetype).toSet().length, greaterThanOrEqualTo(6));
+    expect(
+      specs.map((s) => s.archetype).toSet().length,
+      greaterThanOrEqualTo(6),
+    );
     expect(specs.map((s) => s.size).toSet(), containsAll([5, 6, 7]));
     for (final s in specs) {
       expect(s.size, inInclusiveRange(4, 7));
@@ -113,12 +122,16 @@ void main() {
   });
 
   test('size follows difficulty but small boards can still be hard', () {
-    final hardSmall = [
-      for (var level = 200; level < 1200; level++) campaignSpec(level),
-    ].where((s) => s.size <= 5 && s.band.index >= DifficultyBand.advanced.index);
+    final hardSmall =
+        [for (var level = 200; level < 1200; level++) campaignSpec(level)]
+            .where(
+              (s) =>
+                  s.size <= 5 && s.band.index >= DifficultyBand.advanced.index,
+            );
     expect(hardSmall, isNotEmpty);
     expect(
-      [for (var level = 1; level <= 12; level++) campaignSpec(level).size].every((n) => n <= 4),
+      [for (var level = 1; level <= 12; level++) campaignSpec(level).size]
+          .every((n) => n <= 4),
       isTrue,
     );
   });
@@ -133,7 +146,14 @@ void main() {
       expect([warmUp1.size, warmUp2.size, main.size], [4, 5, 6]);
       expect(warmUp1.kind, GenerationKind.daily);
       expect(
-        {warmUp1.ice, warmUp1.gate, warmUp1.portal, warmUp2.ice, warmUp2.gate, warmUp2.portal},
+        {
+          warmUp1.ice,
+          warmUp1.gate,
+          warmUp1.portal,
+          warmUp2.ice,
+          warmUp2.gate,
+          warmUp2.portal,
+        },
         {false},
         reason: 'warm-up boards stay readable',
       );
@@ -150,7 +170,10 @@ void main() {
       final spec = attackSpec('run/$i', i);
       expect(spec.kind, GenerationKind.attack);
       expect(spec.ice || spec.gate || spec.portal, isFalse);
-      expect(spec.band.index, lessThanOrEqualTo(DifficultyBand.intermediate.index));
+      expect(
+        spec.band.index,
+        lessThanOrEqualTo(DifficultyBand.intermediate.index),
+      );
     }
   });
 }
