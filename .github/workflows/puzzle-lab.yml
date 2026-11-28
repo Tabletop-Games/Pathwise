@@ -46,7 +46,9 @@ jobs:
         continue-on-error: true
         run: |
           echo "=====LAB-BEGIN====="
-          dart run tool/puzzle_lab.dart campaign 1 60 7 quiet 2>&1
+          dart run tool/puzzle_lab.dart modes quiet 2>&1
+          echo "=====CAMPAIGN====="
+          dart run tool/puzzle_lab.dart campaign 1 150 5 quiet 2>&1
           echo "=====DETAIL====="
           dart run tool/puzzle_lab.dart campaign 160 24 19 2>&1
           echo "=====LAB-END====="

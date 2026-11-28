@@ -22,6 +22,19 @@ void main(List<String> args) {
         for (var i = 0; i < count; i++) campaignSpec(first + i * step),
       ];
       run(specs, detail: detail, quiet: args.length > 4 && args[4] == 'quiet');
+    case 'modes':
+      final specs = <PuzzleSpec>[
+        for (var day = 0; day < 14; day++)
+          for (final checkpoint in [1, 2, null])
+            dailySpec(
+              '2026-12-${(1 + day).toString().padLeft(2, '0')}',
+              checkpoint,
+            ),
+        for (var run = 0; run < 4; run++)
+          for (var index = 0; index < 12; index++)
+            attackSpec('lab$run/$index', index),
+      ];
+      run(specs, detail: false, quiet: args.length > 1 && args[1] == 'quiet');
     case 'grid':
       final seeds = int.parse(args[1]);
       run(

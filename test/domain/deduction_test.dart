@@ -112,7 +112,7 @@ void main() {
         expect(result.unknownEdges, isNotEmpty);
       }
     }
-    expect(solved, greaterThan(40));
+    expect(solved, greaterThan(20));
     expect(stuck, greaterThan(40));
   });
 

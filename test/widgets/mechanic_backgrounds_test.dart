@@ -35,7 +35,7 @@ void main() {
         await tester.binding.setSurfaceSize(window);
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final ads = AdService();
-        for (final (name, board, labels) in samples) {
+        for (final (_, board, labels) in samples) {
           const id = PuzzleId.level(1);
           final model = AppModel(
             snapshot: {

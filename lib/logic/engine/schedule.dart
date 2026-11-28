@@ -41,24 +41,48 @@ DifficultyBand _bandFor(double target) {
   return DifficultyBand.master;
 }
 
-int _sizeFor(DifficultyBand band, int level, PuzzleRandom rng) {
-  final options = switch (band) {
-    DifficultyBand.beginner => [4, 4, 5],
-    DifficultyBand.easy => [4, 5, 5],
-    DifficultyBand.intermediate => [5, 5, 6],
-    DifficultyBand.advanced => [5, 6, 6, 7],
-    DifficultyBand.expert => [6, 7, 7],
-    DifficultyBand.master => [7],
+/// Board sizes at which the generator reliably reaches a band for an
+/// archetype. Measured with `tool/puzzle_lab.dart grid`: below these sizes the
+/// board has too little room for the band, and the generator would have to
+/// relax the request.
+List<int> sizesFor(DifficultyBand band, Archetype archetype) {
+  final roomy =
+      archetype == Archetype.corridors ||
+      archetype == Archetype.chambers ||
+      archetype == Archetype.interlock;
+  return switch (band) {
+    DifficultyBand.beginner =>
+      archetype == Archetype.corridors ||
+              archetype == Archetype.chambers ||
+              archetype == Archetype.bottleneck ||
+              archetype == Archetype.interlock
+          ? const [4, 5]
+          : const [4],
+    DifficultyBand.easy =>
+      archetype == Archetype.interlock ? const [5] : const [4, 5],
+    DifficultyBand.intermediate => roomy ? const [6] : const [5, 6],
+    DifficultyBand.advanced =>
+      roomy
+          ? const [7]
+          : archetype == Archetype.bottleneck
+          ? const [6, 7]
+          : const [5, 6, 7],
+    DifficultyBand.expert =>
+      roomy || archetype == Archetype.bottleneck
+          ? const [7]
+          : const [6, 7],
+    DifficultyBand.master => const [7],
   };
-  final cap = level <= 12
-      ? 4
-      : level <= 30
-      ? 5
-      : level <= 80
-      ? 6
-      : 7;
-  return math.min(cap, rng.pick(options));
 }
+
+/// The largest board a level may use, so early levels stay small.
+int _sizeCap(int level) => level <= 12
+    ? 4
+    : level <= 30
+    ? 5
+    : level <= 80
+    ? 6
+    : 7;
 
 /// The deterministic spec for campaign level [level].
 PuzzleSpec campaignSpec(int level) {
@@ -88,10 +112,18 @@ PuzzleSpec campaignSpec(int level) {
     if (wallsOnly && chosen.index > DifficultyBand.advanced.index) {
       chosen = DifficultyBand.advanced;
     }
-    final hard = chosen.index >= DifficultyBand.intermediate.index;
-    var minimum = (gate || portal || ice || (walls && hard)) ? 5 : 4;
-    if (wallsOnly && chosen == DifficultyBand.advanced) minimum = 6;
-    final cells = math.max(minimum, size ?? _sizeFor(chosen, level, rng));
+    // Early levels use small boards, so ask for a band those boards can hold.
+    while (size == null &&
+        chosen.index > 0 &&
+        sizesFor(chosen, archetype).first > _sizeCap(level)) {
+      chosen = DifficultyBand.values[chosen.index - 1];
+    }
+    final options = [
+      for (final option in sizesFor(chosen, archetype))
+        if (option <= _sizeCap(level)) option,
+    ];
+    var cells = size ?? rng.pick(options.isEmpty ? [4] : options);
+    if (gate || portal || ice) cells = math.max(cells, 5);
     return PuzzleSpec(
       id: id,
       kind: GenerationKind.campaign,
@@ -212,14 +244,6 @@ PuzzleSpec campaignSpec(int level) {
   );
 }
 
-/// Difficulty bands for the three Daily checkpoints and the daily board.
-const _dailyBands = [
-  DifficultyBand.easy,
-  DifficultyBand.intermediate,
-  DifficultyBand.advanced,
-  DifficultyBand.advanced,
-];
-
 int _dayNumber(String day) {
   final parts = day.split('-');
   final date = DateTime.utc(
@@ -230,85 +254,104 @@ int _dayNumber(String day) {
   return date.difference(DateTime.utc(2025)).inDays;
 }
 
-/// The deterministic spec for a Daily Challenge board. [checkpoint] is 1–3
+/// The deterministic spec for a Daily Challenge board. [checkpoint] is 1 or 2
 /// for the warm-up boards and null for the daily board itself.
+///
+/// The warm-ups stay open or wall-only so they read at a glance. The daily
+/// board carries the day's theme, which cycles through every mechanic.
 PuzzleSpec dailySpec(String day, int? checkpoint) {
   final number = _dayNumber(day);
-  final stage = checkpoint == null ? 3 : checkpoint - 1;
   final id = checkpoint == null ? 'daily/$day' : 'daily/$day/$checkpoint';
-  final size = checkpoint == null ? 6 : 3 + checkpoint;
-  final theme = number % 7;
-  final band = _dailyBands[stage];
-  // Warm-up boards stay readable: open or wall-only. The daily board carries
-  // the day's theme.
-  if (stage < 3) {
-    final walls = stage >= 1 && (number + stage) % 3 != 0;
-    return PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
-      archetype: walls
-          ? _wallArchetypes[(number + stage) % _wallArchetypes.length]
-          : Archetype.openOrder,
-      walls: walls,
+  PuzzleSpec make({
+    required int size,
+    required DifficultyBand band,
+    required Archetype archetype,
+    bool walls = false,
+    bool ice = false,
+    bool gate = false,
+    bool portal = false,
+    CheckpointStyle style = CheckpointStyle.standard,
+  }) => PuzzleSpec(
+    id: id,
+    kind: GenerationKind.daily,
+    size: size,
+    band: band,
+    archetype: archetype,
+    walls: walls,
+    ice: ice,
+    gate: gate,
+    portal: portal,
+    style: style,
+  );
+
+  if (checkpoint == 1) {
+    return make(
+      size: 4,
+      band: DifficultyBand.easy,
+      archetype: Archetype.openOrder,
       style: CheckpointStyle.guided,
     );
   }
-  return switch (theme) {
-    0 => PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
+  if (checkpoint != null) {
+    if (number.isEven) {
+      return make(
+        size: 5,
+        band: DifficultyBand.easy,
+        archetype: const [
+          Archetype.corridors,
+          Archetype.bottleneck,
+          Archetype.chambers,
+        ][number ~/ 2 % 3],
+        walls: true,
+        style: CheckpointStyle.guided,
+      );
+    }
+    return make(
+      size: 5,
+      band: DifficultyBand.intermediate,
+      archetype: Archetype.openOrder,
+    );
+  }
+  return switch (number % 7) {
+    0 => make(
+      size: 6,
+      band: DifficultyBand.intermediate,
       archetype: Archetype.corridors,
       walls: true,
     ),
-    1 => PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
+    1 => make(
+      size: 6,
+      band: DifficultyBand.intermediate,
       archetype: Archetype.chambers,
       walls: true,
     ),
-    2 => PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
+    2 => make(
+      size: 6,
+      band: DifficultyBand.advanced,
       archetype: Archetype.directional,
       ice: true,
     ),
-    3 => PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
+    3 => make(
+      size: 6,
+      band: DifficultyBand.advanced,
       archetype: Archetype.keyed,
       gate: true,
     ),
-    4 => PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
+    4 => make(
+      size: 6,
+      band: DifficultyBand.advanced,
       archetype: Archetype.wormhole,
       portal: true,
     ),
-    5 => PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
+    5 => make(
+      size: 6,
+      band: DifficultyBand.advanced,
       archetype: Archetype.bottleneck,
       walls: true,
     ),
-    _ => PuzzleSpec(
-      id: id,
-      kind: GenerationKind.daily,
-      size: size,
-      band: band,
+    _ => make(
+      size: 6,
+      band: DifficultyBand.advanced,
       archetype: Archetype.mixed,
       walls: true,
       ice: true,
