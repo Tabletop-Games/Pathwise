@@ -667,6 +667,9 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   var current = judged(full);
   while (current > ceiling && removed.isNotEmpty) {
     final cell = removed.removeLast();
+    // A cell that now holds an ice tile, a key, a gate or a portal end cannot
+    // also be a checkpoint.
+    if (b.mechanicCells.contains(cell)) continue;
     b.clues.add(cell);
     stats.deduceCalls++;
     final easier = deduce(
@@ -675,11 +678,11 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
       trace: false,
       deepBudget: stats.trialBudget,
     );
-    // More clues can make a gate or an ice cell pointless. Keep the board
-    // as hard as it is rather than lose what the spec asked for.
+    // More clues can make a gate or an ice cell pointless. Leave that clue
+    // out and try the next one rather than lose what the spec asked for.
     if (!_requiredPartsMatter(spec, b, route, easier, cap, stats)) {
       b.clues.remove(cell);
-      break;
+      continue;
     }
     full = easier;
     current = judged(full);

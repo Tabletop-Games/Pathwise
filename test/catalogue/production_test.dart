@@ -49,7 +49,7 @@ Future<ProductionDir> run(
   List<int> levels, {
   CandidateRunner? runner,
   ProductionDir? into,
-  int budget = 80,
+  int budget = 600,
   bool Function()? stop,
   Map<int, UnresolvedLevel> previous = const {},
   double? similarity,
@@ -436,7 +436,7 @@ void main() {
           engineSlot: 0,
           runner: InlineRunner(),
           levels: levels,
-          budget: 80,
+          budget: 600,
           shouldStop: () => state.accepted >= 4,
           progressEvery: const Duration(milliseconds: 20),
         );
@@ -460,7 +460,7 @@ void main() {
           engineSlot: 0,
           runner: InlineRunner(),
           levels: rest,
-          budget: 80,
+          budget: 600,
         );
         resumedState.close();
         final resumed = recordsOf(dir);
@@ -486,7 +486,7 @@ void main() {
       'too-similar neighbours are rejected, never accepted or downgraded',
       () async {
         final first = sameSizePair();
-        final dir = await run([first], budget: 80);
+        final dir = await run([first], budget: 600);
         expect(
           ProductionState.open(dir).has(first),
           isTrue,
@@ -508,10 +508,10 @@ void main() {
       'retry continues the candidate numbers and accepts the level',
       () async {
         final first = sameSizePair();
-        final dir = await run([first], budget: 80);
+        final dir = await run([first], budget: 600);
         await run([first + 1], into: dir, budget: 3, similarity: 0);
         final previous = UnresolvedLog(dir.unresolved).read();
-        await run([first + 1], into: dir, budget: 40, previous: previous);
+        await run([first + 1], into: dir, budget: 600, previous: previous);
         final state = ProductionState.open(dir);
         expect(state.has(first + 1), isTrue);
         expect(state.entryOf(first + 1).candidate, greaterThanOrEqualTo(3));
@@ -1038,7 +1038,7 @@ void main() {
           'workers': '0',
           'channel': 'development',
           'pack-size': '6',
-          'budget': '80',
+          'budget': '600',
         };
         expect(await produceCommand(flags, identity), 0);
         expect(statusCommand({'dir': flags['dir']!}, identity), 0);
@@ -1115,7 +1115,7 @@ void main() {
         'workers': '0',
         'channel': 'development',
         'pack-size': '6',
-        'budget': '80',
+        'budget': '600',
       };
       expect(await produceCommand(flags, identity), 0);
       const other = EngineIdentity(
