@@ -315,6 +315,16 @@ final class PackReader {
     return records;
   }
 
+  /// How many blocks are stored deflated. The rest are stored raw because
+  /// deflating them would not make them smaller.
+  int get deflatedBlocks {
+    var count = 0;
+    for (var b = 0; b < header.blockCount; b++) {
+      if (bytes[header.dataOffset + _blockOffset(b)] == 1) count++;
+    }
+    return count;
+  }
+
   /// The raw record of [level].
   Uint8List recordFor(int level) {
     if (!contains(level)) {

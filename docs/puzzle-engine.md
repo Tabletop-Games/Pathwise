@@ -4,6 +4,8 @@ How Pathwise builds, certifies and rates its boards. Rules a player sees are in 
 
 The engine is pure Dart under `lib/logic`. It has no Flutter imports, no clock and no network. The same spec gives the same board on every device.
 
+It runs in two places. The **catalogue tool** (`tool/validate_catalogue.dart`) uses it ahead of time to produce the campaign: every campaign level is a certified board stored in a signed pack ([catalogue-production.md](catalogue-production.md)), and the app reads it instead of generating it. The **app** uses it at run time for Daily Challenge and Time Attack, and for the campaign in debug builds that bundle no catalogue.
+
 ## Principle
 
 A board is good when the player has to understand its structure to solve it, not when it contains many mechanics, many walls or few checkpoints. Solvability is a minimum. Every accepted board:
@@ -46,7 +48,9 @@ Mechanic cells are disjoint. Ice, key, gate and portal cells are never checkpoin
 | `engine/fingerprint.dart` | Symmetry-canonical board identity and similarity |
 | `engine/schedule.dart` | Campaign, Daily and Time Attack specs |
 | `engine/spec.dart` | `PuzzleSpec`, `generationVersion` |
-| `puzzle_generator.dart` | `generatePuzzle`: attempts, selection, relaxation |
+| `puzzle_generator.dart` | `generatePuzzle`: attempts, selection, relaxation (run time) |
+| `tool/catalogue/production/` | The catalogue tool: candidates, the accepted-level log, the duplicate index, export, signing, verification ([catalogue-production.md](catalogue-production.md)) |
+| `lib/catalogue/` | The catalogue format, packs, manifest, signatures, repository and downloader ([catalogue-format.md](catalogue-format.md)) |
 | `puzzle_service.dart` | Isolate builds, cache, merging, prefetch, cancellation |
 | `puzzle_profile.dart` | Bands, archetypes, `PuzzleProfile` |
 
@@ -63,7 +67,7 @@ One attempt:
 5. **Logic.** Checkpoints are added until sound logic solves the board.
 6. **Frontier.** Checkpoints are removed one at a time while the exact solver still says unique and logic still solves it. This is the hardest version of the structure.
 7. **Relevance.** Each wall formation, ice cell and gate is removed in turn. See below.
-8. **Difficulty.** Checkpoints are given back until the board is no harder than its style allows (`guided`, `standard` and `sparse` aim at 15 %, 55 % and 90 % of the band).
+8. **Difficulty.** Checkpoints are given back until the board is no harder than its style allows (`guided`, `standard` and `sparse` aim at 15 %, 55 % and 90 % of the band). The test is the whole difficulty, the deductions plus the walk's bonus; judging the deductions alone left finished boards above their band by that bonus. A cell that holds an ice tile, a key, a gate or a portal end is never given back as a checkpoint, and a clue that would idle a mechanic is skipped in favour of the next one.
 9. **Final gates.** Exact certification with a large budget, full logic solve, walk analysis, band check, triviality check.
 
 If a spec cannot be met, `generatePuzzle` relaxes it in a fixed order (one band down with guided checkpoints, two bands down, an easy open board) and records the level in `PuzzleProfile.fallback`. It never returns an uncertified board. As a last resort it numbers every cell, which is certified by construction. The tests assert that scheduled specs never reach that point.
@@ -144,12 +148,12 @@ Redundant parts are deleted, and a board that keeps one is rejected. Walls are j
 
 ## Campaign, Daily and Time Attack
 
-`campaignSpec(level)` is a pure function of the level, with no cap.
+`campaignSpec(level)` is a pure function of the level, with no cap. It says what a level asks for: its band, size, mechanics and archetype. The board a player sees is the one the catalogue holds for that level, produced to that spec.
 
 - Levels 1–20 are open boards (checkpoint order and parity). Walls arrive at level 21, ice at 61, gates at 101 and portals at 141. Each introduction is a small, guided board with that mechanic alone, and the next nine levels practise it alone.
 - From level 181 boards may combine mechanics. From 261 combinations are more common and boards with three mechanics appear.
 - Difficulty follows `baseDifficulty(level)`, which rises from zero and levels off, plus a wave inside each block of ten: a breather, a hard board at the end. Late levels move between intermediate, advanced and expert, with an occasional master board.
-- Walls alone reach advanced. Harder boards add a second mechanic. Gate boards start at intermediate because a gate shows only in lookahead.
+- Walls alone reach advanced. Harder boards add a second mechanic. Gate boards start at intermediate because a gate shows only in lookahead. Walls, ice and portals start at easy: the easiest board that still depends on one of them is not a beginner board, so a breather level keeps its mechanic and asks for an easy board instead.
 - Tutorials are content-triggered by the board, not by level.
 
 `dailySpec(day, checkpoint)`: two warm-ups (4×4 open, then 5×5 open or walls) and a 6×6 daily board whose theme cycles through every mechanic with the day number.
@@ -158,7 +162,7 @@ Redundant parts are deleted, and a board that keeps one is rejected. Walls are j
 
 ## Determinism and failure handling
 
-- Seeds come from `puzzleSeed('pathwise-engine-$generationVersion/${spec.id}')`. Bump `generationVersion` whenever a change would alter generated boards.
+- Seeds come from `puzzleSeed('pathwise-engine-$generationVersion/${spec.id}')`; the catalogue tool's candidate *c* of a level appends `#c` to the id (`PuzzleSpec.candidate`). Bump `generationVersion` whenever a change would alter generated boards.
 - `PuzzleRandom` is a fixed 32-bit generator. Never use `dart:math` `Random`, `DateTime` or set iteration order for decisions.
 - A save stores the route of the board in progress. Boards are rebuilt from their spec, and restore validates the saved route against the current rules.
 
@@ -170,18 +174,19 @@ Measure with `dart run tool/benchmark_puzzles.dart`. The timings depend on the h
 
 ## Validation
 
-- `flutter test` covers the rules, the solver against the independent reference, soundness of the logic engine on random boards, every archetype, determinism, scheduling and the service.
-- `tool/validate_catalogue.dart` is the catalogue validator. CI runs it on levels 1–1,000 and on 30 days of Daily and 10 Time Attack runs. The release acceptance target is levels 1–100,000 with zero failures, fallbacks, emergency boards, missing profiles and repeated boards. It runs on a developer machine; commands, criteria and file formats are in [catalogue-validation.md](catalogue-validation.md).
-- The "Extended puzzle validation" workflow runs the same validator over 1–100,000 in ten shards on GitHub runners.
+- `flutter test` covers the rules, the solver against the independent reference, soundness of the logic engine on random boards, every archetype, determinism, scheduling and the service. It also covers the catalogue: record and pack round trips, corrupt files, signatures, downloads, the production pipeline and the app's use of packs.
+- The campaign is validated by producing it. `validate_catalogue produce` accepts a level only if its candidate passes every gate in [catalogue-production.md](catalogue-production.md#what-is-checked), including exact band, no redundant part and no repeat anywhere in the catalogue, and reports every level it cannot build. `verify-packs` checks the finished packs again from scratch.
+- CI produces and verifies a small development catalogue with the same tool, to test the pipeline. It never produces production levels. It also validates 30 days of Daily and 10 Time Attack runs (`validate_catalogue modes`).
+- `validate_catalogue audit` audits the run-time generator over a level range, with fallback and variant counts. It is for the generator that Daily and Time Attack use.
 - `dart run tool/compare_generators.dart` measures two generators with the same tools.
 
 A passing validation proves the boards are certified and varied. It does not prove they are fun. Play representative boards on a device before changing difficulty rules.
 
 ### Fallbacks, variants and repeats
 
-- A **fallback** makes a request easier (a lower band, dropped mechanics) or, last, numbers every cell. It is recorded in `PuzzleProfile.fallback` and the release target is zero.
-- A **variant** keeps the band, size and mechanics and changes how the board is built: another checkpoint style, then another wall archetype. `PuzzleProfile.variant` records it, and the validator reports its rate separately. Variants are tried before any fallback.
-- A **repeat** is a level whose board equals another's up to rotation or reflection. The generator cannot see other levels, so the validator finds repeats and `emit-salts` writes `level_salts.dart`, which gives each repeating level a different seed. Salts apply only to validated levels; every other level is generated directly from its number. Regenerate the table after any engine change.
+- At run time a **fallback** makes a request easier (a lower band, dropped mechanics) or, last, numbers every cell. It is recorded in `PuzzleProfile.fallback`. Daily and Time Attack tolerate it so the player is never left without a board. **The catalogue has none**: a rejected candidate is replaced by another candidate of the same spec, and a level that cannot be built stays unresolved.
+- A **variant** keeps the band, size and mechanics and changes how the board is built: another checkpoint style, then another wall archetype. `PuzzleProfile.variant` records it (the catalogue stores it too). It is not a downgrade.
+- A **repeat** is a board equal to another's up to rotation or reflection. The generator cannot see other levels, so the catalogue tool keeps a global index and rejects a candidate that repeats an accepted board, or is too like one of the previous eight levels, and builds another. Published boards never change.
 
 ## Hints
 
@@ -189,4 +194,4 @@ A passing validation proves the boards are certified and varied. It does not pro
 
 ## Developer dashboard
 
-Debug builds only. Dashboard → Puzzle generation lets you pick a band, archetype, size, checkpoint style and seed. It builds the board in an isolate and shows a report: the profile, technique counts, wall and mechanic relevance, solver statistics, rejection reasons, the board, the certified route and the first deductions. Level inspection shows the same report for any campaign level.
+Debug builds only. Dashboard → Puzzle generation lets you pick a band, archetype, size, checkpoint style and seed. It builds the board in an isolate and shows a report: the profile, technique counts, wall and mechanic relevance, solver statistics, rejection reasons, the board, the certified route and the first deductions. Level inspection shows the same report for any campaign level. It builds from the spec with the run-time generator, so for a campaign level it shows candidate 0 of the spec. The published board is the first candidate that passed the catalogue's gates and may be a later one; use `validate_catalogue inspect --level N` for the published board.

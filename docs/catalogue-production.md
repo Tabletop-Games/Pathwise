@@ -211,7 +211,17 @@ build/validate_catalogue modes --daily 30 --attack 10
 
 These sizes were measured on a development catalogue produced in CI by the exact pipeline above: levels 1–1,000 of the real schedule, with exact-band acceptance.
 
-MEASURED_SIZES
+| Measure | Value |
+| --- | --- |
+| Levels measured | 3,000 (three packs of 1,000), mixed bands and sizes |
+| Mean pack size | **40.7 bytes per level** (122,101 bytes for 3,000 levels) |
+| Bare records | 40.2 bytes per level (smallest 26, median 41, largest 56) |
+| 4×4 / 5×5 / 6×6 / 7×7 records | 27.2 / 31.3 / 36.5 / 43.6 bytes on average |
+| Header and index | 192 bytes per pack of 1,000 levels |
+| Projection, 10,000 levels | about 0.41 MB per pack, about 0.44 MB for levels that are all 7×7 |
+| Projection, 1,000,000 levels | about 41 MB, about 44 MB if the later levels are all 7×7 |
+
+The records are already bit-packed, so block compression finds almost nothing to remove: a block is stored deflated only when that makes it smaller, and for these boards that is rare. The packs on disk are about 1% larger than the bare records because of the per-block method byte, the per-record length and the index. The compact JSON of the same fields is several times larger; `validate_catalogue sizes` prints the figure for your catalogue.
 
 The estimate for 10,000 levels and for 1,000,000 levels is the mean bytes per level of the measured pack times the number of levels. Larger boards and harder bands take more bytes, so a pack of later levels is somewhat larger; the numbers on your machine's first pack are the figures to rely on. `validate_catalogue sizes` prints them.
 

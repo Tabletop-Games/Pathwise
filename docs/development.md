@@ -54,11 +54,10 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --no-pub
 flutter test --no-pub
 dart run tool/economy_simulation.dart
-dart run tool/validate_catalogue.dart run --dir build/validation --levels 1-1000 --workers 3 --restart
 dart run tool/validate_catalogue.dart modes
 ```
 
-The release validation of levels 1–100,000 runs locally with a compiled validator; see [catalogue-validation.md](catalogue-validation.md).
+CI also produces a small development catalogue (levels 1–300 in packs of 100), signs it with a throwaway key and verifies it, so the whole catalogue pipeline runs on every pull request. The real catalogue is produced locally on a Mac with the compiled tool; see [catalogue-production.md](catalogue-production.md). CI never produces production levels.
 
 CI (`.github/workflows/verify.yml`) runs these plus the credential-pattern scan, the Android debug build, the minified release APK and AAB, bundle validation and the R8 checks described in [release.md](release.md). Analyzer infos fail the build. The enforced lints are `prefer_relative_imports` and `directives_ordering`.
 
@@ -68,6 +67,7 @@ Tests live under `test/`, one folder per responsibility, and import the library 
 
 | Folder | What it covers |
 | --- | --- |
+| `catalogue/` | The catalogue: bit packing, Ed25519 against the RFC 8032 vectors, records, packs, manifests and configuration, the repository, mirror downloads and prefetch, and the production pipeline end to end on small fixtures |
 | `domain/` | Pure rules: puzzle rules, exact solver against an independent reference, logic engine, generation and scheduling, puzzle service, game controller, move rejection, tutorials, star thresholds, tip tracking, economy, Fortune Wheel odds, streaks |
 | `model/` | `AppModel` behaviour and persistence: save round trips, rewards and purchases, hints and boosts, Journey and mystery rewards, stars, statistics, Time Attack, transactions and rollback, developer tools, theme contrast |
 | `cloud/` | Cloud envelope, sync planning, the sync service and provider selection |
@@ -84,7 +84,7 @@ Use named, seeded fixtures, fake clocks and fake services. Do not make real netw
 | --- | --- |
 | `tool/economy_simulation.dart` | Seeded economy scenarios (run in CI) |
 | `tool/journey_economy.dart` | Campaign reward estimate |
-| `tool/validate_catalogue.dart`, `tool/validate.sh` | Standalone parallel catalogue validator: any level range, checkpoints and resume, engine identity, duplicate index, latency breakdowns, throughput benchmark ([catalogue-validation.md](catalogue-validation.md)) |
+| `tool/validate_catalogue.dart`, `tool/validate.sh` | The catalogue production system: parallel candidate generation, crash-safe resume, global duplicate index, export, signing, verification, publishing and bundling, plus an audit of the run-time generator ([catalogue-production.md](catalogue-production.md)) |
 | `tool/benchmark_puzzles.dart` | Generation latency by band and size on the host |
 | `tool/puzzle_lab.dart` | Prints generated boards with their measurements; `grid` mode sweeps band, size and archetype |
 | `tool/compare_generators.dart` | Judges two generators' boards with the same tools |

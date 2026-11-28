@@ -750,7 +750,8 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${puzzle.size}×${puzzle.size} · Seed ${widget.spec.seed}',
+                '${puzzle.size}×${puzzle.size} · Seed ${widget.spec.seed} · '
+                'run-time generator',
                 style: TextStyle(
                   color: palette.ink,
                   fontWeight: FontWeight.w800,

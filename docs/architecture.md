@@ -14,7 +14,7 @@ Pathwise is organized into five strict layers:
 2. **ViewModels (`lib/viewmodels/`)**: Widget-free, `BuildContext`-free coordinators for the screens that need orchestration beyond `AppModel` calls: `HomeViewModel` (opening and leaving puzzles), `StreakViewModel` (freeze purchases), `CrateViewModel` (crate claims) and `StatisticsViewModel` (statistics and achievement summaries). Other screens call `AppModel` and the infrastructure services directly. Add a ViewModel when a view starts to accumulate service orchestration; do not add one that no view uses.
 3. **Application State & Persistence Coordinator (`lib/model/app_model.dart`)**: Single coherent source of truth for shared player state (`Wallet`, `Progression`, `PlayStreak`, `UserPreferences`, `AchievementLedger`, results, unlocks, cosmetics, entitlements) and atomic snapshot persistence (`flush()`).
 4. **Domain & Pure Logic (`lib/model/`, `lib/logic/puzzle*.dart`, `lib/logic/engine/`, `lib/logic/game_controller.dart`, `lib/logic/star_rating.dart`, `lib/logic/mechanic_tutorials.dart`, `lib/logic/ad_frequency.dart`, `lib/cloud/cloud_save_format.dart`)**: Pure Dart rules for puzzle generation/solving, route validation, Economy 2.0 payouts, star ratings, and cloud sync planning.
-5. **Repositories & Infrastructure Services (`lib/logic/game_state_storage.dart`, `lib/cloud/`, `lib/logic/ad_service.dart`, `lib/logic/billing_service.dart`, `lib/logic/connectivity_service.dart`, `lib/logic/achievement_sync.dart`, `lib/logic/attack_clock.dart`, `lib/logic/play_games.dart`, `lib/logic/update_service.dart`)**: Local storage, Play Games Saved Games, AdMob, Google Play Billing, connectivity probing, native elapsed clock, and Play In-App Updates.
+5. **Repositories & Infrastructure Services (`lib/catalogue/`, `lib/logic/catalogue_runtime.dart`, `lib/logic/game_state_storage.dart`, `lib/cloud/`, `lib/logic/ad_service.dart`, `lib/logic/billing_service.dart`, `lib/logic/connectivity_service.dart`, `lib/logic/achievement_sync.dart`, `lib/logic/attack_clock.dart`, `lib/logic/play_games.dart`, `lib/logic/update_service.dart`)**: Local storage, the campaign catalogue (packs, manifest, downloads), Play Games Saved Games, AdMob, Google Play Billing, connectivity probing, native elapsed clock, and Play In-App Updates.
 
 ```mermaid
 flowchart TD
@@ -62,9 +62,23 @@ flowchart LR
 
 ---
 
+## 3a. Campaign Catalogue
+
+Campaign boards are not generated on the device. `lib/catalogue/` is plain Dart (it imports only the engine's rules) and holds:
+
+- the binary format: `record.dart` (one level), `pack.dart` (header, block index, random access), `manifest.dart` (the signed list of packs) and `ed25519.dart` (signatures), specified in [catalogue-format.md](catalogue-format.md);
+- `repository.dart`: `CampaignCatalogue`, the interface `AppModel` loads campaign boards through, and `PackCatalogue`, which serves levels from packs bundled in the APK and packs installed later. A level in an installed pack is one record read and decoded; the generator is never asked for it. A level in a missing pack raises `LevelUnavailable`, and nothing else stands in for it;
+- `pack_store.dart`, `download.dart` and `sync.dart`: the on-device store (atomic installs in the no-backup folder), the mirror downloader (failover, resume, size and SHA-256 checks) and `CatalogueSync`, which downloads the next pack in the background when about 2,000 levels remain, once at a time, and again when the connection returns or the player asks.
+
+`lib/logic/catalogue_runtime.dart` opens the catalogue at start-up and decides what a build may play. Store builds (`PATHWISE_REQUIRE_PRODUCTION_CATALOGUE=true`, and any release-mode build) play only a signed production catalogue and otherwise show a locked campaign. Debug builds with no catalogue bundled generate the campaign at run time, as before. `AppModel` takes a `CampaignCatalogue` and a `CatalogueSync`; it holds no pack logic. Daily Challenge and Time Attack always generate their boards with `PuzzleService`, so they never wait for a pack.
+
+The packs are produced by `tool/validate_catalogue.dart` ([catalogue-production.md](catalogue-production.md)) and hosted as described in [catalogue-publishing.md](catalogue-publishing.md).
+
+---
+
 ## 4. Gameplay Completion & Reward Flow
 
-`Puzzle` defines grid topology and movement rules; `GameController` owns route edits, undo history, and hint highlights; `puzzle_solver.dart` certifies uniqueness; `PuzzleService` builds boards in isolates and caches them (see [puzzle-engine.md](puzzle-engine.md)). `PuzzleBoard` separates rendering into `board-layer`, `pointer-layer` (`_TipPainter` driven by `TipTracker` without `rejection` repaints), and `rejection-layer`.
+`Puzzle` defines grid topology and movement rules; `GameController` owns route edits, undo history, and hint highlights; `puzzle_solver.dart` certifies uniqueness; `PuzzleService` builds Daily and Time Attack boards in isolates and caches them, while campaign boards come from the catalogue (see [puzzle-engine.md](puzzle-engine.md) and section 3a). `PuzzleBoard` separates rendering into `board-layer`, `pointer-layer` (`_TipPainter` driven by `TipTracker` without `rejection` repaints), and `rejection-layer`.
 
 ```mermaid
 sequenceDiagram

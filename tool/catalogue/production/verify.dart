@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -153,6 +154,9 @@ String sizeReport(Directory dir) {
   var totalBytes = 0;
   var totalRecords = 0;
   var rawBlocks = 0;
+  var deflated = 0;
+  var blocks = 0;
+  var jsonBytes = 0;
   final bySize = <int, List<int>>{};
   final byBand = <String, List<int>>{};
   final recordSizes = <int>[];
@@ -165,6 +169,7 @@ String sizeReport(Directory dir) {
       records += record.length;
       recordSizes.add(record.length);
       final decoded = decodeLevel(record);
+      jsonBytes += _jsonSize(decoded);
       bySize
           .putIfAbsent(decoded.board.puzzle.size, () => [])
           .add(record.length);
@@ -173,6 +178,8 @@ String sizeReport(Directory dir) {
           .add(record.length);
     }
     final headerAndIndex = reader.header.dataOffset;
+    deflated += reader.deflatedBlocks;
+    blocks += reader.header.blockCount;
     rawBlocks += records;
     totalRecords += entry.count;
     totalLevels += entry.count;
@@ -196,9 +203,18 @@ String sizeReport(Directory dir) {
       '${recordSizes[recordSizes.length ~/ 2]}, largest ${recordSizes.last})',
     )
     ..writeln(
-      'Compression saves '
-      '${((1 - totalBytes / rawBlocks) * 100).toStringAsFixed(1)}% of the raw '
-      'record bytes, header and index included.',
+      'Block compression: $deflated of $blocks blocks are stored deflated '
+      '(the rest are stored raw because deflate did not shrink them). '
+      'On disk the packs are '
+      '${((totalBytes / rawBlocks - 1) * 100).toStringAsFixed(1)}% '
+      'larger than the bare records: block method bytes, record lengths, '
+      'the index and the headers.',
+    )
+    ..writeln(
+      'The same fields as compact JSON would take '
+      '${(jsonBytes / totalLevels).toStringAsFixed(0)} B/level '
+      '(${(jsonBytes / totalBytes).toStringAsFixed(1)}x the packs, before any '
+      'compression).',
     )
     ..writeln(
       'Projected: ${_mb(perLevel * 10000)} MB for a 10,000-level pack, '
@@ -217,6 +233,35 @@ String sizeReport(Directory dir) {
     out.writeln(line(band, byBand[band]!));
   }
   return out.toString();
+}
+
+/// The size of the same board, solution and profile fields as compact JSON,
+/// for comparison with the binary record.
+int _jsonSize(DecodedLevel level) {
+  final puzzle = level.board.puzzle;
+  final profile = level.board.profile!;
+  return jsonEncode({
+    'size': puzzle.size,
+    'checkpoints': puzzle.checkpoints,
+    'walls': [for (final (a, b) in puzzle.walls) [a, b]],
+    'ice': puzzle.iceTiles.toList(),
+    'gate': puzzle.gate == null ? null : [puzzle.gate!.$1, puzzle.gate!.$2],
+    'portal': puzzle.portal == null
+        ? null
+        : [puzzle.portal!.$1, puzzle.portal!.$2],
+    'solution': level.board.solution,
+    'band': profile.band.name,
+    'archetype': profile.archetype.name,
+    'difficulty': profile.difficulty,
+    'tier': profile.hardestTier,
+    'steps': profile.deductionSteps,
+    'chain': profile.chainDepth,
+    'forced': profile.forcedMoveRatio,
+    'traps': profile.trapCount,
+    'trapDepth': profile.trapDepth,
+    'expectedMs': profile.expectedSolveMs,
+    'candidate': level.candidate,
+  }).length;
 }
 
 String _mb(double bytes) => (bytes / 1e6).toStringAsFixed(2);
