@@ -197,9 +197,7 @@ class _AchievementCard extends StatelessWidget {
       sync.confirmedSteps(item),
     ).clamp(0, item.target);
     final reward = economy.nativeAchievementCoins(item);
-    final status = claimed
-        ? 'Claimed'
-        : local
+    final status = local
         ? 'Ready to claim'
         : confirmed
         ? 'Unlocked on Google Play'
@@ -235,75 +233,72 @@ class _AchievementCard extends StatelessWidget {
                   ),
                 ),
                 if (earned)
-                  PopupMenuButton<String>(
-                    tooltip: 'Achievement options',
-                    onSelected: (_) => const ShareDestinationService().open(
+                  IconButton(
+                    tooltip: 'Share achievement',
+                    icon: const Icon(Icons.share_outlined),
+                    onPressed: () => const ShareDestinationService().open(
                       ShareResult.achievement(item.name, item.description),
                       ShareDestination.android,
                     ),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'share',
-                        child: Text('Share achievement'),
+                  ),
+              ],
+            ),
+            if (!claimed) ...[
+              const SizedBox(height: 10),
+              if (!earned) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progress / item.target,
+                    minHeight: 5,
+                    backgroundColor: palette.quiet,
+                    color: palette.route,
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      status,
+                      style: TextStyle(
+                        color: local && !claimed
+                            ? palette.route
+                            : palette.mutedInk,
+                        fontWeight: local && !claimed
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        fontSize: 12,
                       ),
-                    ],
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (!earned) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress / item.target,
-                  minHeight: 5,
-                  backgroundColor: palette.quiet,
-                  color: palette.route,
-                ),
+                  if (local && !claimed)
+                    FilledButton(
+                      onPressed: model.storageError
+                          ? null
+                          : () => model.claimNativeAchievementReward(item),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.route,
+                        foregroundColor: palette.onRoute,
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: Text('Claim $reward coins'),
+                    )
+                  else if (!claimed)
+                    Text(
+                      '$reward coins',
+                      style: TextStyle(
+                        color: palette.ink,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 6),
             ],
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    status,
-                    style: TextStyle(
-                      color: local && !claimed
-                          ? palette.route
-                          : palette.mutedInk,
-                      fontWeight: local && !claimed
-                          ? FontWeight.w700
-                          : FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                if (local && !claimed)
-                  FilledButton(
-                    onPressed: model.storageError
-                        ? null
-                        : () => model.claimNativeAchievementReward(item),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: palette.route,
-                      foregroundColor: palette.onRoute,
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    child: Text('Claim $reward coins'),
-                  )
-                else if (!claimed)
-                  Text(
-                    '$reward coins',
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                  ),
-              ],
-            ),
           ],
         ),
       ),
