@@ -105,7 +105,12 @@ PuzzleSpec _relax(PuzzleSpec spec, int level) => switch (level) {
     id: spec.id,
     kind: spec.kind,
     size: spec.size,
-    band: DifficultyBand.easy,
+    // The easiest band an open board of this size can reach.
+    band: switch (spec.size) {
+      <= 5 => DifficultyBand.easy,
+      6 => DifficultyBand.intermediate,
+      _ => DifficultyBand.advanced,
+    },
     archetype: Archetype.openOrder,
     style: CheckpointStyle.guided,
   ),

@@ -665,14 +665,22 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
     deepBudget: _trialBudget,
   );
   while (logicDifficulty(full) > ceiling && removed.isNotEmpty) {
-    b.clues.add(removed.removeLast());
+    final cell = removed.removeLast();
+    b.clues.add(cell);
     stats.deduceCalls++;
-    full = deduce(
+    final easier = deduce(
       b.puzzle(),
       maxTier: cap,
       trace: false,
       deepBudget: _trialBudget,
     );
+    // More clues can make a gate or an ice cell pointless. Keep the board
+    // as hard as it is rather than lose what the spec asked for.
+    if (!_requiredPartsMatter(spec, b, route, easier, cap, stats)) {
+      b.clues.remove(cell);
+      break;
+    }
+    full = easier;
   }
   if (!full.solved) {
     stats.reject('lost_logic');
@@ -769,6 +777,38 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   }
   stats.phase('finish');
   return _finish(spec, b, stats, reports);
+}
+
+/// Whether the mechanics the spec asks for still change how [board] is
+/// solved. A gate must matter; at least one ice cell must matter.
+bool _requiredPartsMatter(
+  PuzzleSpec spec,
+  _Board b,
+  List<int> route,
+  DeductionResult solved,
+  int cap,
+  GenerationStats stats,
+) {
+  if (spec.gate && b.gate != null) {
+    final without = _Board.copy(b)..gate = null;
+    if (_relevance(without.puzzle(), route, solved, cap, stats) ==
+        Relevance.redundant) {
+      return false;
+    }
+  }
+  if (spec.ice && b.ice.isNotEmpty) {
+    var any = false;
+    for (final cell in b.ice) {
+      final without = _Board.copy(b)..ice.remove(cell);
+      if (_relevance(without.puzzle(), route, solved, cap, stats) !=
+          Relevance.redundant) {
+        any = true;
+        break;
+      }
+    }
+    if (!any) return false;
+  }
+  return true;
 }
 
 /// Removes every wall formation, ice cell or gate whose absence leaves the
