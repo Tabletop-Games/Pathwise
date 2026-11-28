@@ -121,6 +121,8 @@ void _summarise(String label, List<_Entry> group) {
   var guessFree = 0;
   final tiers = <int, int>{};
   final difficulty = <double>[];
+  final expected = <double>[];
+  final multipliers = <double>[];
   final forced = <double>[];
   final traps = <int>[];
   final depth = <int>[];
@@ -164,6 +166,9 @@ void _summarise(String label, List<_Entry> group) {
       forced.add(walk.forcedMoveRatio);
       traps.add(walk.trapCount);
       depth.add(walk.trapDepth);
+      final ms = expectedSolveMs(p, result, walk);
+      expected.add(ms / 1000);
+      multipliers.add((((ms / 16000) * 4).round() / 4).clamp(1.0, 4.0));
     }
     clues.add(p.checkpoints.length);
     wallEdges.add(p.walls.length);
@@ -228,6 +233,7 @@ void _summarise(String label, List<_Entry> group) {
     ..writeln('hardest tier needed $tiers   (0 = logic cannot finish)')
     ..writeln('logic difficulty mean ${_mean(difficulty)}  p90 ${(difficulty.toList()..sort())[(n * 0.9).floor().clamp(0, n - 1)].toStringAsFixed(1)}')
     ..writeln('forced-move share mean ${_mean(forced.map((v) => v * 100))}%   wrong options per board ${_mean(traps)}  deepest ${_mean(depth)}')
+    ..writeln('model solve time mean ${_mean(expected)} s, star multiplier mean ${_mean(multipliers)}')
     ..writeln('checkpoints mean ${_mean(clues)}   wall edges mean ${_mean(wallEdges)}')
     ..writeln('boards with walls ${_pct(withWalls, n)}; of those: formations per board ${_mean(components.where((c) => c > 0))}, largest formation ${_mean(biggest)} edges, boards with a barrier of 5+ edges ${_pct(longBarrier, withWalls)}, boards with a formation that changes nothing ${_pct(redundantBoards, wallBoardsChecked)}')
     ..writeln('distinct (size, mechanics, formations, clue band) shapes: ${shapes.length}')
