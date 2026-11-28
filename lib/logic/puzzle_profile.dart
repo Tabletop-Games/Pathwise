@@ -85,6 +85,7 @@ final class PuzzleProfile {
     required this.fingerprint,
     required this.expectedSolveMs,
     this.fallback = 0,
+    this.variant = 0,
   });
 
   final DifficultyBand band;
@@ -127,7 +128,12 @@ final class PuzzleProfile {
   /// the generator relaxed the spec after its attempts were used up.
   final int fallback;
 
-  PuzzleProfile withFallback(int level) => PuzzleProfile(
+  /// 0 when the board has the archetype and size its spec named. Higher when
+  /// the generator built the same band and mechanics with another structure
+  /// the spec allows. It is not a downgrade, and it is reported separately.
+  final int variant;
+
+  PuzzleProfile copyWith({int? fallback, int? variant}) => PuzzleProfile(
     band: band,
     archetype: archetype,
     difficulty: difficulty,
@@ -142,6 +148,7 @@ final class PuzzleProfile {
     formations: formations,
     fingerprint: fingerprint,
     expectedSolveMs: expectedSolveMs,
-    fallback: level,
+    fallback: fallback ?? this.fallback,
+    variant: variant ?? this.variant,
   );
 }

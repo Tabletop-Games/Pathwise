@@ -42,7 +42,7 @@ VerifiedPuzzle _generate(PuzzleSpec spec, GenerationStats tally) {
     return VerifiedPuzzle(
       board.puzzle,
       board.solution,
-      profile: board.profile?.withFallback(level),
+      profile: board.profile?.copyWith(fallback: level),
     );
   }
   tally.fallback = 4;
@@ -94,6 +94,7 @@ PuzzleSpec _relax(PuzzleSpec spec, int level) => switch (level) {
     gate: spec.gate,
     portal: spec.portal,
     style: CheckpointStyle.guided,
+    salt: spec.salt,
   ),
   2 => PuzzleSpec(
     id: spec.id,
@@ -106,6 +107,7 @@ PuzzleSpec _relax(PuzzleSpec spec, int level) => switch (level) {
     gate: spec.gate,
     portal: spec.portal,
     style: CheckpointStyle.guided,
+    salt: spec.salt,
   ),
   _ => PuzzleSpec(
     id: spec.id,
@@ -119,6 +121,7 @@ PuzzleSpec _relax(PuzzleSpec spec, int level) => switch (level) {
     },
     archetype: Archetype.openOrder,
     style: CheckpointStyle.guided,
+    salt: spec.salt,
   ),
 };
 

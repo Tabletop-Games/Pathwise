@@ -34,6 +34,7 @@ final class PuzzleSpec {
     this.gate = false,
     this.portal = false,
     this.style = CheckpointStyle.standard,
+    this.salt = 0,
   });
 
   /// The stable puzzle identity, such as `campaign/37`.
@@ -48,7 +49,15 @@ final class PuzzleSpec {
   final bool portal;
   final CheckpointStyle style;
 
-  int get seed => puzzleSeed('pathwise-engine-$generationVersion/$id');
+  /// Changes the seed of one catalogue level whose board repeats another's.
+  /// See `levelSalts`. Zero for every other board.
+  final int salt;
+
+  int get seed => puzzleSeed(
+    salt == 0
+        ? 'pathwise-engine-$generationVersion/$id'
+        : 'pathwise-engine-$generationVersion/$id#$salt',
+  );
 
   int get mechanicCount =>
       [walls, ice, gate, portal].where((enabled) => enabled).length;
@@ -57,7 +66,7 @@ final class PuzzleSpec {
   String get key =>
       '$generationVersion/$id/$size/${band.name}/${archetype.name}/'
       '${walls ? 'w' : ''}${ice ? 'i' : ''}${gate ? 'g' : ''}'
-      '${portal ? 'p' : ''}/${style.name}';
+      '${portal ? 'p' : ''}/${style.name}${salt == 0 ? '' : '#$salt'}';
 
   @override
   bool operator ==(Object other) => other is PuzzleSpec && other.key == key;

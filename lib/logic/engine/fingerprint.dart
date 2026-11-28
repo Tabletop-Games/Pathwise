@@ -39,6 +39,15 @@ _variant(Puzzle p, int variant) {
   );
 }
 
+/// The board exactly as drawn, with no symmetry applied. Two boards with the
+/// same [rawBoard] are identical; two with the same [canonicalBoard] but
+/// different raw text are rotations or reflections of one another.
+String rawBoard(Puzzle p) {
+  final v = _variant(p, 0);
+  return '${p.size}|${v.checkpoints.join(',')}|${v.walls.join(',')}|'
+      '${v.ice.join(',')}|${v.gate ?? ''}|${v.portal ?? ''}';
+}
+
 /// A text identity that is the same for a board and all eight of its
 /// rotations and reflections.
 String canonicalBoard(Puzzle p) {
