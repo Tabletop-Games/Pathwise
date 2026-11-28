@@ -13,6 +13,7 @@ import 'logic/achievement_sync.dart';
 import 'logic/ad_service.dart';
 import 'logic/attack_clock.dart';
 import 'logic/billing_service.dart';
+import 'logic/catalogue_runtime.dart';
 import 'logic/connectivity_service.dart';
 import 'logic/game_state_storage.dart';
 import 'logic/notification_service.dart';
@@ -58,12 +59,20 @@ void main() async {
     isOnline: () => connectivity.online,
   );
   session.connectivity = connectivity;
+  // Campaign levels come from packs bundled with the app and packs downloaded
+  // later. The catalogue outlives any one AppModel, so a cloud restore keeps
+  // the downloaded packs.
+  final catalogue = await CatalogueRuntime.open(
+    isOnline: () => connectivity.online,
+  );
   session.buildModel = (snapshot) => AppModel(
     storage: storage,
     snapshot: snapshot,
     bootTime: clock.read,
     debugTools: kDebugMode,
     connectivity: connectivity,
+    catalogue: catalogue.catalogue,
+    catalogueSync: catalogue.sync,
     onPersisted: session.cloud.localChanged,
   );
 

@@ -30,11 +30,34 @@ jobs:
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
       - run: dart run tool/economy_simulation.dart
-      - name: Validate the first 1,000 campaign levels
-        run: dart run tool/validate_catalogue.dart
+      - name: Catalogue pipeline on a small development fixture
+        run: |
+          # The same tool that produces the real catalogue, on 300 levels in
+          # packs of 100, signed with a throwaway key. CI never produces or
+          # bundles production levels.
+          tool=tool/validate_catalogue.dart
+          dir=build/catalogue-fixture
+          dart run $tool produce --dir $dir/run --levels 1-300 --channel development --pack-size 100 --workers 3 --budget 200 || echo "Unresolved levels are retried with a larger budget."
+          dart run $tool retry --dir $dir/run --budget 1500 --workers 3
+          dart run $tool export --dir $dir/run --out $dir/packs --package-prefix pathwise-fixture --tag fixture-v1
+          dart run $tool keygen --out $dir/keys --key-id ci-fixture
+          dart run $tool sign --manifest $dir/packs --key $dir/keys/signing.key --key-id ci-fixture
+          dart run $tool verify-packs --packs $dir/packs --pub $dir/keys/signing.pub --recertify-every 10
+          dart run $tool reproduce --packs $dir/packs --level 77
+          dart run $tool sizes --packs $dir/packs
+          dart run $tool modes --daily 30 --attack 10
+      - name: A bundled catalogue must be a production catalogue
+        run: |
+          if [ -f assets/catalogue/manifest.json ]; then
+            dart run tool/validate_catalogue.dart check-release
+          fi
       - name: Check tracked files for credential patterns
         run: |
           if git grep -l -I -E -- '-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,}|AIza[A-Za-z0-9_-]{35}'; then
+            exit 1
+          fi
+          # The catalogue signing seed is 64 hex digits in a file named signing.key.
+          if git ls-files | grep -E '(^|/)signing\.key$'; then
             exit 1
           fi
   android:

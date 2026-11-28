@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import '../lib/model/native_achievements.dart';
+import 'package:pathwise/model/native_achievements.dart';
 
 void main(List<String> args) {
   if (args.length != 1) {

@@ -82,6 +82,39 @@ void main() {
       }
     });
 
+    test('the catalogue layer is plain Dart over the engine rules only', () {
+      const engine = {
+        'puzzle.dart',
+        'puzzle_profile.dart',
+        'engine/fingerprint.dart',
+        'engine/spec.dart',
+      };
+      for (final file in _dartFiles('lib/catalogue')) {
+        final name = file.uri.pathSegments.last;
+        for (final imp in _importsOf(file)) {
+          for (final banned in [
+            'package:flutter/',
+            'package:material_ui/',
+            '../views/',
+            '../ui/',
+            '../model/',
+            '../viewmodels/',
+            '../cloud/',
+          ]) {
+            expect(imp, isNot(contains(banned)), reason: '$name: $imp');
+          }
+          final logic = RegExp(r"'\.\./logic/([^']+)'").firstMatch(imp);
+          if (logic != null) {
+            expect(
+              engine,
+              contains(logic.group(1)),
+              reason: '$name may only use the engine rules ($imp)',
+            );
+          }
+        }
+      }
+    });
+
     test('viewmodels do not depend on views or material_ui', () {
       for (final file in _dartFiles('lib/viewmodels')) {
         final name = file.uri.pathSegments.last;

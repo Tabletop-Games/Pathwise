@@ -164,7 +164,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
       ),
       MechanicTutorial.portal => (
         'Portals',
-        'Enter a solid portal to continue from its paired exit.',
+        'Enter one portal to come out of the other.',
         mechanicDemonstrated
             ? 'Great! Portals warp your path across the board. Now complete the puzzle.'
             : 'Enter the portal to the right.',

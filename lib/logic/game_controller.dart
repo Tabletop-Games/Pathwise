@@ -94,7 +94,7 @@ final class GameController {
       }
       if (trial.contains(next)) {
         final forced = trial.length > _path.length;
-        final reason = forced && puzzle.portal?.$1 == from
+        final reason = forced && puzzle.portalPartner(from) != null
             ? MoveRejection.portal
             : forced && puzzle.iceTiles.contains(from)
             ? MoveRejection.ice

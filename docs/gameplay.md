@@ -12,7 +12,7 @@ This is the canonical description of how Pathwise plays. Economy numbers are in 
 - **Undo** reverts the last completed input action, including a retraction. **Clear** returns the route to checkpoint 1 and can itself be undone. Neither stops the attempt clock.
 - **Hint** follows the unique verified solution. It keeps the correct prefix, retracts a divergent tail, and highlights a progressively longer correct segment. Repeating Hint while a highlight is visible reuses it. The final move is always the player's.
 - Completion needs full coverage and the final checkpoint in the same accepted move. The result, rewards and any advancement are saved in one snapshot.
-- Puzzles are generated on the device. The generator builds a full route, derives checkpoints, and a bounded exhaustive solver must prove the solution is unique. A search timeout does not count as proof.
+- Puzzles are generated on the device from their identity. Every board has exactly one solution, proved by an exact solver, and can be solved by logic without guessing. A search timeout does not count as proof. How boards are built and rated is in [puzzle-engine.md](puzzle-engine.md).
 
 ## Mechanics
 
@@ -21,26 +21,26 @@ Mechanics are introduced one at a time, practised, then combined. Entering a mec
 | Mechanic | Rule |
 | --- | --- |
 | Walls | A wall blocks the connection between two adjacent cells. |
-| Ice | Entering an ice tile slides the path straight on until it reaches a normal tile. |
+| Ice | The route passes straight through an ice tile: it leaves in the direction it entered, and keeps going through further ice. |
 | Keys and gates | The gate cell cannot be entered until the key cell has been visited. |
-| Portals | Entering the source portal continues from its paired exit. |
+| Portals | A pair of rings. Entering either ring comes out of the other, so the route always uses the link. Which way round is part of the puzzle. |
 
-The generator keeps mechanic tiles apart from checkpoints and rejects boards where a forced move would be blocked. The solver, the gesture controller, restore and hint routing share one set of movement rules in `lib/logic/puzzle.dart`.
+Mechanic tiles are never checkpoints and never overlap. The solver, the logic engine, the gesture controller, restore and hint routing share one set of movement rules in `lib/logic/puzzle.dart`.
 
 ## Modes
 
 | Mode | Description |
 | --- | --- |
-| **Campaign** | An endless procedural campaign. Level seeds derive from `pathwise-catalogue-v3` and the level number. Boards are 4×4 for levels 1–30, 5×5 for 31–100, 6×6 for 101–300 and 7×7 from 301. Walls first appear at level 31, ice at 71, gates at 121 and portals at 201; walls and ice combine from 101; from 301 the combinations cycle. |
-| **Daily Challenge** | Three deterministic boards (4×4, 5×5, 6×6) for the device's local calendar day. |
-| **Time Attack** | Solve as many boards as possible in 1, 3 or 5 minutes, growing from 4×4 to 7×7 with a stable seed per run. Deadlines use Android elapsed time and boot identity, so changing the wall clock does not extend a run. Stop and Restart discard the active run. Best scores are kept per duration. |
+| **Campaign** | A campaign of up to a million certified levels, produced ahead of time ([catalogue production](catalogue-production.md)). The first 10,000 ship with the app; the rest arrive as downloads of 10,000 levels, fetched in the background before you reach them and kept for good. Offline you can play every level you have; reaching one that has not been downloaded says that the next levels need a connection, and the other modes keep working. A level is the same board for every player, on every device and after a reinstall. Levels 1–20 are open boards that teach checkpoint order. Walls arrive at level 21, ice at 61, gates at 101 and portals at 141. Each starts alone on a small guided board and is practised alone for nine levels. From level 181 mechanics combine. Difficulty rises, then holds in waves, with an easier board in every block of ten, and boards range from 4×4 to 7×7. Structure matters more than size: small boards can be hard. |
+| **Daily Challenge** | Three deterministic boards for the device's local calendar day: a 4×4 and a 5×5 warm-up, then a 6×6 board whose theme changes with the day (corridors, chambers, ice, a key and gate, a portal, a bottleneck, or walls with ice). |
+| **Time Attack** | Solve as many boards as possible in 1, 3 or 5 minutes, growing from 4×4 to 7×7 with a stable seed per run. The next board is prepared while the current one is played, and any time the player still waits for a board is given back to the run and to that board's solve time. Deadlines use Android elapsed time and boot identity, so changing the wall clock does not extend a run. Stop and Restart discard the active run. Best scores are kept per duration. |
 
-Daily Challenge and Time Attack use classic movement; advanced mechanics appear in the campaign.
+Time Attack stays quick to read: open boards and a few simple walls, with no ice, gates or portals.
 
 ## Time and stars
 
 - The attempt clock starts when the playable board is displayed. It does not wait for the first move and does not run while a mechanic tutorial is open or while the app is in the background. It stops at completion.
-- Every campaign board has deterministic, replay-stable star thresholds derived from its difficulty (`lib/logic/star_rating.dart`). `StarThresholds.rate` returns 3, 2, 1 or 0 stars. The baseline three-, two- and one-star times (10, 20 and 30 seconds) are scaled by a bounded multiplier from 1.0× to 4.0× that depends on board size and a difficulty score.
+- Every campaign board has deterministic, replay-stable star thresholds derived from the board's expected solve time (`lib/logic/star_rating.dart`). `StarThresholds.rate` returns 3, 2, 1 or 0 stars. The baseline three-, two- and one-star times (10, 20 and 30 seconds) are scaled by a bounded multiplier from 1.0× to 4.0× taken from the expected time of the board's profile. The expected time is a model estimate and has not been calibrated against players.
 - The gameplay star bar starts full and shrinks with elapsed time. The three stars sit on the bar, and each star loses its earnable appearance when its threshold passes. There are no threshold labels. The completion card shows the stars earned, the time and the next action.
 - A replay can improve the saved best time and stars. It does not repeat first-clear rewards.
 

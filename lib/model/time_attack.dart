@@ -34,7 +34,8 @@ final class AttackRun {
 
   static const duration = Duration(minutes: 3);
   final String id;
-  final int boot, deadline, previousBest, minutes;
+  final int boot, previousBest, minutes;
+  int deadline;
   int puzzleStarted;
   final List<int> clears;
   bool finished;
@@ -53,6 +54,15 @@ final class AttackRun {
           0,
           Duration(minutes: minutes).inMilliseconds,
         );
+
+  /// Gives back [milliseconds] the player spent waiting for a board to be
+  /// prepared, so preparation never counts against the run or a solve time.
+  void credit(int milliseconds) {
+    if (milliseconds <= 0) return;
+    deadline += milliseconds;
+    puzzleStarted += milliseconds;
+  }
+
   bool clear(BootTime now) {
     if (remaining(now) == 0) return false;
     clears.add(max(0, now.milliseconds - puzzleStarted));

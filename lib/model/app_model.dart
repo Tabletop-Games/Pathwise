@@ -4,14 +4,18 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../catalogue/repository.dart';
+import '../catalogue/sync.dart';
 import '../logic/achievement_sync.dart';
 import '../logic/connectivity_service.dart';
+import '../logic/engine/spec.dart';
 import '../logic/game_controller.dart';
 import '../logic/game_state_storage.dart';
 import '../logic/haptic_service.dart';
+import '../logic/level_one.dart';
 import '../logic/mechanic_tutorials.dart';
 import '../logic/puzzle.dart';
-import '../logic/puzzle_generator.dart';
+import '../logic/puzzle_service.dart';
 import '../logic/sound_service.dart';
 import '../logic/star_rating.dart';
 import 'economy.dart';
@@ -27,9 +31,8 @@ import 'progression.dart';
 import 'time_attack.dart';
 import 'user_preferences.dart';
 
-typedef PuzzleLoader = Future<VerifiedPuzzle> Function(
-  ({int size, int seed, int clues}) request,
-);
+/// Replaces board generation in tests.
+typedef PuzzleLoader = Future<VerifiedPuzzle> Function(PuzzleSpec spec);
 
 class AppModel extends ChangeNotifier
     implements BoardControls, RejectionControls, AchievementSyncTarget {
@@ -38,6 +41,9 @@ class AppModel extends ChangeNotifier
     required Map<String, dynamic> snapshot,
     DateTime Function()? today,
     PuzzleLoader? loader,
+    PuzzleService? puzzles,
+    CampaignCatalogue? catalogue,
+    CatalogueSync? catalogueSync,
     BootTime? Function()? bootTime,
     this.debugTools = false,
     this.connectivity,
@@ -46,6 +52,9 @@ class AppModel extends ChangeNotifier
     HapticService? haptic,
   }) : _wallClock = today ?? DateTime.now,
        _loader = loader,
+       _catalogue = catalogue,
+       _catalogueSync = catalogueSync,
+       _puzzles = puzzles ?? PuzzleService(),
        _bootTime = bootTime ?? (() => null),
        _prefs = UserPreferences.fromJson(_map(snapshot['preferences'])),
        _providedSound = sound,
@@ -234,6 +243,7 @@ class AppModel extends ChangeNotifier
     this.sound.enabled = _prefs.soundEnabled;
     this.sound.volume = _prefs.soundVolume;
     connectivity?.addListener(_onConnectivityChanged);
+    _syncSubscription = _catalogueSync?.statuses.listen(_onCatalogueStatus);
   }
 
   final SoundService? _providedSound;
@@ -251,18 +261,13 @@ class AppModel extends ChangeNotifier
 
   void _onConnectivityChanged() {
     if (_disposed) return;
+    if (connectivity?.online ?? false) {
+      unawaited(_catalogueSync?.connectivityChanged(online: true));
+    }
     _syncClock();
     _processCrates();
     notifyListeners();
   }
-
-  static Future<VerifiedPuzzle> _generate(
-    ({int size, int seed, int clues}) request,
-    int level,
-  ) => compute((request) => generatePuzzle(request.$1, level: request.$2), (
-    request,
-    level,
-  ));
 
   final BootTime? Function() _bootTime;
 
@@ -792,6 +797,51 @@ class AppModel extends ChangeNotifier
   }
 
   final PuzzleLoader? _loader;
+  final PuzzleService _puzzles;
+
+  /// Where campaign boards come from. Null generates them at run time, which
+  /// only debug builds and tests do; Daily and Time Attack always generate.
+  final CampaignCatalogue? _catalogue;
+  final CatalogueSync? _catalogueSync;
+  StreamSubscription<SyncStatus>? _syncSubscription;
+
+  /// Set when the level being opened is not installed. The screen explains it
+  /// and offers a retry; it never plays a different board.
+  LevelUnavailable? levelUnavailable;
+
+  /// What the background level download is doing, or null with no downloads.
+  SyncStatus? get catalogueStatus => _catalogueSync?.status;
+
+  /// Asks for the pack the player is waiting for. The level opens again by
+  /// itself when the pack is installed.
+  Future<void> retryUnavailable() async {
+    final id = activeId;
+    if (id == null) return;
+    final sync = _catalogueSync;
+    if (sync == null) {
+      await open(id);
+      return;
+    }
+    await sync.retry();
+    if (!_disposed && activeId == id && levelUnavailable != null) {
+      notifyListeners();
+    }
+  }
+
+  void _onCatalogueStatus(SyncStatus status) {
+    if (_disposed) return;
+    final waiting = levelUnavailable;
+    final id = activeId;
+    if (waiting != null &&
+        id != null &&
+        id.mode == PlayMode.levels &&
+        _catalogue?.availability(id.level) == LevelAvailability.available) {
+      unawaited(open(id));
+      return;
+    }
+    notifyListeners();
+  }
+
   final UserPreferences _prefs;
   late final Wallet _wallet;
   final _owned = <PathwiseTheme>{};
@@ -1771,15 +1821,38 @@ class AppModel extends ChangeNotifier
     _baseTime = Duration.zero;
     elapsed.value = Duration.zero;
     loadError = null;
+    levelUnavailable = null;
     loading = true;
     notifyListeners();
 
+    final preparing = id.mode == PlayMode.attack ? _bootTime() : null;
     try {
-      final generation = id.generation;
-      final board =
-          await (_loader?.call(generation) ??
-              _generate(generation, id.mode == PlayMode.levels ? id.level : 0));
+      final catalogue = id.mode == PlayMode.levels && _loader == null
+          ? _catalogue
+          : null;
+      final spec = id.spec;
+      final following = id.following;
+      final VerifiedPuzzle board;
+      if (catalogue != null) {
+        // A published level is read from its pack. The generator is never
+        // asked for it, and nothing else stands in when the pack is missing.
+        _puzzles.retain(const []);
+        unawaited(_catalogueSync?.prefetchFor(id.level));
+        board = await catalogue.load(id.level);
+      } else {
+        _puzzles.retain([spec, if (following != null) following.spec]);
+        board = await (_loader?.call(spec) ?? _puzzles.load(spec));
+      }
       if (_disposed || request != _request) return;
+      final ready = preparing == null ? null : _bootTime();
+      if (preparing != null && ready != null && ready.boot == preparing.boot) {
+        // Time spent preparing a board belongs to neither the run nor the solve.
+        attack?.credit(ready.milliseconds - preparing.milliseconds);
+        refreshAttackClock();
+      }
+      if (_loader == null && catalogue == null && following != null) {
+        _puzzles.prefetch(following.spec);
+      }
       final game = GameController(board);
       _game = game;
       if (id.mode != PlayMode.attack) {
@@ -1816,6 +1889,10 @@ class AppModel extends ChangeNotifier
         _attempts.remove(id.key);
         unawaited(flush());
       }
+    } on LevelUnavailable catch (error) {
+      if (_disposed || request != _request) return;
+      levelUnavailable = error;
+      loadError = _unavailableMessage(error);
     } catch (_) {
       if (_disposed || request != _request) return;
       loadError = 'This puzzle couldn’t be prepared.';
@@ -1828,6 +1905,29 @@ class AppModel extends ChangeNotifier
         notifyListeners();
       }
     }
+  }
+
+  String _unavailableMessage(LevelUnavailable error) {
+    final sync = _catalogueSync;
+    if (sync == null && _catalogue is! PackCatalogue) {
+      return error.detail ?? 'This level isn’t available in this build.';
+    }
+    if (error.availability == LevelAvailability.notPublished &&
+        sync?.status.phase == SyncPhase.current) {
+      return 'You’ve played every level published so far. New levels arrive '
+          'with app updates.';
+    }
+    return switch (sync?.status.phase) {
+      SyncPhase.downloading ||
+      SyncPhase.checking => 'Downloading the next levels…',
+      SyncPhase.waiting || SyncPhase.failed =>
+        'The next levels need a connection. Other modes and the levels you '
+            'already have work offline.',
+      _ =>
+        'The next set of levels isn’t on this device yet. Connect to the '
+            'internet to download it. Other modes and the levels you have '
+            'work offline.',
+    };
   }
 
   bool canStep(int cell) => _game?.canStep(cell) ?? false;
@@ -2094,8 +2194,9 @@ class AppModel extends ChangeNotifier
     if (puzzle != null && addedCells.isNotEmpty) {
       final portal = puzzle.portal;
       if (portal != null &&
-          addedCells.contains(portal.$2) &&
-          _game!.path.contains(portal.$1)) {
+          addedCells.any((cell) => puzzle.portalPartner(cell) != null) &&
+          _game!.path.contains(portal.$1) &&
+          _game!.path.contains(portal.$2)) {
         feedback(HapticEvent.portal, SoundEvent.portal);
         return;
       }
@@ -2126,7 +2227,7 @@ class AppModel extends ChangeNotifier
     final previousAchievements = achievementCounters;
     final coinsBefore = coinBalance;
     _results[id.key] = (milliseconds: 15000, hints: 0, unassisted: true);
-    final demoStars = starThresholdsForLevel(1).rate(15000);
+    final demoStars = starThresholdsForBoard(levelOneBoard).rate(15000);
     _levelStars[id.key] = demoStars;
     _recordCampaignStars(oldStars: null, newStars: demoStars);
     _achievements.precision++;
@@ -2424,7 +2525,9 @@ class AppModel extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _puzzles.retain(const []);
     connectivity?.removeListener(_onConnectivityChanged);
+    _syncSubscription?.cancel();
     _tick?.cancel();
     _saveTimer?.cancel();
     _attackTicker?.cancel();

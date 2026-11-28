@@ -52,3 +52,8 @@ app.*.map.json
 .widget_preview/
 
 # Verification service dependencies
+
+# Catalogue production: working directories, packs and keys never belong in Git.
+# The bundled catalogue is assets/catalogue/, which is tracked on purpose.
+/catalogue/
+signing.key
