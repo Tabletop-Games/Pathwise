@@ -117,7 +117,6 @@ String _mean(Iterable<num> values) => values.isEmpty
 void _summarise(String label, List<_Entry> group) {
   if (group.isEmpty) return;
   var unique = 0;
-  var logic = 0;
   var guessFree = 0;
   final tiers = <int, int>{};
   final difficulty = <double>[];
@@ -152,7 +151,6 @@ void _summarise(String label, List<_Entry> group) {
     if (isUnique) unique++;
     final result = deduce(p);
     if (result.solved) {
-      logic++;
       if (isUnique) guessFree++;
     }
     tiers.update(
