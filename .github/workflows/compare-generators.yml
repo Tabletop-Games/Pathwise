@@ -1,5 +1,5 @@
 name: Compare generators (temporary)
-# rerun 3
+# rerun 4
 on:
   push:
     branches: [feature/puzzle-engine-2]
