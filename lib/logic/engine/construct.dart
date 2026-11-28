@@ -170,7 +170,16 @@ bool _parityAllows(int n, int start, int finish, bool portal) {
     return _parityAllows(n, pair.$1, pair.$2, portal) ? pair : null;
   }
   final options = <(int, int)>[];
-  final firsts = forced.isEmpty ? [rng.nextInt(area)] : forced;
+  // Without a dead end to fix the route's ends, pick a first end that has a
+  // partner: on a board of odd area both ends must be on the same colour.
+  final firsts = forced.isEmpty
+      ? [
+          rng.pick([
+            for (var cell = 0; cell < area; cell++)
+              if (area.isEven || portal || _color(n, cell) == 0) cell,
+          ]),
+        ]
+      : forced;
   for (final first in firsts) {
     for (var other = 0; other < area; other++) {
       if (other != first && _parityAllows(n, first, other, portal)) {
@@ -648,7 +657,15 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
     trace: false,
     deepBudget: stats.trialBudget,
   );
-  while (logicDifficulty(full) > ceiling && removed.isNotEmpty) {
+  // The band is judged on the whole difficulty: the deductions plus what the
+  // walk adds (traps, decisions). Stopping on the deductions alone left the
+  // finished board above the band by exactly that bonus.
+  double judged(DeductionResult result) => math.min(
+    100.0,
+    logicDifficulty(result) + walkBonus(analyzeWalk(b.puzzle(), b.route)),
+  );
+  var current = judged(full);
+  while (current > ceiling && removed.isNotEmpty) {
     final cell = removed.removeLast();
     b.clues.add(cell);
     stats.deduceCalls++;
@@ -665,13 +682,14 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
       break;
     }
     full = easier;
+    current = judged(full);
   }
   if (!full.solved) {
     stats.reject('lost_logic');
     return null;
   }
-  stats.frontier.add(logicDifficulty(full));
-  if (logicDifficulty(full) < low - 4) {
+  stats.frontier.add(current);
+  if (current < low - 4) {
     stats.reject('band_low');
     return null;
   }

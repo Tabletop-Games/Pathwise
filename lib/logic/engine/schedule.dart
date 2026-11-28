@@ -122,9 +122,15 @@ PuzzleSpec campaignSpec(int level) {
   }) {
     var chosen = forced ?? band;
     // A gate only shows in lookahead, so its boards start at intermediate.
-    if (gate && chosen.index < DifficultyBand.intermediate.index) {
-      chosen = DifficultyBand.intermediate;
-    }
+    // Any other mechanic needs more reasoning than an open board: the easiest
+    // board that still depends on a wall, an ice cell or a portal is easy, not
+    // beginner. A breather level keeps its mechanic and asks for less.
+    final floor = gate
+        ? DifficultyBand.intermediate
+        : (walls || ice || portal)
+        ? DifficultyBand.easy
+        : DifficultyBand.beginner;
+    if (chosen.index < floor.index) chosen = floor;
     // Walls alone reach advanced; harder boards add a second mechanic.
     final wallsOnly = walls && !ice && !gate && !portal;
     if (wallsOnly && chosen.index > DifficultyBand.advanced.index) {
@@ -132,7 +138,7 @@ PuzzleSpec campaignSpec(int level) {
     }
     // Early levels use small boards, so ask for a band those boards can hold.
     while (size == null &&
-        chosen.index > 0 &&
+        chosen.index > floor.index &&
         sizesFor(chosen, archetype).first > _sizeCap(level)) {
       chosen = DifficultyBand.values[chosen.index - 1];
     }

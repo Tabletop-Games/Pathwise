@@ -48,9 +48,8 @@ jobs:
         run: |
           echo "=====PIPELINE-BEGIN====="
           D=build/fixture
-          for L in 7 19 27 39 69 118 165 249 310 330 419; do dart run tool/validate_catalogue.dart explain --level $L --candidates 150 2>&1 | tail -14; done
           dart run tool/validate_catalogue.dart bench --workers 1,2,4 --levels 24 2>&1 | tail -8
-          dart run tool/validate_catalogue.dart produce --dir $D/run --levels 1-480 --channel development --pack-size 120 --workers 3 --budget 200 2>&1 | tail -25
+          dart run tool/validate_catalogue.dart produce --dir $D/run --levels 1-1200 --channel development --pack-size 300 --workers 3 --budget 200 2>&1 | tail -25
           dart run tool/validate_catalogue.dart status --dir $D/run 2>&1 | tail -40
           dart run tool/validate_catalogue.dart inspect --dir $D/run --unresolved 2>&1 | tail -60
           dart run tool/validate_catalogue.dart export --dir $D/run --out $D/packs --package-prefix pathwise-fixture --tag fixture-v1 --allow-short 2>&1 | tail -5
