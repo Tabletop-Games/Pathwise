@@ -46,6 +46,15 @@ jobs:
         continue-on-error: true
         run: |
           PATHWISE_CAPTURE_DIR="$RUNNER_TEMP/sheets" flutter test --no-pub test/widgets/puzzle_contact_sheet_test.dart 2>&1 | tail -30
+      - name: Print sheets
+        continue-on-error: true
+        run: |
+          for f in "$RUNNER_TEMP"/sheets/*.png; do
+            echo "=====PNG $(basename "$f")"
+            base64 -w0 "$f"
+            echo
+            echo "=====ENDPNG"
+          done
       - name: Upload sheets
         if: always()
         uses: actions/upload-artifact@v4

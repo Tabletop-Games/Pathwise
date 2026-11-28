@@ -106,9 +106,9 @@ String _label(String name, VerifiedPuzzle board) {
 Future<void> _sheet(
   WidgetTester tester,
   String name,
-  List<(String, VerifiedPuzzle)> boards,
-  {required bool solved}
-) async {
+  List<(String, VerifiedPuzzle)> boards, {
+  required bool solved,
+}) async {
   final key = GlobalKey();
   await tester.binding.setSurfaceSize(const Size(1440, 1900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -138,14 +138,14 @@ Future<void> _sheet(
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));
-  final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  final boundary =
+      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 1);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     await Directory(_captureDir!).create(recursive: true);
-    await File(
-      '$_captureDir/${solved ? 'solved' : 'puzzle'}-$name.png',
-    ).writeAsBytes(data!.buffer.asUint8List());
+    await File('$_captureDir/${solved ? 'solved' : 'puzzle'}-$name.png')
+        .writeAsBytes(data!.buffer.asUint8List());
   });
   await tester.pumpWidget(const SizedBox.shrink());
 }
@@ -192,7 +192,13 @@ void main() {
               (
                 '${archetype.name}$size#$i',
                 boardFor(
-                  _spec('walls-${archetype.name}-$size-$i', size, band, archetype, walls: true),
+                  _spec(
+                    'walls-${archetype.name}-$size-$i',
+                    size,
+                    band,
+                    archetype,
+                    walls: true,
+                  ),
                 ),
               ),
         ],
@@ -200,25 +206,71 @@ void main() {
           for (var i = 0; i < 4; i++) ...[
             (
               'ice#$i',
-              boardFor(_spec('ice-$i', 6, DifficultyBand.advanced, Archetype.directional, ice: true)),
+              boardFor(
+                _spec(
+                  'ice-$i',
+                  6,
+                  DifficultyBand.advanced,
+                  Archetype.directional,
+                  ice: true,
+                ),
+              ),
             ),
             (
               'gate#$i',
-              boardFor(_spec('gate-$i', 6, DifficultyBand.advanced, Archetype.keyed, gate: true)),
+              boardFor(
+                _spec(
+                  'gate-$i',
+                  6,
+                  DifficultyBand.advanced,
+                  Archetype.keyed,
+                  gate: true,
+                ),
+              ),
             ),
             (
               'portal#$i',
-              boardFor(_spec('portal-$i', 6, DifficultyBand.advanced, Archetype.wormhole, portal: true)),
+              boardFor(
+                _spec(
+                  'portal-$i',
+                  6,
+                  DifficultyBand.advanced,
+                  Archetype.wormhole,
+                  portal: true,
+                ),
+              ),
             ),
             (
               'split#$i',
-              boardFor(_spec('split-$i', 6, DifficultyBand.advanced, Archetype.wormhole, walls: true, portal: true)),
+              boardFor(
+                _spec(
+                  'split-$i',
+                  6,
+                  DifficultyBand.advanced,
+                  Archetype.wormhole,
+                  walls: true,
+                  portal: true,
+                ),
+              ),
             ),
           ],
         ],
         'campaign': [
           for (final level in const [
-            1, 8, 21, 40, 61, 101, 141, 200, 320, 500, 1000, 10000, 100000, 1000000,
+            1,
+            8,
+            21,
+            40,
+            61,
+            101,
+            141,
+            200,
+            320,
+            500,
+            1000,
+            10000,
+            100000,
+            1000000,
           ])
             ('level $level', levelBoard(level)),
         ],
@@ -229,7 +281,8 @@ void main() {
                 'daily $day/${checkpoint ?? 'main'}',
                 boardFor(dailySpec(day, checkpoint)),
               ),
-          for (var i = 2; i < 12; i += 3) ('attack $i', boardFor(attackSpec('sheet/$i', i))),
+          for (var i = 2; i < 12; i += 3)
+            ('attack $i', boardFor(attackSpec('sheet/$i', i))),
         ],
       };
       for (final entry in sheets.entries) {
