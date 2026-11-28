@@ -19,7 +19,7 @@ class _FailingStorage extends GameStateStorage {
 }
 
 void main() {
-  testWidgets('ConnectionGate shows again on a second offline period', (
+  testWidgets('ConnectionGate shows once through repeated outages', (
     tester,
   ) async {
     var online = false;
@@ -54,21 +54,21 @@ void main() {
     await tester.pump();
     expect(find.byType(ConnectionPane), findsOneWidget);
 
-    // Back online -> hides overlay and resets period flag.
+    // Back online hides the overlay without resetting the session flag.
     online = true;
     await connectivity.check();
     await tester.pump();
     await tester.pump();
     expect(find.byType(ConnectionPane), findsNothing);
 
-    // Second offline period -> shows overlay again.
+    // A second confirmed outage does not show another overlay.
     online = false;
     await connectivity.check();
     now = now.add(const Duration(seconds: 5));
     await connectivity.check();
     await tester.pump();
     await tester.pump();
-    expect(find.byType(ConnectionPane), findsOneWidget);
+    expect(find.byType(ConnectionPane), findsNothing);
 
     connectivity.dispose();
     model.dispose();

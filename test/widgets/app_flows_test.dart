@@ -8,6 +8,7 @@ import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/journey.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
+import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/brand_mark.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 import 'package:pathwise/views/fortune_view.dart';
@@ -253,6 +254,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.activeId?.level, 2);
     expect(model.path, [0]);
+    complete(model);
+    await model.flush();
+    await tester.pump();
+    await tester.ensureVisible(find.text('Return to Levels'));
+    await tester.tap(find.text('Return to Levels'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CampaignJourneyView), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(CampaignJourneyView), findsNothing);
+    expect(find.text('Journey'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
     model.dispose();
@@ -714,6 +726,60 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
+    model.dispose();
+  });
+
+  testWidgets('chapter results offer a manual claim and return to Journey', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = journeyModel(MemoryStorage(), {
+      'results': {
+        for (var level = 1; level < chapterSize; level++)
+          'levels/$level': {'milliseconds': 1000, 'hints': 0},
+      },
+    })..setHaptics(false);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+    );
+    await tester.tap(find.text('Continue · Level $chapterSize'));
+    await tester.pumpAndSettle();
+    complete(model);
+    await model.flush();
+    await tester.pump();
+    expect(find.text('Level complete!'), findsOneWidget);
+    expect(find.text('${chapterName(0)} complete'), findsNothing);
+    final claim = find.text('Claim chapter reward');
+    final coins = model.coinBalance;
+    final hints = model.hintsRemaining;
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Claim treasure'), findsOneWidget);
+    expect(model.coinBalance, coins);
+    expect(model.hintsRemaining, hints);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(model.chapterReady(0), isTrue);
+
+    await tester.tap(claim);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Claim treasure'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.text('Chapter 1 treasure claimed!'), findsOneWidget);
+    expect(model.coinBalance, coins + chapterRewardCoins);
+    expect(model.hintsRemaining, hints + chapterRewardHints);
+    await tester.tap(find.text('Done'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(claim, findsNothing);
+
+    final returnToLevels = find.text('Return to Levels');
+    await tester.ensureVisible(returnToLevels);
+    await tester.tap(returnToLevels);
+    await tester.pumpAndSettle();
+    expect(find.byType(CampaignJourneyView), findsOneWidget);
+    expect(model.activeId, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
   });
 

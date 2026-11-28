@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Android bridge uses Play Games Services v2 with optional sign-in, native achievement and leaderboard views, and native incremental progress for 29 achievements. Eligibility is recorded in the local save and synchronized when Play Games is available. Native leaderboards open as read-only views when configured. There is no score submission or ranking.
+The Android bridge uses Play Games Services v2 with optional sign-in, native achievement and leaderboard views, and native incremental progress for 35 achievements. Eligibility is recorded in the local save and synchronized when Play Games is available. Native leaderboards open as read-only views when configured. There is no score submission or ranking.
 
 ## Publisher configuration
 
@@ -35,7 +35,7 @@ The archive has the two headerless Console CSV files and seven original 512×512
 
 Progression puzzle counters use unique Levels and Daily results. Time Attack achievements use finished runs at 100 points per solve, so the 300-, 600- and 1,000-point achievements need three, six and ten solves in one run (1, 3 or 5 minutes). Automated tests exercise the scoring with fixed fixtures. Human performance on generated boards has not been measured.
 
-Precision requires a first clear without Clear or hints. Research counts recorded rank purchases, and the theme metric counts individual theme ownership. The starter palettes, All Themes Forever, and Premium add no steps directly. A Legendary achievement requires collecting the crate. Achievements grant no hints. Sharing and Play Games synchronization trigger no coin payout. Internal coin achievements use their independent wallet transaction IDs.
+Three-star milestones count unique campaign levels whose best recorded star rating is three. Replays can improve a level’s rating and each level counts once. Precision requires a first clear without Clear or hints. Research counts recorded rank purchases, and the theme metric counts individual theme ownership. The starter palettes, All Themes Forever, and Premium add no steps directly. A Legendary achievement requires collecting the crate. Achievements grant no hints. Each locally earned achievement offers a one-time coin claim that increases with each higher milestone in its category from the achievements screen. Google Play confirmation alone does not grant a claim. Claims use separate wallet transaction IDs and are saved locally. Internal automatic coin achievements retain their existing rewards.
 
 Native Daily milestones: Dates must advance and at least 20 hours of monotonic Android time must separate qualifying records. Across a reboot, current uptime must itself prove that interval. A backward clock or rapid future-date changes cannot manufacture a series of eligible solves. This conservative rule can skip valid Daily solves less than 20 hours apart or soon after a reboot. The native catalog uses cumulative Daily counts, with no clock-only streak achievement.
 
@@ -56,6 +56,12 @@ Each row supplies the Console display name, description, type, initial state, st
 | `master` | Puzzle Master | Solve 1,000 progression puzzles. | Incremental | Revealed | 1000 | progression.png | Publisher ID pending |
 | `legend` | Puzzle Legend | Solve 5,000 progression puzzles. | Incremental | Revealed | 5000 | progression.png | Publisher ID pending |
 | `immortal` | Puzzle Immortal | Solve 10,000 progression puzzles. | Incremental | Hidden | 10000 | progression.png | Publisher ID pending |
+| `starFive` | Rising Star | Earn three stars on 5 campaign levels. | Incremental | Revealed | 5 | progression.png | Publisher ID pending |
+| `starTen` | Star Collector | Earn three stars on 10 campaign levels. | Incremental | Revealed | 10 | progression.png | Publisher ID pending |
+| `starTwenty` | Star Pathfinder | Earn three stars on 20 campaign levels. | Incremental | Revealed | 20 | progression.png | Publisher ID pending |
+| `starFifty` | Star Explorer | Earn three stars on 50 campaign levels. | Incremental | Revealed | 50 | progression.png | Publisher ID pending |
+| `starHundred` | Star Expert | Earn three stars on 100 campaign levels. | Incremental | Revealed | 100 | progression.png | Publisher ID pending |
+| `starFiveHundred` | Star Master | Earn three stars on 500 campaign levels. | Incremental | Revealed | 500 | progression.png | Publisher ID pending |
 | `independent` | Independent Thinker | Solve a progression puzzle without hints. | Standard | Revealed | — | skill.png | Publisher ID pending |
 | `cleanSweep` | Clean Sweep | Solve 25 progression puzzles without hints. | Incremental | Revealed | 25 | skill.png | Publisher ID pending |
 | `untouchable` | Untouchable | Solve 100 progression puzzles without hints. | Incremental | Revealed | 100 | skill.png | Publisher ID pending |

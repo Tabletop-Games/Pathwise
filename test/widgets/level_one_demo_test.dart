@@ -5,6 +5,7 @@ import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/user_preferences.dart';
+import 'package:pathwise/views/components/puzzle_board.dart';
 
 import '../support/fixtures.dart';
 
@@ -49,8 +50,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(demo, findsOneWidget);
 
+    final firstMove = find.text('Touch 1 and drag down to the outlined tile.');
+    expect(firstMove, findsOneWidget);
+    expect(
+      tester.widget<PuzzleBoard>(find.byType(PuzzleBoard)).showNextCheckpoint,
+      isFalse,
+    );
+    expect(find.text('Restart demo'), findsNothing);
     final board = levelOneBoard;
     final route = board.solution;
+    expect(route[1], route.first + board.puzzle.size);
     final grid = tester.getRect(find.byKey(const ValueKey('puzzle-grid')));
     final cellSize = grid.width / board.puzzle.size;
     Offset cell(int tile) =>
@@ -62,6 +71,9 @@ void main() {
 
     final drag = await tester.startGesture(cell(route.first));
     await drag.moveTo(cell(route[1]));
+    await tester.pump();
+    expect(find.text('Keep dragging to the outlined tile.'), findsOneWidget);
+    expect(find.text('Restart demo'), findsOneWidget);
     await drag.moveTo(cell(route.first));
     for (final tile in route.skip(1)) {
       await drag.moveTo(cell(tile));

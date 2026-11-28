@@ -1281,6 +1281,7 @@ class AppModel extends ChangeNotifier
 
   Map<AchievementMetric, int> get achievementCounters => {
     AchievementMetric.solves: solved,
+    AchievementMetric.threeStar: _threeStarClears,
     AchievementMetric.hintFree: unassisted,
     AchievementMetric.precision: _achievements.precision,
     AchievementMetric.daily: _achievements.eligibleDailies,
@@ -1295,6 +1296,42 @@ class AppModel extends ChangeNotifier
         .length,
     AchievementMetric.crates: progression.legendary,
   };
+
+  bool _claimingNativeAchievement = false;
+
+  bool nativeAchievementRewardClaimed(NativeAchievement item) =>
+      _wallet.contains('native-achievement/${item.id}');
+
+  Future<bool> claimNativeAchievementReward(NativeAchievement item) async {
+    if (_disposed ||
+        storageError ||
+        _claimingNativeAchievement ||
+        !nativeAchievements.contains(item) ||
+        !item.earned(achievementCounters) ||
+        nativeAchievementRewardClaimed(item)) {
+      return false;
+    }
+    _claimingNativeAchievement = true;
+    final snapshot = _wallet.snapshot();
+    try {
+      if (!_wallet.add(
+        'native-achievement/${item.id}',
+        '${item.name} achievement',
+        economy.nativeAchievementCoins(item),
+        _today(),
+      )) {
+        return false;
+      }
+      if (!await flush()) {
+        _wallet.restore(snapshot);
+        return false;
+      }
+      if (!_disposed) notifyListeners();
+      return true;
+    } finally {
+      _claimingNativeAchievement = false;
+    }
+  }
 
   bool get achievementProgressNeedsOwner => _achievements.owner == null;
 

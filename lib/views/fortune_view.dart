@@ -335,7 +335,9 @@ class _FortuneViewState extends State<FortuneView> {
                             label: Text(
                               !videoAvailable
                                   ? 'Unavailable'
-                                  : (videoReady ? 'Spin' : 'Loading video'),
+                                  : (videoReady
+                                        ? 'Watch ad to spin'
+                                        : 'Loading video'),
                             ),
                           ),
                         ],

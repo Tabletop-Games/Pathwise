@@ -19,7 +19,7 @@ All coins live in one local ledger (`Wallet`). Every credit and debit has a stab
 | Supply crate | 20, 35, 55, 75 or 90 coins (35/30/20/10/5 %); see below |
 | Fortune Wheel | 8, 15, 25, 40, 70 or 100 coins (30/25/20/15/8/2 %); one free spin per 24 h, plus video spins |
 | Daily streak | Day 1/3/7/14/30/60/100/150/200 pay 20/50/100/200/400/600/1,000/1,200/1,500 coins and 0/0/1/1/2/2/3/3/3 hints; every 7th day also pays 25 coins plus Research |
-| Achievements | 14 achievements, 20–500 coins each, paid once |
+| Achievements | 14 automatic achievements pay 20–500 coins each. Each local achievement offers a separate one-time claim. Rewards start at 10 coins per achievement type and rise by 10 coins for each higher milestone in that type. |
 | Coin packs, Premium | Real-money purchases through Google Play ([monetization.md](monetization.md)); Premium also pays 1,000 coins once |
 
 The boost multiplier applies to the base and star part of a clear. Research bonuses are added after and are not multiplied. Replays never repeat first-clear rewards.
@@ -92,4 +92,4 @@ Optional rewarded videos remain available to ad-free players.
 
 ## Simulation
 
-`dart run tool/economy_simulation.dart` produces seeded scenario estimates under declared assumptions (play time, attendance, puzzle speed, video take-up, spending). `dart run tool/journey_economy.dart` isolates the campaign rewards. These are estimates, not forecasts, and CI runs the first as a regression check.
+`dart run tool/economy_simulation.dart` produces seeded scenario estimates under declared assumptions (play time, attendance, puzzle speed, video take-up, spending). `dart run tool/journey_economy.dart` isolates the campaign rewards. The first assumes all eligible local achievement rewards are claimed, and approximates precision and Daily eligibility from simulated play. These are estimates, not forecasts, and CI runs the first as a regression check.

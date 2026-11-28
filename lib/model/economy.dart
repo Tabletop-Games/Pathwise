@@ -1,4 +1,5 @@
 import 'game_state.dart';
+import 'native_achievements.dart';
 import 'user_preferences.dart';
 
 /// Stable cosmetic identifiers with rarity-tiered Economy 2.0 pricing.
@@ -48,6 +49,15 @@ class EconomyRules {
   int get exitsPerInterstitial => 5;
   int get premiumBonus => 1000;
   int get rewardedAdCoins => 20;
+  int nativeAchievementCoins(NativeAchievement item) {
+    final earlierMilestones = nativeAchievements
+        .where(
+          (other) => other.metric == item.metric && other.target < item.target,
+        )
+        .length;
+    return 10 * (earlierMilestones + 1);
+  }
+
   int get rewardedAdsPerDay => 6;
   int get starterHints => 3;
   int get hintPrice => 80;

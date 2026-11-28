@@ -34,6 +34,7 @@ Future<void> openPuzzle(
   PuzzleId id, {
   bool replay = false,
   bool timeAttack = false,
+  bool fromJourney = false,
 }) async {
   final model = context.read<AppModel>();
   final ads = context.read<AdService>();
@@ -55,8 +56,12 @@ Future<void> openPuzzle(
   } else {
     unawaited(vm.preparePuzzle(id, replay: replay));
   }
-  await Navigator.of(context)
-      .push<void>(MaterialPageRoute(builder: (_) => const PuzzleView()));
+  final returnToLevels = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (routeContext) =>
+          PuzzleView(onReturnToLevels: () => Navigator.pop(routeContext, true)),
+    ),
+  );
   final finished = model.completedThisVisit;
   await vm.handlePuzzleExit(
     completedBeforeExit: !timeAttack && finished,
@@ -79,6 +84,14 @@ Future<void> openPuzzle(
         ModalRoute.isCurrentOf(context) == true &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     if (canPresent()) unawaited(ads.prepare(canPresent: canPresent));
+  }
+  if (returnToLevels == true &&
+      !fromJourney &&
+      context.mounted &&
+      ModalRoute.isCurrentOf(context) == true) {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const CampaignJourneyView()),
+    );
   }
 }
 

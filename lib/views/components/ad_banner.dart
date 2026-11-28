@@ -25,7 +25,7 @@ class _AdBannerState extends State<AdBanner> {
   Widget build(BuildContext context) {
     final ads = context.watch<AdService>();
     final adFree = context.select((AppModel model) => model.adFree);
-    final current = ModalRoute.isCurrentOf(context) == true;
+    final active = ModalRoute.of(context)?.isActive == true;
     if (adFree || !ads.canLoadBanner || !ads.bannerConfigured) {
       if (_request != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -34,7 +34,7 @@ class _AdBannerState extends State<AdBanner> {
       }
       return const SizedBox.shrink();
     }
-    if (!current || MediaQuery.sizeOf(context).height < 570) {
+    if (!active || MediaQuery.sizeOf(context).height < 570) {
       return const SizedBox.shrink();
     }
     return SafeArea(

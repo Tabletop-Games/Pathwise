@@ -8,8 +8,8 @@ import '../logic/play_games.dart';
 import '../logic/social_sharing.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
+import '../model/economy.dart';
 import '../model/native_achievements.dart';
-import '../ui/game_art.dart';
 import '../ui/game_ui.dart';
 
 class PlayGamesView extends StatefulWidget {
@@ -108,89 +108,182 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                     },
             ),
             const SizedBox(height: 12),
-            for (final item in nativeAchievements)
-              if (!item.hidden || item.earned(counters) || sync.confirmed(item))
-                Builder(
-                  builder: (context) {
-                    final palette = BoardPalette.palettes[model.theme]!;
-                    final earned =
-                        item.earned(counters) || sync.confirmed(item);
-                    final trophy = GameArt(ArtKind.trophy, size: 38);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: GameCard(
-                        padding: EdgeInsets.zero,
-                        selected: earned,
-                        child: ListTile(
-                          leading: earned
-                              ? trophy
-                              : ColorFiltered(
-                                  colorFilter: const ColorFilter.matrix(
-                                    <double>[
-                                      0.2126,
-                                      0.7152,
-                                      0.0722,
-                                      0,
-                                      0,
-                                      0.2126,
-                                      0.7152,
-                                      0.0722,
-                                      0,
-                                      0,
-                                      0.2126,
-                                      0.7152,
-                                      0.0722,
-                                      0,
-                                      0,
-                                      0,
-                                      0,
-                                      0,
-                                      1,
-                                      0,
-                                    ],
-                                  ),
-                                  child: trophy,
-                                ),
-                          title: Text(
-                            item.name,
-                            style: TextStyle(
-                              color: earned ? palette.ink : palette.mutedInk,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          subtitle: Text(
-                            [
-                              item.description,
-                              if (sync.confirmed(item))
-                                'Confirmed by Google Play'
-                              else if (item.earned(counters))
-                                sync.ids.containsKey(item.id) && sync.enabled
-                                    ? 'Earned locally · Pending Google Play sync'
-                                    : 'Earned locally'
-                              else if (item.incremental)
-                                '${max(item.progress(counters), sync.confirmedSteps(item))} / ${item.target}',
-                            ].join('\n'),
-                            style: TextStyle(color: palette.mutedInk),
-                          ),
-                          trailing: earned
-                              ? IconButton(
-                                  tooltip: 'Share Achievement',
-                                  icon: const Icon(Icons.share_outlined),
-                                  onPressed: () =>
-                                      const ShareDestinationService().open(
-                                        ShareResult.achievement(
-                                          item.name,
-                                          item.description,
-                                        ),
-                                        ShareDestination.android,
-                                      ),
-                                )
-                              : null,
+            for (final group in const [
+              (
+                'Campaign',
+                [AchievementMetric.solves, AchievementMetric.threeStar],
+              ),
+              (
+                'Skill',
+                [AchievementMetric.hintFree, AchievementMetric.precision],
+              ),
+              ('Daily Challenge', [AchievementMetric.daily]),
+              (
+                'Time Attack',
+                [
+                  AchievementMetric.attackFinished,
+                  AchievementMetric.attackScore,
+                ],
+              ),
+              ('Research', [AchievementMetric.research]),
+              (
+                'Collection',
+                [AchievementMetric.themes, AchievementMetric.crates],
+              ),
+            ]) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
+                child: Text(
+                  group.$1,
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              for (final item in nativeAchievements)
+                if (group.$2.contains(item.metric) &&
+                    (!item.hidden ||
+                        item.earned(counters) ||
+                        sync.confirmed(item)))
+                  _AchievementCard(item: item, model: model, sync: sync),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AchievementCard extends StatelessWidget {
+  const _AchievementCard({
+    required this.item,
+    required this.model,
+    required this.sync,
+  });
+
+  final NativeAchievement item;
+  final AppModel model;
+  final AchievementSync sync;
+
+  @override
+  Widget build(BuildContext context) {
+    final counters = model.achievementCounters;
+    final local = item.earned(counters);
+    final confirmed = sync.confirmed(item);
+    final earned = local || confirmed;
+    final claimed = model.nativeAchievementRewardClaimed(item);
+    final palette = BoardPalette.palettes[model.theme]!;
+    final progress = max(
+      item.progress(counters),
+      sync.confirmedSteps(item),
+    ).clamp(0, item.target);
+    final reward = economy.nativeAchievementCoins(item);
+    final status = claimed
+        ? 'Claimed'
+        : local
+        ? 'Ready to claim'
+        : confirmed
+        ? 'Unlocked on Google Play'
+        : '$progress / ${item.target}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: GameCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: TextStyle(
+                          color: palette.ink,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
                         ),
                       ),
-                    );
-                  },
+                      const SizedBox(height: 2),
+                      Text(
+                        item.description,
+                        style: TextStyle(color: palette.mutedInk, fontSize: 13),
+                      ),
+                    ],
+                  ),
                 ),
+                if (earned)
+                  PopupMenuButton<String>(
+                    tooltip: 'Achievement options',
+                    onSelected: (_) => const ShareDestinationService().open(
+                      ShareResult.achievement(item.name, item.description),
+                      ShareDestination.android,
+                    ),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'share',
+                        child: Text('Share achievement'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (!earned) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress / item.target,
+                  minHeight: 5,
+                  backgroundColor: palette.quiet,
+                  color: palette.route,
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    status,
+                    style: TextStyle(
+                      color: local && !claimed
+                          ? palette.route
+                          : palette.mutedInk,
+                      fontWeight: local && !claimed
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                if (local && !claimed)
+                  FilledButton(
+                    onPressed: model.storageError
+                        ? null
+                        : () => model.claimNativeAchievementReward(item),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: palette.route,
+                      foregroundColor: palette.onRoute,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: Text('Claim $reward coins'),
+                  )
+                else if (!claimed)
+                  Text(
+                    '$reward coins',
+                    style: TextStyle(
+                      color: palette.ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

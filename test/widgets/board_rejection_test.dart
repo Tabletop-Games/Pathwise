@@ -200,6 +200,99 @@ void main() {
     },
   );
 
+  const wallCases = [
+    (
+      name: 'an isolated wall beside a wall blocking the same cell',
+      highlighted: [(0, 1)],
+      unaffected: [(1, 2)],
+    ),
+    (
+      name: 'a corner and its continuation',
+      highlighted: [(0, 1), (1, 5), (2, 6)],
+      unaffected: <(int, int)>[],
+    ),
+    (
+      name: 'all arms of a junction',
+      highlighted: [(0, 1), (0, 4), (1, 5), (4, 5)],
+      unaffected: <(int, int)>[],
+    ),
+    (
+      name: 'a wall group beside a disconnected group',
+      highlighted: [(0, 1), (4, 5)],
+      unaffected: [(2, 3), (3, 7)],
+    ),
+  ];
+
+  for (final scenario in wallCases) {
+    testWidgets('wall collision highlights ${scenario.name}', (tester) async {
+      final walls = [...scenario.highlighted, ...scenario.unaffected];
+      final puzzle = Puzzle(4, [1, 15], walls: walls);
+      final controls = _Controls(GameController(VerifiedPuzzle(puzzle, [])));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.square(
+              dimension: 320,
+              child: PuzzleBoard(
+                model: controls,
+                puzzle: puzzle,
+                palette: BoardPalette.palettes[PathwiseTheme.blackwater]!,
+              ),
+            ),
+          ),
+        ),
+      );
+      final origin = tester.getTopLeft(
+        find.byKey(const ValueKey('puzzle-grid')),
+      );
+      final board = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('board-layer')),
+      );
+      Future<List<int>> sampleWalls() async => (await tester.runAsync(() async {
+        final image = await board.toImage();
+        try {
+          final pixels = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          final cellSize = image.width ~/ puzzle.size;
+          return walls.map((wall) {
+            final (a, b) = wall;
+            final x = (a % puzzle.size + b % puzzle.size + 1) * cellSize ~/ 2;
+            final y = (a ~/ puzzle.size + b ~/ puzzle.size + 1) * cellSize ~/ 2;
+            return pixels.getUint32((y * image.width + x) * 4);
+          }).toList();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+
+      final drag = await tester.startGesture(origin + const Offset(120, 40));
+      await tester.pump();
+      final normal = await sampleWalls();
+      // Approach the stored (0, 1) wall from cell 1.
+      await drag.moveTo(origin + const Offset(40, 40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 75));
+      expect(controls.errors, 1);
+      expect(controls.path, [1]);
+      final during = await sampleWalls();
+      for (final (index, wall) in walls.indexed) {
+        expect(
+          during[index],
+          scenario.highlighted.contains(wall)
+              ? isNot(normal[index])
+              : normal[index],
+          reason: 'wall $wall',
+        );
+      }
+
+      await tester.pump(const Duration(milliseconds: 375));
+      expect(await sampleWalls(), normal);
+      await drag.up();
+      await tester.pumpAndSettle();
+    });
+  }
+
   testWidgets('reduced motion suppresses moving path but preserves feedback', (
     tester,
   ) async {
@@ -332,6 +425,12 @@ void main() {
       final tip = await pixel(50, 185);
       expect(tip[3], greaterThan(0), reason: 'something is painted at the tip');
       expect(tip[0], greaterThan(200));
+      expect(
+        (await pixel(64, 155))[3],
+        0,
+        reason: 'the leading segment does not darken the existing route cap',
+      );
+      expect((await pixel(64, 175))[3], greaterThan(0));
       await drag.moveTo(origin + const Offset(80, 185));
       await tester.pump();
       final sideways = await pixel(80, 185);
@@ -342,6 +441,64 @@ void main() {
       expect(controls.path, [0, 3]);
     },
   );
+
+  testWidgets('a hint clears the settling tip from the old route end', (
+    tester,
+  ) async {
+    final puzzle = Puzzle(3, [0, 8]);
+    final game = GameController(
+      VerifiedPuzzle(puzzle, [0, 3, 6, 7, 4, 1, 2, 5, 8]),
+    );
+    final controls = _Controls(game);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 300,
+            child: StatefulBuilder(
+              builder: (context, update) {
+                controls.changed = () => update(() {});
+                return PuzzleBoard(
+                  model: controls,
+                  puzzle: puzzle,
+                  palette: BoardPalette.palettes[PathwiseTheme.field]!,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    final origin = tester.getTopLeft(find.byKey(const ValueKey('puzzle-grid')));
+    final drag = await tester.startGesture(origin + const Offset(50, 50));
+    await drag.moveTo(origin + const Offset(50, 150));
+    await tester.pump();
+    await drag.up();
+    expect(controls.path, [0, 3]);
+
+    expect(game.hint(segment: 3), isTrue);
+    controls.changed!();
+    await tester.pump();
+    expect(controls.path, [0, 3, 6, 7]);
+
+    final layer = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('pointer-layer')),
+    );
+    await tester.runAsync(() async {
+      final image = await layer.toImage();
+      try {
+        final bytes = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        int alphaAt(int x, int y) =>
+            bytes.getUint8((y * image.width + x) * 4 + 3);
+        expect(alphaAt(150, 250), greaterThan(0));
+        expect(alphaAt(100, 200), 0, reason: 'no diagonal through the grid');
+      } finally {
+        image.dispose();
+      }
+    });
+  });
 
   testWidgets('rejection moves the tip along the temporary segment', (
     tester,

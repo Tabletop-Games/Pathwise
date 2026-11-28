@@ -118,7 +118,7 @@ Pathwise is local-first. Campaign, Daily Challenge, Time Attack, tutorials and e
 - The probe is an HTTPS request to `https://connectivitycheck.gstatic.com/generate_204`, falling back to `https://www.google.com/generate_204`. Any response other than 204 (a redirect, a sign-in page) counts as unreachable. No identifiers are sent and no developer server is involved.
 - Joining Wi-Fi or mobile data is not enough: the device is online only after a probe succeeds. The service reports offline after two failed probes at least four seconds apart, so one dropped packet does nothing.
 - Probing pauses in the background and resumes on return. While offline it retries with backoff (2, 4, 8, then 15 seconds).
-- When the device goes offline, `ConnectionGate` (`lib/views/connection_view.dart`) shows one dismissible notice per offline period, never during a drawing gesture, and Home shows a small Offline chip. Rewarded ads, purchases and cloud sync are unavailable until the connection returns. Local saves are queued and sync opportunistically when it does.
+- When the device goes offline, `ConnectionGate` (`lib/views/connection_view.dart`) shows one dismissible notice per app session, never during a drawing gesture, and Home shows a small Offline chip. Rewarded ads, purchases and cloud sync are unavailable until the connection returns. Local saves are queued and sync opportunistically when it does.
 - The probe is not a security control. A modified app can ignore it.
 
 ## Debug builds

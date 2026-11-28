@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/achievement_sync.dart';
 import 'package:pathwise/model/app_model.dart';
+import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/progression.dart';
@@ -74,8 +75,22 @@ NativeAchievement achievement(String id) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('rewards increase across each achievement metric', () {
+    for (final metric in AchievementMetric.values) {
+      final milestones =
+          nativeAchievements.where((item) => item.metric == metric).toList()
+            ..sort((a, b) => a.target.compareTo(b.target));
+      for (var i = 1; i < milestones.length; i++) {
+        expect(
+          economy.nativeAchievementCoins(milestones[i]),
+          greaterThan(economy.nativeAchievementCoins(milestones[i - 1])),
+        );
+      }
+    }
+  });
+
   test('catalog limits, reachable prices and hidden eligibility', () {
-    expect(nativeAchievements, hasLength(29));
+    expect(nativeAchievements, hasLength(35));
     expect(
       nativeAchievements.map((item) => item.id).toSet(),
       hasLength(nativeAchievements.length),
@@ -96,6 +111,52 @@ void main() {
       expect(item.progress({item.metric: item.target + 1}), item.target);
     }
   });
+
+  test('three-star milestones count unique campaign best ratings', () {
+    final app = AppModel(
+      storage: MemoryStorage(),
+      snapshot: {
+        'results': {
+          for (var level = 1; level <= 5; level++)
+            'levels/$level': {
+              'milliseconds': 1000,
+              'hints': 0,
+              'stars': level == 5 ? 2 : 3,
+            },
+          'daily/2026-01-01': {'milliseconds': 1000, 'hints': 0, 'stars': 3},
+        },
+      },
+    );
+    addTearDown(app.dispose);
+    expect(app.achievementCounters[AchievementMetric.threeStar], 4);
+    expect(achievement('starFive').earned(app.achievementCounters), isFalse);
+    expect(achievement('starTen').progress(app.achievementCounters), 4);
+  });
+
+  test(
+    'achievement claims persist once and roll back on save failure',
+    () async {
+      final store = MemoryStorage();
+      final app = journeyModel(store, {});
+      await clear(app, 1);
+      final item = achievement('firstSteps');
+      final before = app.coinBalance;
+      store.fail = true;
+      expect(await app.claimNativeAchievementReward(item), isFalse);
+      expect(app.coinBalance, before);
+      expect(app.nativeAchievementRewardClaimed(item), isFalse);
+      store.fail = false;
+      await app.flush();
+      expect(await app.claimNativeAchievementReward(item), isTrue);
+      expect(app.coinBalance, before + economy.nativeAchievementCoins(item));
+      expect(await app.claimNativeAchievementReward(item), isFalse);
+      final restored = journeyModel(store, await store.load());
+      expect(restored.nativeAchievementRewardClaimed(item), isTrue);
+      expect(restored.coinBalance, app.coinBalance);
+      restored.dispose();
+      app.dispose();
+    },
+  );
 
   test(
     'real completion records survive restart and replays do not add precision',

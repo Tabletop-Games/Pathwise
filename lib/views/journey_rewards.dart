@@ -538,6 +538,7 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
     final tip = parsed.tip;
     final theme = parsed.theme;
     final boost = parsed.boost;
+    final themePreviewRadius = BorderRadius.circular(size * .02);
     final shadowColor = Color.lerp(palette.tile, palette.ink, .28)!;
     final (topFrac, bottomFrac) = tip != null
         ? (tipVisibleVerticalBounds[tip] ?? (0.02, 0.98))
@@ -548,7 +549,7 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
         ? Image.asset(boostAssetPath(boost), fit: BoxFit.contain)
         : theme != null
         ? ClipRRect(
-            borderRadius: BorderRadius.circular(size * 0.14),
+            borderRadius: themePreviewRadius,
             child: LevelOneBoardPreview(palette: BoardPalette.palettes[theme]!),
           )
         : GameArt(ArtKind.coinStack3);
@@ -556,7 +557,7 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
         ? TipArtwork(tip: tip, palette: palette, concealed: true)
         : theme != null
         ? ClipRRect(
-            borderRadius: BorderRadius.circular(size * 0.14),
+            borderRadius: themePreviewRadius,
             child: ColoredBox(
               color: shadowColor,
               child: const SizedBox.expand(),

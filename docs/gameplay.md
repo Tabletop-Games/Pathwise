@@ -14,13 +14,15 @@ This is the canonical description of how Pathwise plays. Economy numbers are in 
 - Completion needs full coverage and the final checkpoint in the same accepted move. The result, rewards and any advancement are saved in one snapshot.
 - Puzzles are generated on the device from their identity. Every board has exactly one solution, proved by an exact solver, and can be solved by logic without guessing. A search timeout does not count as proof. How boards are built and rated is in [puzzle-engine.md](puzzle-engine.md).
 
+The Level 1 demo outlines one tile at a time to guide the route. Start at 1 and drag to the outlined tile.
+
 ## Mechanics
 
 Mechanics are introduced one at a time, practised, then combined. Entering a mechanic's first board opens a short practice tutorial on an isolated board; it never grants campaign rewards or advances progression, and it can be skipped, interrupted, and replayed from Settings → Demo.
 
 | Mechanic | Rule |
 | --- | --- |
-| Walls | A wall blocks the connection between two adjacent cells. |
+| Walls | A wall blocks the connection between two adjacent cells. On collision, the blocked segment and every segment joined to it through shared wall endpoints briefly glow red. |
 | Ice | The route passes straight through an ice tile: it leaves in the direction it entered, and keeps going through further ice. |
 | Keys and gates | The gate cell cannot be entered until the key cell has been visited. |
 | Portals | A pair of rings. Entering either ring comes out of the other, so the route always uses the link. Which way round is part of the puzzle. |
@@ -47,7 +49,7 @@ Time Attack stays quick to read: open boards and a few simple walls, with no ice
 ## Journey and rewards
 
 - Journey shows the campaign bottom to top as a lazy path of isometric platforms. It opens at the current level, supports jumping to a level or chapter, and opens a replay from any completed platform. Chapters are 25 levels.
-- **Chapter treasure.** Clearing all 25 levels of a chapter makes its treasure claimable. Claiming is local and ad-free and grants 25 coins and one hint exactly once (one ledger entry and the hint in the same save).
+- **Chapter treasure.** Clearing all 25 levels of a chapter makes its treasure claimable from the level results or Journey. The results screen opens a claim popup, and dismissed rewards remain available in Journey. Return to Levels opens Journey. Claiming is local and ad-free and grants 25 coins and one hint exactly once (one ledger entry and the hint in the same save).
 - **Completion multiplier.** After a first campaign clear, the player may stop a moving 2×/3×/4× marker (3× only when reduced motion is on). A rewarded video then grants the difference on the clear's earned coins, once per level, only after the SDK earned callback. Nothing about the clear depends on ads or the network.
 - **Mystery reward.** Every tenth first campaign clear produces a mystery reward (coins, a boost, a tip or a theme) chosen deterministically from what the player does not already own. It is revealed on the results screen, claimed with a rewarded video, and can be skipped, which discards it. A claim is applied once. Items the player acquires in the meantime are replaced by a deterministic alternative.
 

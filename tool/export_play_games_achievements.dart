@@ -16,7 +16,7 @@ void main(List<String> args) {
   final icons = <String>{};
   for (final (index, item) in nativeAchievements.indexed) {
     final icon = switch (item.metric) {
-      AchievementMetric.solves => 'progression',
+      AchievementMetric.solves || AchievementMetric.threeStar => 'progression',
       AchievementMetric.hintFree || AchievementMetric.precision => 'skill',
       AchievementMetric.daily => 'daily',
       AchievementMetric.attackFinished ||

@@ -6,6 +6,7 @@ import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/fortune.dart';
 import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/journey.dart';
+import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/product_catalog.dart';
 import 'package:pathwise/model/progression.dart';
 import 'package:pathwise/model/user_preferences.dart';
@@ -267,6 +268,8 @@ class SimPlayer {
   final ownedTips = <PathTip>{PathTip.classic};
   final sources = <String, int>{};
   final achievements = <Achievement>{};
+  final claimedNativeAchievements = <String>{};
+  int threeStarLevels = 0, precisionClears = 0, eligibleDailies = 0;
   int coins, earned, hints;
   int spent = 0, activeMinutes = 0, level = 0, journeyClears = 0;
   int firstRank = 0, firstTheme = 0, build = 0, finished = 0;
@@ -448,6 +451,7 @@ class SimPlayer {
 
       if (!didDaily && daily) {
         didDaily = true;
+        eligibleDailies++;
         credit(
           'daily_challenge',
           economy.dailyClearCoins(
@@ -486,6 +490,8 @@ class SimPlayer {
           multiplier: diffScale,
         );
         final stars = thresholds.rate(solveMs);
+        if (stars == 3) threeStarLevels++;
+        if (!usedHint) precisionClears++;
         final activeMult = progression.multiplier(nowMs);
         final momentumBonus = level % 5 == 0
             ? progression.effect(Research.momentum)
@@ -565,6 +571,26 @@ class SimPlayer {
     award(Achievement.timeTrial, bestAttack >= 3);
     award(Achievement.legendaryCrate, progression.legendary > 0);
     award(Achievement.collector, ownedThemes.length >= 6);
+    final nativeCounters = <AchievementMetric, int>{
+      AchievementMetric.solves: level + eligibleDailies,
+      AchievementMetric.threeStar: threeStarLevels,
+      AchievementMetric.hintFree: clean,
+      AchievementMetric.precision: precisionClears,
+      AchievementMetric.daily: eligibleDailies,
+      AchievementMetric.attackFinished: bestAttack > 0 ? 1 : 0,
+      AchievementMetric.attackScore: bestAttack * 100,
+      AchievementMetric.research: ranks,
+      AchievementMetric.themes: ownedThemes
+          .where((theme) => economy.themePrice(theme) > 0)
+          .length,
+      AchievementMetric.crates: progression.legendary,
+    };
+    for (final item in nativeAchievements) {
+      if (item.earned(nativeCounters) &&
+          claimedNativeAchievements.add(item.id)) {
+        credit('native_achievements', economy.nativeAchievementCoins(item));
+      }
+    }
     _shop(number);
   }
 

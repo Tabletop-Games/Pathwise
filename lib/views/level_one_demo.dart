@@ -104,11 +104,16 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  complete
-                      ? 'You covered every tile and reached the last checkpoint.'
-                      : 'Visit the numbers in order and cover every tile. Drag back to undo.',
-                  textAlign: TextAlign.center,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    complete
+                        ? 'You covered every tile and reached the last number.'
+                        : started
+                        ? 'Keep dragging to the outlined tile.'
+                        : 'Touch 1 and drag down to the outlined tile.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Center(
@@ -118,15 +123,41 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                       model: this,
                       puzzle: _board.puzzle,
                       palette: palette,
+                      showNextCheckpoint: false,
                       tipStyle: context.watch<AppModel>().equippedTip,
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (complete)
+                  Center(
+                    child: ActionPill(
+                      label: 'Done',
+                      tone: ActionTone.primary,
+                      onTap: () => Navigator.of(context).pop(),
+                    ),
+                  )
+                else ...[
+                  const Text(
+                    'Cover every tile and visit the numbers in order. '
+                    'Drag back along your route to undo.',
+                    textAlign: TextAlign.center,
+                  ),
+                  if (started)
+                    Center(
+                      child: ActionPill(
+                        label: 'Restart demo',
+                        icon: Icons.restart_alt_rounded,
+                        onTap: () =>
+                            setState(() => _game = GameController(_board)),
+                      ),
+                    ),
+                ],
                 if (context
                     .watch<AppModel>()
                     .acknowledgedMechanics
                     .isNotEmpty) ...[
+                  const SizedBox(height: 16),
                   Text(
                     'Practice mechanics',
                     style: TextStyle(
@@ -161,35 +192,6 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                           ),
                         ),
                       ),
-                  const SizedBox(height: 12),
-                ],
-                if (complete)
-                  Center(
-                    child: ActionPill(
-                      label: 'Done',
-                      tone: ActionTone.primary,
-                      onTap: () => Navigator.of(context).pop(),
-                    ),
-                  )
-                else ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      started
-                          ? 'Keep following the highlighted tile.'
-                          : 'Start at 1 and drag to the highlighted tile.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  Center(
-                    child: ActionPill(
-                      label: 'Restart demo',
-                      icon: Icons.restart_alt_rounded,
-                      onTap: started
-                          ? () => setState(() => _game = GameController(_board))
-                          : null,
-                    ),
-                  ),
                 ],
               ],
             );

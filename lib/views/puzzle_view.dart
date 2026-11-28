@@ -19,10 +19,10 @@ import '../model/game_state.dart';
 import '../model/journey.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/control_art.dart';
-import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_ui.dart';
 import 'components/ad_banner.dart';
+import 'components/chapter_reward_dialog.dart';
 import 'components/economy_navigation.dart';
 import 'components/puzzle_board.dart';
 import 'falling_crate.dart';
@@ -98,7 +98,9 @@ class _LevelsUnavailable extends StatelessWidget {
 }
 
 class PuzzleView extends StatelessWidget {
-  const PuzzleView({super.key});
+  const PuzzleView({this.onReturnToLevels, super.key});
+
+  final VoidCallback? onReturnToLevels;
 
   @override
   Widget build(BuildContext context) {
@@ -427,6 +429,8 @@ class PuzzleView extends StatelessWidget {
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 430),
                           child: _Completion(
+                            key: ValueKey(id),
+                            onReturnToLevels: onReturnToLevels,
                             model: model,
                             id: id,
                             palette: palette,
@@ -625,16 +629,44 @@ class _AttemptStarsRow extends StatelessWidget {
   }
 }
 
-class _Completion extends StatelessWidget {
+class _Completion extends StatefulWidget {
   const _Completion({
+    super.key,
     required this.model,
     required this.id,
     required this.palette,
+    this.onReturnToLevels,
   });
 
   final AppModel model;
   final PuzzleId id;
   final BoardPalette palette;
+  final VoidCallback? onReturnToLevels;
+
+  @override
+  State<_Completion> createState() => _CompletionState();
+}
+
+class _CompletionState extends State<_Completion> {
+  AppModel get model => widget.model;
+  PuzzleId get id => widget.id;
+  BoardPalette get palette => widget.palette;
+  VoidCallback? get onReturnToLevels => widget.onReturnToLevels;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || id.mode != PlayMode.levels) return;
+      final chapter = chapterFor(id.level);
+      if (model.chapterCompletedThisVisit &&
+          model.chapterReady(chapter) &&
+          !model.storageError &&
+          ModalRoute.isCurrentOf(context) == true) {
+        showChapterReward(context, chapter);
+      }
+    });
+  }
 
   void _openNextLevel(BuildContext context, AppModel model, PuzzleId next) {
     final ads = context.read<AdService>();
@@ -676,6 +708,11 @@ class _Completion extends StatelessWidget {
     final milestoneCoins = model.lastReward - levelCoins;
     final bonusCoins = model.completionBonusCoins;
     final hints = result?.hints ?? model.hintsUsed;
+    final chapter = id.mode == PlayMode.levels ? chapterFor(id.level) : null;
+    final showChapterClaim =
+        chapter != null &&
+        model.chapterCompletedThisVisit &&
+        model.chapterReady(chapter);
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -683,41 +720,8 @@ class _Completion extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
         child: Column(
           children: [
-            if (model.chapterCompletedThisVisit && id.mode == PlayMode.levels)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: SizedBox(
-                    height: 76,
-                    width: double.infinity,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.asset(
-                          biomeAssetPath(biomeForTheme(model.theme)),
-                          fit: BoxFit.cover,
-                        ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.black.withValues(alpha: .15),
-                                Colors.black.withValues(alpha: .45),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Center(child: GameArt(ArtKind.treasureOpen, size: 56)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             Text(
-              model.chapterCompletedThisVisit && id.mode == PlayMode.levels
-                  ? '${chapterName(chapterFor(id.level))} complete'
-                  : id.checkpoint != null
+              id.checkpoint != null
                   ? 'Checkpoint complete'
                   : id.mode == PlayMode.levels
                   ? 'Level complete!'
@@ -778,6 +782,16 @@ class _Completion extends StatelessWidget {
                 ],
               ),
             ),
+            if (showChapterClaim) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: model.storageError
+                    ? null
+                    : () => showChapterReward(context, chapter),
+                icon: const GameArt(ArtKind.treasure, size: 22),
+                label: const Text('Claim chapter reward'),
+              ),
+            ],
             if (model.firstCampaignClear && id.mode == PlayMode.levels) ...[
               const SizedBox(height: 10),
               if (model.latestDiscovery case final discovery?) ...[
@@ -891,7 +905,39 @@ class _Completion extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 6),
-            AchievementCelebration(model),
+            if (model.recentAchievements.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => showGameDialog<void>(
+                  context,
+                  builder: (dialogContext) => GameDialog(
+                    title: 'Achievements unlocked',
+                    art: const GameArt(ArtKind.trophy, size: 56),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final achievement in model.recentAchievements)
+                          ListTile(
+                            title: Text(achievement.name),
+                            subtitle: Text(achievement.description),
+                          ),
+                      ],
+                    ),
+                    actions: [
+                      ActionPill(
+                        label: 'Done',
+                        tone: ActionTone.primary,
+                        onTap: () => Navigator.pop(dialogContext),
+                      ),
+                    ],
+                  ),
+                ),
+                icon: const GameArt(ArtKind.trophy, size: 20),
+                label: Text(
+                  model.recentAchievements.length == 1
+                      ? 'Achievement unlocked'
+                      : '${model.recentAchievements.length} achievements unlocked',
+                ),
+              ),
             Wrap(
               alignment: WrapAlignment.center,
               spacing: 8,
@@ -924,13 +970,15 @@ class _Completion extends StatelessWidget {
                   onPressed: () => model.open(id, replay: true),
                   child: const Text('Replay'),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    id.mode == PlayMode.levels ? 'Return to Levels' : 'Back',
-                  ),
-                ),
               ],
+            ),
+            TextButton(
+              onPressed: id.mode == PlayMode.levels && onReturnToLevels != null
+                  ? onReturnToLevels
+                  : () => Navigator.pop(context),
+              child: Text(
+                id.mode == PlayMode.levels ? 'Return to Levels' : 'Back',
+              ),
             ),
           ],
         ),

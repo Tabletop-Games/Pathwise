@@ -31,7 +31,7 @@ import 'components/brand_mark.dart';
 
 /// Non-blocking offline notification wrapper. Pathwise is local-first: gameplay
 /// continues uninterrupted offline, and this notice appears at most once per
-/// offline period when the player is not actively drawing.
+/// app session when the player is not actively drawing.
 class ConnectionGate extends StatefulWidget {
   const ConnectionGate({
     required this.connectivity,
@@ -49,7 +49,7 @@ class ConnectionGate extends StatefulWidget {
 class _ConnectionGateState extends State<ConnectionGate> {
   static const _periodicCheckInterval = Duration(seconds: 30);
 
-  bool _shownThisOutage = false;
+  bool _shownThisSession = false;
   bool _visible = false;
   Timer? _periodicCheckTimer;
 
@@ -77,23 +77,27 @@ class _ConnectionGateState extends State<ConnectionGate> {
     final theme = context.select((AppModel model) => model.theme);
 
     if (state == ConnectivityState.online) {
-      if (_visible || _shownThisOutage) {
+      if (_visible) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           setState(() {
             _visible = false;
-            _shownThisOutage = false;
           });
         });
       }
     } else if (state == ConnectivityState.offline &&
-        !_shownThisOutage &&
+        !_shownThisSession &&
         !isDrawing &&
         !_visible) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _shownThisOutage) return;
+        if (!mounted ||
+            _shownThisSession ||
+            widget.connectivity.state != ConnectivityState.offline ||
+            context.read<AppModel>().isDrawing) {
+          return;
+        }
         setState(() {
-          _shownThisOutage = true;
+          _shownThisSession = true;
           _visible = true;
         });
       });
