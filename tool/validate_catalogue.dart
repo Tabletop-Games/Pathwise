@@ -41,6 +41,7 @@ void main(List<String> args) {
       report,
       campaignSpec(level),
       verify: index++ % options.verifyEvery == 0,
+      emit: options.fingerprints,
     );
   }
   final days = options.daily;

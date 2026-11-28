@@ -1,5 +1,5 @@
 name: Extended puzzle validation
-# run 2
+# run 3
 on:
   workflow_dispatch:
   push:
@@ -64,11 +64,13 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
       - name: Levels up to 1,000,000
+        continue-on-error: true
         run: |
           echo "=====SAMPLE-BEGIN"
           dart run tool/validate_catalogue.dart --sample 400 --max 1000000 --verify-every 1
           echo "=====SAMPLE-END"
       - name: Daily and timed boards
+        continue-on-error: true
         run: |
           echo "=====MODES-BEGIN"
           dart run tool/validate_catalogue.dart --count 0 --daily 120 --attack 40

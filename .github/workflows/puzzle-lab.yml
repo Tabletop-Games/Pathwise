@@ -67,5 +67,5 @@ jobs:
         continue-on-error: true
         run: |
           echo "=====LAB-BEGIN====="
-          dart run tool/puzzle_lab.dart levels 110,126,155,181,264,270,301,337,584,637,684,709 2>&1
+          dart run tool/puzzle_lab.dart levels 9632,6437,874270,100000 2>&1
           echo "=====LAB-END====="
