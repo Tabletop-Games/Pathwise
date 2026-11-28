@@ -20,6 +20,9 @@ final class GenerationStats {
   int fallback = 0;
   final Map<String, int> rejections = {};
 
+  /// Propagation budget for lookahead inside trial removals; set per band.
+  int trialBudget = 700;
+
   /// The difficulty of every candidate at the logic frontier, accepted or not.
   final List<double> frontier = [];
 
@@ -470,7 +473,7 @@ Relevance _relevance(
     without,
     maxTier: cap,
     trace: false,
-    deepBudget: _trialBudget,
+    deepBudget: stats.trialBudget,
   );
   if (!logic.solved) return Relevance.supporting;
   if (logic.hardestTier > baseline.hardestTier ||
@@ -481,13 +484,20 @@ Relevance _relevance(
 }
 
 /// Propagation budget for the second-level lookahead during trial removals.
-const _trialBudget = 700;
+/// Harder bands may remove more checkpoints when the solver looks deeper.
+int _trialBudgetFor(DifficultyBand band) => switch (band) {
+  DifficultyBand.advanced => 1200,
+  DifficultyBand.expert => 1800,
+  DifficultyBand.master => 2600,
+  _ => 700,
+};
 
 /// Builds one candidate board. Returns null, after recording why, when any
 /// gate fails.
 Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   final n = spec.size;
   final cap = tierCap(spec.band);
+  stats.trialBudget = _trialBudgetFor(spec.band);
   final b = _Board(n);
   stats.phase('skeleton');
   if (spec.walls) {
@@ -615,7 +625,7 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
     b.puzzle(),
     maxTier: cap,
     trace: false,
-    deepBudget: _trialBudget,
+    deepBudget: stats.trialBudget,
   );
   if (!full.solved) {
     stats.reject('lost_logic');
@@ -636,7 +646,7 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
     b.puzzle(),
     maxTier: cap,
     trace: false,
-    deepBudget: _trialBudget,
+    deepBudget: stats.trialBudget,
   );
   while (logicDifficulty(full) > ceiling && removed.isNotEmpty) {
     final cell = removed.removeLast();
@@ -646,7 +656,7 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
       b.puzzle(),
       maxTier: cap,
       trace: false,
-      deepBudget: _trialBudget,
+      deepBudget: stats.trialBudget,
     );
     // More clues can make a gate or an ice cell pointless. Keep the board
     // as hard as it is rather than lose what the spec asked for.
@@ -680,7 +690,7 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
       b.puzzle(),
       maxTier: cap,
       trace: false,
-      deepBudget: _trialBudget,
+      deepBudget: stats.trialBudget,
     );
     reports = <FormationReport>[];
     var dropped = false;
@@ -788,7 +798,7 @@ void _pruneToFrontier(
         puzzle,
         maxTier: cap,
         trace: false,
-        deepBudget: _trialBudget,
+        deepBudget: stats.trialBudget,
       ).solved;
     }
     if (keep) {
@@ -942,7 +952,7 @@ void _dropRedundant(
         b.puzzle(),
         maxTier: cap,
         trace: false,
-        deepBudget: _trialBudget,
+        deepBudget: stats.trialBudget,
       );
     }
   }

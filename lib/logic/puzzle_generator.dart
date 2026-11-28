@@ -1,4 +1,5 @@
 import 'engine/construct.dart';
+import 'engine/schedule.dart';
 import 'engine/spec.dart';
 import 'puzzle.dart';
 import 'puzzle_profile.dart';
@@ -33,11 +34,29 @@ VerifiedPuzzle _generate(PuzzleSpec spec, GenerationStats tally) {
     _ => 36,
   };
   final wanted = spec.kind == GenerationKind.attack ? 1 : 2;
-  for (var level = 0; level <= 3; level++) {
-    final relaxed = _relax(spec, level);
-    final board = _search(relaxed, level == 0 ? budget : 12, wanted, tally);
+  final asked = _search(spec, budget, wanted, tally);
+  if (asked != null) return asked;
+
+  // Same band, same mechanics, same size: another checkpoint style, then
+  // another structure. These are not downgrades, and the profile says which
+  // one was used.
+  var variant = 0;
+  for (final style in CheckpointStyle.values) {
+    if (style == spec.style) continue;
+    variant++;
+    final board = _search(_with(spec, style: style), 18, 1, tally);
+    if (board != null) return _marked(board, variant);
+  }
+  for (final archetype in archetypesFor(spec).skip(1).take(3)) {
+    variant++;
+    final board = _search(_with(spec, archetype: archetype), 18, 1, tally);
+    if (board != null) return _marked(board, variant);
+  }
+
+  // Last, make the request easier, and record it.
+  for (var level = 1; level <= 3; level++) {
+    final board = _search(_relax(spec, level), 12, wanted, tally);
     if (board == null) continue;
-    if (level == 0) return board;
     tally.fallback = level;
     return VerifiedPuzzle(
       board.puzzle,
@@ -48,6 +67,30 @@ VerifiedPuzzle _generate(PuzzleSpec spec, GenerationStats tally) {
   tally.fallback = 4;
   return _lastResort(spec);
 }
+
+VerifiedPuzzle _marked(VerifiedPuzzle board, int variant) => VerifiedPuzzle(
+  board.puzzle,
+  board.solution,
+  profile: board.profile?.copyWith(variant: variant),
+);
+
+PuzzleSpec _with(
+  PuzzleSpec spec, {
+  CheckpointStyle? style,
+  Archetype? archetype,
+}) => PuzzleSpec(
+  id: spec.id,
+  kind: spec.kind,
+  size: spec.size,
+  band: spec.band,
+  archetype: archetype ?? spec.archetype,
+  walls: spec.walls,
+  ice: spec.ice,
+  gate: spec.gate,
+  portal: spec.portal,
+  style: style ?? spec.style,
+  salt: spec.salt,
+);
 
 VerifiedPuzzle? _search(
   PuzzleSpec spec,

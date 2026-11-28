@@ -154,7 +154,7 @@ void run(List<PuzzleSpec> specs, {required bool detail, bool quiet = false}) {
         '### ${spec.id} ${spec.size}x${spec.size} want=${spec.band.name} '
         '${spec.archetype.name} [$mechanics] ${spec.style.name} '
         '${watch.elapsedMilliseconds}ms attempts=${stats.attempts} '
-        'accepted=${stats.accepted} fallback=${stats.fallback} '
+        'accepted=${stats.accepted} fallback=${stats.fallback} variant=${board?.profile?.variant ?? 0} '
         'solver=${stats.solverCalls}/${stats.solverNodes} '
         'deduce=${stats.deduceCalls}';
     if (!quiet) stdout.writeln(head);

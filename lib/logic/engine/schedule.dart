@@ -51,6 +51,8 @@ List<int> sizesFor(DifficultyBand band, Archetype archetype) {
       archetype == Archetype.corridors ||
       archetype == Archetype.chambers ||
       archetype == Archetype.interlock;
+  final linked =
+      archetype == Archetype.mixed || archetype == Archetype.wormhole;
   return switch (band) {
     DifficultyBand.beginner =>
       archetype == Archetype.corridors ||
@@ -65,13 +67,31 @@ List<int> sizesFor(DifficultyBand band, Archetype archetype) {
     DifficultyBand.advanced =>
       roomy
           ? const [7]
-          : archetype == Archetype.bottleneck
+          : archetype == Archetype.bottleneck || linked
           ? const [6, 7]
           : const [5, 6, 7],
     DifficultyBand.expert =>
-      roomy || archetype == Archetype.bottleneck ? const [7] : const [6, 7],
+      roomy || archetype == Archetype.bottleneck || linked
+          ? const [7]
+          : const [6, 7],
     DifficultyBand.master => const [7],
   };
+}
+
+/// The structures that give the same mechanics as [spec], the spec's own first.
+/// Used to retry a request with another structure, at the same band and size,
+/// before it is ever made easier. Only boards with walls have alternatives.
+List<Archetype> archetypesFor(PuzzleSpec spec) {
+  if (!spec.walls || spec.archetype == Archetype.openOrder) {
+    return [spec.archetype];
+  }
+  return [
+    spec.archetype,
+    for (final archetype in [..._wallArchetypes, Archetype.mixed])
+      if (archetype != spec.archetype &&
+          sizesFor(spec.band, archetype).contains(spec.size))
+        archetype,
+  ];
 }
 
 /// The largest board a level may use, so early levels stay small.
@@ -146,9 +166,22 @@ PuzzleSpec campaignSpec(int level) {
   }
 
   PuzzleSpec single(String mechanic) => switch (mechanic) {
-    'walls'
-        when band.index >= DifficultyBand.expert.index && level >= iceIntro =>
-      spec(archetype: Archetype.mixed, walls: true, ice: true),
+    'walls' when band == DifficultyBand.master && level >= iceIntro => spec(
+      archetype: Archetype.mixed,
+      walls: true,
+      ice: true,
+      portal: level >= portalIntro,
+    ),
+    'walls' when band == DifficultyBand.expert && level >= iceIntro => spec(
+      archetype: rng.pick(const [
+        Archetype.chambers,
+        Archetype.bottleneck,
+        Archetype.bottleneck,
+        Archetype.corridors,
+      ]),
+      walls: true,
+      ice: true,
+    ),
     'walls' => spec(archetype: rng.pick(_wallArchetypes), walls: true),
     'ice' => spec(archetype: Archetype.directional, ice: true),
     'gate' => spec(archetype: Archetype.keyed, gate: true),
@@ -238,8 +271,15 @@ PuzzleSpec campaignSpec(int level) {
   final count = level >= 261 && rng.chance(30) ? 3 : 2;
   final chosen = pool.take(math.min(count, pool.length)).toSet();
   return spec(
-    archetype: chosen.contains('walls') && rng.chance(60)
-        ? rng.pick(_wallArchetypes)
+    archetype:
+        chosen.contains('walls') &&
+            band.index <= DifficultyBand.expert.index &&
+            rng.chance(60)
+        ? rng.pick(const [
+            Archetype.chambers,
+            Archetype.bottleneck,
+            Archetype.corridors,
+          ])
         : Archetype.mixed,
     walls: chosen.contains('walls'),
     ice: chosen.contains('ice'),
