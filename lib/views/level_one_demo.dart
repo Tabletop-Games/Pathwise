@@ -4,11 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../logic/game_controller.dart';
-import '../logic/mechanic_tutorials.dart';
 import '../logic/level_one.dart';
+import '../logic/mechanic_tutorials.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
-import '../model/game_state.dart';
 import '../ui/game_art.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';

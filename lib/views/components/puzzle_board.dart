@@ -6,11 +6,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../logic/game_controller.dart';
-import '../../logic/puzzle.dart';
 import '../../logic/level_one.dart';
+import '../../logic/puzzle.dart';
 import '../../logic/tip_tracker.dart';
 import '../../model/app_themes.dart';
-import '../../model/game_state.dart';
 import '../../model/path_tips.dart';
 import '../../model/user_preferences.dart';
 import '../../ui/art/game_assets.dart';

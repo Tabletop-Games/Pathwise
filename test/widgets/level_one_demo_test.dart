@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pathwise/logic/puzzle_generator.dart';
+import 'package:pathwise/logic/level_one.dart';
 import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(demo, findsOneWidget);
 
-    final board = generatePuzzle(level.generation, level: 1);
+    final board = levelOneBoard;
     final route = board.solution;
     final grid = tester.getRect(find.byKey(const ValueKey('puzzle-grid')));
     final cellSize = grid.width / board.puzzle.size;

@@ -6,13 +6,13 @@ import 'package:flutter/foundation.dart';
 
 import '../logic/achievement_sync.dart';
 import '../logic/connectivity_service.dart';
+import '../logic/engine/spec.dart';
 import '../logic/game_controller.dart';
 import '../logic/game_state_storage.dart';
 import '../logic/haptic_service.dart';
+import '../logic/level_one.dart';
 import '../logic/mechanic_tutorials.dart';
 import '../logic/puzzle.dart';
-import '../logic/engine/spec.dart';
-import '../logic/level_one.dart';
 import '../logic/puzzle_service.dart';
 import '../logic/sound_service.dart';
 import '../logic/star_rating.dart';

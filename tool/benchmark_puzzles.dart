@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import '../lib/logic/engine/schedule.dart';
 import '../lib/logic/puzzle_generator.dart';
 import '../lib/logic/puzzle_profile.dart';
 

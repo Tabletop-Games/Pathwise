@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../cloud/cloud_sync_service.dart';
+import '../logic/engine/report.dart';
+import '../logic/engine/schedule.dart';
 import '../logic/game_state_storage.dart';
 import '../logic/haptic_service.dart';
 import '../logic/notification_service.dart';
-import '../logic/engine/report.dart';
-import '../logic/engine/schedule.dart';
 import '../logic/puzzle.dart';
 import '../logic/puzzle_generator.dart';
 import '../logic/puzzle_profile.dart';

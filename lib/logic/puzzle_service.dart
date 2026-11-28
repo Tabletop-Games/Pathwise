@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:isolate';
 
-import 'engine/spec.dart';
 import 'puzzle.dart';
 import 'puzzle_generator.dart';
 

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/ad_service.dart';
-import 'package:pathwise/logic/puzzle_generator.dart';
+import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/game_state.dart';
@@ -9,16 +9,21 @@ import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:provider/provider.dart';
 
+import '../support/boards.dart';
 import '../support/fixtures.dart';
 
 void main() {
-  const samples = {
-    31: ['Walls'],
-    71: ['Ice'],
-    121: ['Keys and gates'],
-    201: ['Portals'],
-    306: ['Walls', 'Keys and gates', 'Portals', 'Ice'],
-  };
+  final samples = <(String, VerifiedPuzzle, List<String>)>[
+    ('walls', mechanicBoard(walls: true, id: 'bg'), ['Walls']),
+    ('ice', mechanicBoard(ice: true, id: 'bg'), ['Ice']),
+    ('gate', mechanicBoard(gate: true, id: 'bg'), ['Keys and gates']),
+    ('portal', mechanicBoard(portal: true, id: 'bg'), ['Portals']),
+    (
+      'mixed',
+      mechanicBoard(walls: true, ice: true, gate: true, size: 6, id: 'bg'),
+      ['Walls', 'Keys and gates', 'Ice'],
+    ),
+  ];
 
   for (final (theme, window) in [
     (PathwiseTheme.field, const Size(320, 650)),
@@ -30,9 +35,8 @@ void main() {
         await tester.binding.setSurfaceSize(window);
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final ads = AdService();
-        for (final entry in samples.entries) {
-          final id = PuzzleId.level(entry.key);
-          final board = generatePuzzle(id.generation, level: id.level);
+        for (final (name, board, labels) in samples) {
+          const id = PuzzleId.level(1);
           final model = AppModel(
             snapshot: {
               'highestUnlocked': id.level,
@@ -66,7 +70,7 @@ void main() {
           await tester.ensureVisible(rules);
           await tester.tap(rules);
           await tester.pumpAndSettle();
-          for (final sample in entry.value) {
+          for (final sample in labels) {
             expect(find.byKey(ValueKey('rule-sample-$sample')), findsOneWidget);
           }
           expect(tester.takeException(), isNull);

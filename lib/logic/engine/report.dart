@@ -1,5 +1,4 @@
 import '../puzzle.dart';
-import '../puzzle_profile.dart';
 import 'construct.dart';
 import 'deduction.dart';
 import 'difficulty.dart';
