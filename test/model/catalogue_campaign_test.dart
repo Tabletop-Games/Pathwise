@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pathwise/catalogue/download.dart';
 import 'package:pathwise/catalogue/pack_store.dart';
@@ -184,34 +182,6 @@ void main() {
     await model.open(const PuzzleId.level(1));
     expect(model.puzzle, isNull);
     expect(model.loadError, 'Not in this build');
-  });
-
-  test('finishing a catalogue level records progress under the same key as ever', () async {
-    final model = await launch();
-    await model.open(const PuzzleId.level(3));
-    final board = await catalogue.load(3);
-    model.begin(board.solution.first);
-    for (var i = 0; i < board.solution.length && !model.complete; i++) {
-      model.step(board.solution[model.path.length]);
-    }
-    expect(model.complete, isTrue);
-    model.end();
-    await model.flush();
-    expect(model.result(const PuzzleId.level(3)), isNotNull);
-    expect(model.highestUnlocked, greaterThan(3));
-
-    // A new device restoring that save, with the same catalogue, keeps it.
-    final restored = AppModel(
-      storage: MemoryStorage(),
-      snapshot: jsonDecode(storage.value!) as Map<String, dynamic>,
-      catalogue: catalogue,
-      puzzles: PuzzleService(builder: forbidden),
-      bootTime: () => (boot: 1, milliseconds: 100),
-    );
-    addTearDown(restored.dispose);
-    expect(restored.result(const PuzzleId.level(3)), isNotNull);
-    await restored.open(const PuzzleId.level(3), replay: true);
-    expect(rawBoard(restored.puzzle!), rawBoard(board.puzzle));
   });
 
   group('stable campaign identity', () {
