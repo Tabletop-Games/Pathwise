@@ -503,7 +503,7 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   stats.phase('route');
   List<int>? route;
   final probe = Puzzle(n, [0, n * n - 1], walls: b.walls, portal: b.portal);
-  for (var tries = 0; tries < 5 && route == null; tries++) {
+  for (var tries = 0; tries < 4 && route == null; tries++) {
     final ends = _chooseEnds(probe, rng);
     if (ends == null) {
       stats.reject('skeleton_infeasible');
@@ -520,7 +520,7 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
       walls: b.walls,
       portal: b.portal,
     );
-    route = findRoute(base, rng, budget: 20000);
+    route = findRoute(base, rng, budget: 5000);
   }
   if (route == null) {
     stats.reject('no_route');
@@ -662,52 +662,80 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
     stats.reject('band_low');
     return null;
   }
-  _dropRedundant(b, route, full, cap, stats);
-
   if (!_hasStructure(spec, b)) {
     stats.reject('no_structure');
     return null;
   }
+
+  // Judge every part against the finished board. A part that has become
+  // redundant once the clues came back is removed, and the rest are judged
+  // again.
+  var reports = <FormationReport>[];
+  for (var pass = 0; pass < 3; pass++) {
+    stats.deduceCalls++;
+    full = deduce(
+      b.puzzle(),
+      maxTier: cap,
+      trace: false,
+      deepBudget: _trialBudget,
+    );
+    reports = <FormationReport>[];
+    var dropped = false;
+    for (final formation in List.of(b.formations)) {
+      final without = _Board.copy(b)..formations.remove(formation);
+      final relevance = _relevance(without.puzzle(), route, full, cap, stats);
+      if (relevance == Relevance.redundant) {
+        b.formations.remove(formation);
+        dropped = true;
+        break;
+      }
+      reports.add(
+        FormationReport(
+          kind: 'wall',
+          shape: formation.kind,
+          cells: formation.edges.length,
+          relevance: relevance,
+        ),
+      );
+    }
+    if (!dropped) {
+      for (final cell in b.ice.toList()) {
+        final without = _Board.copy(b)..ice.remove(cell);
+        final relevance = _relevance(without.puzzle(), route, full, cap, stats);
+        if (relevance == Relevance.redundant) {
+          b.ice.remove(cell);
+          dropped = true;
+          break;
+        }
+        reports.add(
+          FormationReport(kind: 'ice', cells: 1, relevance: relevance),
+        );
+      }
+    }
+    if (!dropped && b.gate != null) {
+      final without = _Board.copy(b)..gate = null;
+      final relevance = _relevance(without.puzzle(), route, full, cap, stats);
+      if (relevance == Relevance.redundant) {
+        b.gate = null;
+        dropped = true;
+      } else {
+        reports.add(
+          FormationReport(kind: 'gate', cells: 2, relevance: relevance),
+        );
+      }
+    }
+    if (!dropped) break;
+    if (pass == 2) {
+      stats.reject('redundant');
+      return null;
+    }
+  }
   if ((spec.walls && b.formations.isEmpty) ||
       (spec.ice && b.ice.isEmpty) ||
-      (spec.gate && b.gate == null)) {
+      (spec.gate && b.gate == null) ||
+      !_hasStructure(spec, b)) {
     stats.reject('mechanic_irrelevant');
     return null;
-  }
-
-  stats.deduceCalls++;
-  full = deduce(b.puzzle(), maxTier: cap, trace: false, deepBudget: _trialBudget);
-  final reports = <FormationReport>[];
-  for (final formation in b.formations) {
-    final without = _Board.copy(b)..formations.remove(formation);
-    reports.add(
-      FormationReport(
-        kind: 'wall',
-        shape: formation.kind,
-        cells: formation.edges.length,
-        relevance: _relevance(without.puzzle(), route, full, cap, stats),
-      ),
-    );
-  }
-  for (final cell in b.ice) {
-    final without = _Board.copy(b)..ice.remove(cell);
-    reports.add(
-      FormationReport(
-        kind: 'ice',
-        cells: 1,
-        relevance: _relevance(without.puzzle(), route, full, cap, stats),
-      ),
-    );
-  }
-  if (b.gate != null) {
-    final without = _Board.copy(b)..gate = null;
-    reports.add(
-      FormationReport(
-        kind: 'gate',
-        cells: 2,
-        relevance: _relevance(without.puzzle(), route, full, cap, stats),
-      ),
-    );
   }
   if (b.portal != null) {
     reports.add(

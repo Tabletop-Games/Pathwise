@@ -26,11 +26,11 @@ const _wallArchetypes = [
 /// rises quickly at first, then levels off. The waves below keep late levels
 /// moving between advanced, expert and the occasional master board.
 double baseDifficulty(int level) =>
-    math.min(0.68, 1 - math.exp(-(level - 1) / 260));
+    math.min(0.56, 1 - math.exp(-(level - 1) / 400));
 
 /// Offsets inside each block of ten levels. Difficulty comes in waves: a
 /// breather every few levels and a hard one at the end of the block.
-const _wave = [0.0, 0.05, 0.1, -0.04, 0.12, 0.17, 0.06, 0.2, -0.5, 0.26];
+const _wave = [0.0, 0.05, 0.1, -0.04, 0.12, 0.17, 0.06, 0.2, -0.5, 0.5];
 
 DifficultyBand _bandFor(double target) {
   if (target < 0.1) return DifficultyBand.beginner;
