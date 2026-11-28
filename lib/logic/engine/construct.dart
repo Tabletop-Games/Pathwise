@@ -442,21 +442,15 @@ Formation? _stripFormation(PuzzleRandom rng, int n) =>
 /// The next kind of constraint to add: a missing required mechanic first,
 /// then a weighted draw.
 String _chooseKiller(PuzzleSpec spec, _Board b, int round, PuzzleRandom rng) {
-  final missing = <String>[
-    if (spec.ice && b.ice.isEmpty) 'ice',
-    if (spec.gate && b.gate == null) 'gate',
-    if (spec.walls && b.formations.isEmpty) 'wall',
-  ];
+  final missing = <String>[if (spec.walls && b.formations.isEmpty) 'wall'];
   if (missing.isNotEmpty && round >= 1 && rng.chance(75)) {
     return rng.pick(missing);
   }
+  // Ice and gates are inserted later, at the logic frontier, where they can
+  // be made essential. Here they would only be removed again.
   final w = _weights(spec);
-  final total = w.clue + w.wall + w.ice + w.gate;
-  var roll = rng.nextInt(total);
-  if ((roll -= w.wall) < 0) return 'wall';
-  if ((roll -= w.ice) < 0) return 'ice';
-  if ((roll -= w.gate) < 0) return 'gate';
-  return 'clue';
+  final total = w.clue + w.wall;
+  return rng.nextInt(total) < w.wall ? 'wall' : 'clue';
 }
 
 /// How much a mechanic part matters to the finished board.
@@ -599,39 +593,19 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   stats.phase('frontier');
   // Strip checkpoints down to the logic frontier: the fewest clues from which
   // logic alone still solves the board. Parts that matter are judged there.
-  final removable = [
-    for (final cell in b.route)
-      if (b.clues.contains(cell) &&
-          cell != b.route.first &&
-          cell != b.route.last)
-        cell,
-  ];
-  rng.shuffle(removable);
   final removed = <int>[];
-  for (final cell in removable) {
-    if (b.clues.length <= floor) break;
-    b.clues.remove(cell);
-    // The exact search rejects most removals in a few nodes; only boards
-    // that stay unique are worth the cost of solving by logic.
-    final puzzle = b.puzzle();
-    stats.solverCalls++;
-    final proof = solve(puzzle, budget: 40000);
-    stats.solverNodes += proof.nodes;
-    var keep = !proof.unique;
-    if (!keep) {
-      stats.deduceCalls++;
-      keep = !deduce(
-        puzzle,
-        maxTier: cap,
-        trace: false,
-        deepBudget: _trialBudget,
-      ).solved;
+  _pruneToFrontier(b, cap, floor, rng, stats, removed);
+
+  // Ice and gates go in at the frontier: take a clue away, let the exact
+  // solver show the route that now competes, and add the constraint that
+  // removes it. The mechanic is essential from the start.
+  if ((spec.ice && b.ice.isEmpty) || (spec.gate && b.gate == null)) {
+    stats.phase('mechanics');
+    if (!_insertMechanics(spec, b, cap, rng, stats)) {
+      stats.reject('mechanic_not_placed');
+      return null;
     }
-    if (keep) {
-      b.clues.add(cell);
-    } else {
-      removed.add(cell);
-    }
+    _pruneToFrontier(b, cap, floor, rng, stats, removed);
   }
 
   stats.phase('relevance');
@@ -777,6 +751,118 @@ Accepted? attempt(PuzzleSpec spec, PuzzleRandom rng, GenerationStats stats) {
   }
   stats.phase('finish');
   return _finish(spec, b, stats, reports);
+}
+
+/// Removes checkpoints, one at a time, while the exact solver still finds a
+/// single solution and logic still solves the board. Removed cells go to
+/// [removed] so they can be given back.
+void _pruneToFrontier(
+  _Board b,
+  int cap,
+  int floor,
+  PuzzleRandom rng,
+  GenerationStats stats,
+  List<int> removed,
+) {
+  final candidates = [
+    for (final cell in b.route)
+      if (b.clues.contains(cell) &&
+          cell != b.route.first &&
+          cell != b.route.last)
+        cell,
+  ];
+  rng.shuffle(candidates);
+  for (final cell in candidates) {
+    if (b.clues.length <= floor) break;
+    b.clues.remove(cell);
+    // The exact search rejects most removals in a few nodes; only boards
+    // that stay unique are worth the cost of solving by logic.
+    final puzzle = b.puzzle();
+    stats.solverCalls++;
+    final proof = solve(puzzle, budget: 40000);
+    stats.solverNodes += proof.nodes;
+    var keep = !proof.unique;
+    if (!keep) {
+      stats.deduceCalls++;
+      keep = !deduce(
+        puzzle,
+        maxTier: cap,
+        trace: false,
+        deepBudget: _trialBudget,
+      ).solved;
+    }
+    if (keep) {
+      b.clues.add(cell);
+    } else {
+      removed.add(cell);
+    }
+  }
+}
+
+/// Adds the ice and the gate a spec asks for, each in place of a checkpoint.
+/// Returns false when no checkpoint can be traded for the mechanic.
+bool _insertMechanics(
+  PuzzleSpec spec,
+  _Board b,
+  int cap,
+  PuzzleRandom rng,
+  GenerationStats stats,
+) {
+  final iceTarget = switch (spec.band) {
+    DifficultyBand.beginner || DifficultyBand.easy => 1,
+    DifficultyBand.intermediate => 2,
+    _ => 3,
+  };
+  bool place(String kind) {
+    final cells = [
+      for (final cell in b.route)
+        if (b.clues.contains(cell) &&
+            cell != b.route.first &&
+            cell != b.route.last)
+          cell,
+    ];
+    rng.shuffle(cells);
+    for (final cell in cells.take(10)) {
+      b.clues.remove(cell);
+      stats.solverCalls++;
+      final result = solve(b.puzzle(), budget: 60000);
+      stats.solverNodes += result.nodes;
+      if (result.status == SolveStatus.multiple) {
+        final alt = _same(result.first, b.route) ? result.second : result.first;
+        final before = {...b.ice};
+        final applied = alt != null &&
+            (kind == 'gate'
+                ? _gateFromAlternative(b, alt, rng)
+                : _iceFromAlternative(b, alt, rng, spec.band));
+        if (applied) {
+          final puzzle = b.puzzle();
+          stats.solverCalls++;
+          final proof = solve(puzzle, budget: 60000);
+          stats.solverNodes += proof.nodes;
+          stats.deduceCalls++;
+          if (proof.unique &&
+              _same(proof.first, b.route) &&
+              deduce(puzzle, maxTier: cap, trace: false).solved) {
+            return true;
+          }
+          if (kind == 'gate') {
+            b.gate = null;
+          } else {
+            b.ice
+              ..clear()
+              ..addAll(before);
+          }
+        }
+      }
+      b.clues.add(cell);
+    }
+    return false;
+  }
+
+  if (spec.gate && b.gate == null && !place('gate')) return false;
+  if (spec.ice && b.ice.isEmpty && !place('ice')) return false;
+  while (spec.ice && b.ice.length < iceTarget && place('ice')) {}
+  return true;
 }
 
 /// Whether the mechanics the spec asks for still change how [board] is
