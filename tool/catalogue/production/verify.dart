@@ -243,7 +243,9 @@ int _jsonSize(DecodedLevel level) {
   return jsonEncode({
     'size': puzzle.size,
     'checkpoints': puzzle.checkpoints,
-    'walls': [for (final (a, b) in puzzle.walls) [a, b]],
+    'walls': [
+      for (final (a, b) in puzzle.walls) [a, b],
+    ],
     'ice': puzzle.iceTiles.toList(),
     'gate': puzzle.gate == null ? null : [puzzle.gate!.$1, puzzle.gate!.$2],
     'portal': puzzle.portal == null

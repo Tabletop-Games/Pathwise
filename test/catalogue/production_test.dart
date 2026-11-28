@@ -1089,14 +1089,14 @@ void main() {
           1,
         );
         expect(sizesCommand({'packs': packs}), 0);
-      // Every published level can be rebuilt from its stored candidate.
-      for (var level = 1; level <= 6; level++) {
-        expect(
-          reproduceCommand({'packs': packs, 'level': '$level'}, identity),
-          0,
-          reason: 'level $level',
-        );
-      }
+        // Every published level can be rebuilt from its stored candidate.
+        for (var level = 1; level <= 6; level++) {
+          expect(
+            reproduceCommand({'packs': packs, 'level': '$level'}, identity),
+            0,
+            reason: 'level $level',
+          );
+        }
         await expectLater(
           produceCommand({'dir': '${base.path}/none'}, identity, resume: true),
           throwsA(isA<UsageError>()),
@@ -1137,7 +1137,10 @@ void main() {
       );
       // The next pack may use the new engine. (Whether every level resolves
       // is the engine's business; what matters is that the run is allowed.)
-      expect(await produceCommand({...flags, 'levels': '7-9'}, other), anyOf(0, 1));
+      expect(
+        await produceCommand({...flags, 'levels': '7-9'}, other),
+        anyOf(0, 1),
+      );
     });
   });
 }

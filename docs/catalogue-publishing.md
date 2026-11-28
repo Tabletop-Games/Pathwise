@@ -30,7 +30,7 @@ Publish the packs first and the manifest last. The manifest is what tells apps t
 
 ### Size and limits
 
-A pack is expected to be a few hundred kilobytes (see [measured sizes](catalogue-production.md#measured-sizes)), so 25 packs are roughly ten megabytes and a million levels roughly forty.
+A pack is about 0.4 MB (about 41 bytes per level, measured; see [measured sizes](catalogue-production.md#measured-sizes)), so 25 packs are roughly eleven megabytes and a million levels roughly forty to forty-five.
 
 | Host | Limit that matters | Source |
 | --- | --- | --- |

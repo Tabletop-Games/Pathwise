@@ -209,25 +209,26 @@ build/validate_catalogue modes --daily 30 --attack 10
 
 ## Measured sizes
 
-These sizes were measured on a development catalogue produced in CI by the exact pipeline above: levels 1–1,000 of the real schedule, with exact-band acceptance.
+These sizes were measured in CI on a development catalogue produced by the exact pipeline above: levels 1–3,000 of the real schedule in three packs of 1,000, with exact-band acceptance.
 
 | Measure | Value |
 | --- | --- |
-| Levels measured | 3,000 (three packs of 1,000), mixed bands and sizes |
 | Mean pack size | **40.7 bytes per level** (122,101 bytes for 3,000 levels) |
 | Bare records | 40.2 bytes per level (smallest 26, median 41, largest 56) |
 | 4×4 / 5×5 / 6×6 / 7×7 records | 27.2 / 31.3 / 36.5 / 43.6 bytes on average |
 | Header and index | 192 bytes per pack of 1,000 levels |
-| Projection, 10,000 levels | about 0.41 MB per pack, about 0.44 MB for levels that are all 7×7 |
+| Block compression | 45 of 48 blocks stored deflated; the saving is about 2% |
+| Compact JSON of the same fields | 421 bytes per level, 10.3 times the packs, before any compression |
+| Projection, 10,000 levels | about 0.41 MB per pack, about 0.44 MB if the levels are all 7×7 |
 | Projection, 1,000,000 levels | about 41 MB, about 44 MB if the later levels are all 7×7 |
 
-The records are already bit-packed, so block compression finds almost nothing to remove: a block is stored deflated only when that makes it smaller, and for these boards that is rare. The packs on disk are about 1% larger than the bare records because of the per-block method byte, the per-record length and the index. The compact JSON of the same fields is several times larger; `validate_catalogue sizes` prints the figure for your catalogue.
-
-The estimate for 10,000 levels and for 1,000,000 levels is the mean bytes per level of the measured pack times the number of levels. Larger boards and harder bands take more bytes, so a pack of later levels is somewhat larger; the numbers on your machine's first pack are the figures to rely on. `validate_catalogue sizes` prints them.
+The records are bit-packed, so most of the saving over JSON comes from the packing and deflate adds a little: a block is stored deflated only when that makes it smaller. The packs on disk are about 1% larger than the bare records once the per-record length, the block method byte, the index and the headers are counted. The first levels are small boards; later levels are mostly 7×7, so the real figure for a full catalogue is nearer the 7×7 line. `validate_catalogue sizes` prints these numbers for any catalogue. At about 44 bytes per level a package of 25 packs is about 11 MB.
 
 ## Throughput
 
-Candidate throughput is measured by `bench` and depends on the machine. On the CI runners (a few shared x86 cores) the engine does about 40–90 candidates per second per worker, and the schedule needs about nine candidates per accepted level on average. That puts 10,000 levels at a few minutes on a Mac with eight workers and 1,000,000 at several hours. These are CI numbers for planning, not a promise. Run `bench` on the Mac.
+Candidate throughput is measured by `bench` and depends on the machine. Measured on a GitHub Actions runner with three workers: 3,000 levels (1–3,000) took 5 minutes 19 seconds, about 9 levels or 83 candidates per second, with 8.8 candidates per accepted level on average (2,998 accepted within the first budget of 200 and the last two on a retry of 107 candidates).
+
+Extrapolating that to 1,000,000 levels gives about 30 hours on three runner cores. A Mac with eight or more fast cores should take a fraction of that, but this has not been measured on one: run `bench` first and use its candidates-per-second figure with the "candidates needed per accepted level" line of `status`. The later levels are mostly 7×7 expert and master boards, which need more candidates than the early ones, so expect the rate to fall as the range grows.
 
 ## If the engine changes
 

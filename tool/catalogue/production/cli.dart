@@ -438,7 +438,12 @@ int explainCommand(Map<String, String> flags) {
   var milliseconds = 0;
   for (var c = 0; c < count; c++) {
     final stats = GenerationStats();
-    final outcome = generateCandidate(level, c, strictBand: strict, statsOut: stats);
+    final outcome = generateCandidate(
+      level,
+      c,
+      strictBand: strict,
+      statsOut: stats,
+    );
     milliseconds += outcome.milliseconds;
     frontier.addAll(stats.frontier);
     if (outcome.valid) {
@@ -455,7 +460,8 @@ int explainCommand(Map<String, String> flags) {
   }
   if (frontier.isNotEmpty) {
     frontier.sort();
-    String q(double f) => frontier[((frontier.length - 1) * f).round()].toStringAsFixed(1);
+    String q(double f) =>
+        frontier[((frontier.length - 1) * f).round()].toStringAsFixed(1);
     stdout.writeln(
       '  difficulty at the logic frontier: min ${q(0)}, median ${q(.5)}, max ${q(1)}',
     );
@@ -657,7 +663,11 @@ int reproduceCommand(Map<String, String> flags, EngineIdentity identity) {
   final stored = reader.recordFor(level);
   final decoded = decodeLevel(stored);
   final sameEngine = reader.header.engine == hashText(identity.id);
-  final outcome = generateCandidate(level, decoded.candidate, strictBand: false);
+  final outcome = generateCandidate(
+    level,
+    decoded.candidate,
+    strictBand: false,
+  );
   final rebuilt = outcome.record;
   final same =
       rebuilt != null &&
