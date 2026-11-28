@@ -96,10 +96,7 @@ String _bar(Progress p, {required bool interactive}) {
   final percent = p.total == 0 ? 100.0 : 100 * p.done / p.total;
   final top = p.rejections.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
-  final why = top
-      .take(3)
-      .map((e) => '${e.key} ${e.value}')
-      .join(', ');
+  final why = top.take(3).map((e) => '${e.key} ${e.value}').join(', ');
   return 'level ${p.head == 0 ? '-' : p.head}  ${p.done}/${p.total} '
       '(${percent.toStringAsFixed(1)}%)  ${p.levelsPerSecond.toStringAsFixed(1)} lvl/s  '
       '${p.candidatesPerSecond.toStringAsFixed(1)} cand/s  '
@@ -161,7 +158,10 @@ Future<int> produceCommand(
   // One engine produces a whole pack, so every pack stays reproducible from
   // one set of sources.
   for (final level in todo) {
-    final first = firstLevelOfPack(packNumberFor(level, config.packSize), config.packSize);
+    final first = firstLevelOfPack(
+      packNumberFor(level, config.packSize),
+      config.packSize,
+    );
     for (final probe in [first, first + config.packSize - 1]) {
       if (state.has(probe) && state.entryOf(probe).engine != slot) {
         final started = config.engines[state.entryOf(probe).engine].id;
@@ -215,7 +215,10 @@ Future<int> produceCommand(
     );
   });
   final runner = workers <= 0
-      ? InlineRunner(strictBand: config.strictBand, play: !flags.containsKey('no-play'))
+      ? InlineRunner(
+          strictBand: config.strictBand,
+          play: !flags.containsKey('no-play'),
+        )
       : await IsolateRunner.start(
           workers,
           strictBand: config.strictBand,
@@ -295,8 +298,10 @@ int statusCommand(Map<String, String> flags, EngineIdentity identity) {
       'Channel     ${config.channel}, packs of ${config.packSize}, '
       '${config.strictBand ? 'exact band' : 'band window'}',
     )
-    ..writeln('Accepted    ${state.accepted} levels, 1-$contiguous unbroken, '
-        'highest ${state.highest}')
+    ..writeln(
+      'Accepted    ${state.accepted} levels, 1-$contiguous unbroken, '
+      'highest ${state.highest}',
+    )
     ..writeln(
       'Unresolved  ${unresolved.length}'
       '${unresolved.isEmpty ? '' : ': ${unresolved.take(20).join(', ')}'}',
@@ -348,10 +353,13 @@ int inspectCommand(Map<String, String> flags) {
   if (config == null) throw UsageError('No production run in ${dir.root.path}');
   if (flags.containsKey('unresolved')) {
     final state = ProductionState.open(dir);
-    final list = UnresolvedLog(dir.unresolved).read().values
-        .where((e) => !state.has(e.level))
-        .toList()
-      ..sort((a, b) => a.level.compareTo(b.level));
+    final list =
+        UnresolvedLog(dir.unresolved)
+            .read()
+            .values
+            .where((e) => !state.has(e.level))
+            .toList()
+          ..sort((a, b) => a.level.compareTo(b.level));
     state.close();
     if (list.isEmpty) {
       stdout.writeln('No unresolved levels.');
@@ -397,7 +405,9 @@ int inspectCommand(Map<String, String> flags) {
         '${profile.difficulty.toStringAsFixed(1)}, tier ${profile.hardestTier}, '
         'expected ${profile.expectedSolveMs} ms',
       )
-      ..writeln(describeBoard(decoded.board.puzzle, route: decoded.board.solution));
+      ..writeln(
+        describeBoard(decoded.board.puzzle, route: decoded.board.solution),
+      );
     return 0;
   } finally {
     state.close();
@@ -405,7 +415,10 @@ int inspectCommand(Map<String, String> flags) {
 }
 
 /// `bench`: candidate throughput at several worker counts.
-Future<int> benchCommand(Map<String, String> flags, EngineIdentity identity) async {
+Future<int> benchCommand(
+  Map<String, String> flags,
+  EngineIdentity identity,
+) async {
   final counts = [
     for (final part in (flags['workers'] ?? '1,4,6,8,10').split(','))
       int.parse(part.trim()),
@@ -419,10 +432,14 @@ Future<int> benchCommand(Map<String, String> flags, EngineIdentity identity) asy
       first + i * stride,
   ];
   stdout
-    ..writeln('Candidate throughput: first candidate of ${levels.length} levels '
-        'spread over $first-$last')
+    ..writeln(
+      'Candidate throughput: first candidate of ${levels.length} levels '
+      'spread over $first-$last',
+    )
     ..writeln('Engine $identity')
-    ..writeln('workers   cand/s   speed-up   per worker   accepted at first try');
+    ..writeln(
+      'workers   cand/s   speed-up   per worker   accepted at first try',
+    );
   double? base;
   for (final workers in counts) {
     final runner = await IsolateRunner.start(workers);
@@ -460,7 +477,11 @@ int exportCommand(Map<String, String> flags) {
   final previous = manifestFile.existsSync()
       ? Manifest.parse(manifestFile.readAsBytesSync())
       : null;
-  final version = _int(flags, 'catalogue-version', (previous?.catalogueVersion ?? 0) + 1);
+  final version = _int(
+    flags,
+    'catalogue-version',
+    (previous?.catalogueVersion ?? 0) + 1,
+  );
   final state = ProductionState.open(dir);
   try {
     final result = exportPacks(
@@ -485,7 +506,9 @@ int exportCommand(Map<String, String> flags) {
         '${result.reusedPacks.length} unchanged)',
       )
       ..writeln('Wrote ${out.path}/manifest.json. Sign it next:')
-      ..writeln('  validate_catalogue sign --manifest ${out.path} --key KEYDIR/signing.key --key-id ID');
+      ..writeln(
+        '  validate_catalogue sign --manifest ${out.path} --key KEYDIR/signing.key --key-id ID',
+      );
     for (final entry in result.skippedPacks.entries) {
       stdout.writeln('Pack ${entry.key} not exported: ${entry.value}');
     }
@@ -503,7 +526,9 @@ int keygenCommand(Map<String, String> flags) {
   final id = _need(flags, 'key-id');
   final key = generateSigningKey(Directory(_need(flags, 'out')), id);
   stdout
-    ..writeln('Wrote ${flags['out']}/signing.key (secret, keep it private) and signing.pub')
+    ..writeln(
+      'Wrote ${flags['out']}/signing.key (secret, keep it private) and signing.pub',
+    )
     ..writeln('Key id      $id')
     ..writeln('Public key  ${hexOf(key.publicKey)}')
     ..writeln('Back up signing.key somewhere safe and never commit it.');
@@ -513,14 +538,19 @@ int keygenCommand(Map<String, String> flags) {
 /// `sign`.
 int signCommand(Map<String, String> flags) {
   final dir = Directory(_need(flags, 'manifest'));
-  final file = signManifestFile(dir, File(_need(flags, 'key')), _need(flags, 'key-id'));
+  final file = signManifestFile(
+    dir,
+    File(_need(flags, 'key')),
+    _need(flags, 'key-id'),
+  );
   stdout.writeln('Wrote ${file.path}');
   return 0;
 }
 
 List<TrustedKey> _trusted(Map<String, String> flags) {
   if (flags.containsKey('config')) {
-    return CatalogueConfig.parse(File(flags['config']!).readAsStringSync()).keys;
+    return CatalogueConfig.parse(File(flags['config']!).readAsStringSync())
+        .keys;
   }
   if (flags.containsKey('pub')) return [readPublicKey(File(flags['pub']!))];
   throw const UsageError('--pub FILE or --config FILE is required');
@@ -548,7 +578,9 @@ int verifyCommand(Map<String, String> flags) {
     '${manifest == null ? '' : ', catalogue ${manifest.catalogueVersion} (${manifest.channel}), signed by ${report.keyId}'}'
     '${report.recertified > 0 ? ', ${report.recertified} levels re-certified' : ''}',
   );
-  stdout.writeln(report.ok ? 'VERIFIED' : 'FAILED: ${report.errors.length} problems');
+  stdout.writeln(
+    report.ok ? 'VERIFIED' : 'FAILED: ${report.errors.length} problems',
+  );
   return report.ok ? 0 : 1;
 }
 
@@ -561,9 +593,13 @@ int sizesCommand(Map<String, String> flags) {
 /// `publish-prepare`.
 int publishCommand(Map<String, String> flags) {
   final packs = Directory(_need(flags, 'packs'));
-  final manifest = Manifest.parse(File('${packs.path}/manifest.json').readAsBytesSync());
+  final manifest = Manifest.parse(
+    File('${packs.path}/manifest.json').readAsBytesSync(),
+  );
   final newest = manifest.packs.last;
-  final prefix = (flags['package-prefix'] ?? newest.package.replaceFirst(RegExp(r'-\d+$'), ''));
+  final prefix =
+      (flags['package-prefix'] ??
+      newest.package.replaceFirst(RegExp(r'-\d+$'), ''));
   final plan = preparePublish(
     packs: packs,
     out: Directory(_need(flags, 'out')),
@@ -573,20 +609,29 @@ int publishCommand(Map<String, String> flags) {
     manifestPackage: flags['manifest-package'] ?? '$prefix-manifest',
     license: File(flags['license'] ?? 'LICENSE'),
   );
-  stdout.writeln('Prepared ${plan.directory.path}. Nothing was published. To publish:');
+  stdout.writeln(
+    'Prepared ${plan.directory.path}. Nothing was published. To publish:',
+  );
   for (final command in plan.commands) {
     stdout.writeln('  $command');
   }
-  stdout.writeln('(also in ${plan.directory.path}/publish.sh; publish the manifest last)');
+  stdout.writeln(
+    '(also in ${plan.directory.path}/publish.sh; publish the manifest last)',
+  );
   return 0;
 }
 
 /// `bundle`.
 int bundleCommand(Map<String, String> flags) {
   final packs = Directory(_need(flags, 'packs'));
-  final manifest = Manifest.parse(File('${packs.path}/manifest.json').readAsBytesSync());
+  final manifest = Manifest.parse(
+    File('${packs.path}/manifest.json').readAsBytesSync(),
+  );
   final key = readPublicKey(File(_need(flags, 'pub')));
-  final prefix = manifest.packs.first.package.replaceFirst(RegExp(r'-\d+$'), '');
+  final prefix = manifest.packs.first.package.replaceFirst(
+    RegExp(r'-\d+$'),
+    '',
+  );
   final numbers = [
     for (final part in (flags['pack-numbers'] ?? '1').split(','))
       int.parse(part.trim()),

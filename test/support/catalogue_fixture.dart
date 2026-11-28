@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:pathwise/catalogue/bytes.dart';
 import 'package:pathwise/catalogue/config.dart';
 import 'package:pathwise/catalogue/download.dart';
@@ -121,13 +123,15 @@ final class FixtureCatalogue {
             mirrors: const [
               MirrorConfig(
                 name: 'one',
-                manifestUrl: 'https://one.example.test/{package}/{version}/{file}',
+                manifestUrl:
+                    'https://one.example.test/{package}/{version}/{file}',
                 packUrl:
                     'https://one.example.test/{package}/{version}/packs/{file}',
               ),
               MirrorConfig(
                 name: 'two',
-                manifestUrl: 'https://two.example.test/{package}/{version}/{file}',
+                manifestUrl:
+                    'https://two.example.test/{package}/{version}/{file}',
                 packUrl:
                     'https://two.example.test/{package}/{version}/packs/{file}',
               ),
@@ -248,8 +252,16 @@ abstract final class CatalogueConfigOffline {
 }
 
 /// Assets as the app bundles them: the manifest and the [bundled] packs.
-AssetLoader assetsOf(FixtureCatalogue fixture, {Set<int> bundled = const {1}}) {
+AssetLoader assetsOf(
+  FixtureCatalogue fixture, {
+  Set<int> bundled = const {1},
+  bool withConfig = false,
+}) {
   final files = <String, Uint8List>{
+    if (withConfig)
+      'assets/catalogue/config.json': Uint8List.fromList(
+        utf8.encode(configJsonOf(fixture)),
+      ),
     'assets/catalogue/manifest.json': fixture.manifestBytes,
     'assets/catalogue/manifest.sig': fixture.signatureFile,
     for (final number in bundled)
@@ -257,3 +269,25 @@ AssetLoader assetsOf(FixtureCatalogue fixture, {Set<int> bundled = const {1}}) {
   };
   return (path) async => files[path];
 }
+
+/// The `config.json` text for [fixture], as the app would bundle it.
+String configJsonOf(FixtureCatalogue fixture) => jsonEncode({
+  'channel': fixture.config.channel,
+  'trustedKeys': [
+    for (final key in fixture.config.keys)
+      {'id': key.id, 'publicKey': hexOf(key.publicKey)},
+  ],
+  'manifest': {
+    'package': fixture.config.manifest.package,
+    'version': fixture.config.manifest.version,
+    'tag': fixture.config.manifest.tag,
+  },
+  'mirrors': [
+    for (final mirror in fixture.config.mirrors)
+      {
+        'name': mirror.name,
+        'manifestUrl': mirror.manifestUrl,
+        'packUrl': mirror.packUrl,
+      },
+  ],
+});

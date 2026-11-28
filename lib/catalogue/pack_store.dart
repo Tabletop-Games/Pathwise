@@ -75,7 +75,9 @@ final class DirectoryPackStore implements PackStore {
   /// target, so a reader sees the old file or the new one, never part of one.
   Future<void> _atomicWrite(File target, List<int> bytes) async {
     await _prepare();
-    final staging = File('${_tmp.path}/${target.uri.pathSegments.last}.${_counter++}');
+    final staging = File(
+      '${_tmp.path}/${target.uri.pathSegments.last}.${_counter++}',
+    );
     final handle = await staging.open(mode: FileMode.write);
     try {
       await handle.writeFrom(bytes);
@@ -139,9 +141,9 @@ final class DirectoryPackStore implements PackStore {
     // from two different publications.
     final out = BytesBuilder()
       ..add(
-        (ByteData(4)..setUint32(0, manifest.length, Endian.little))
-            .buffer
-            .asUint8List(),
+        (ByteData(
+          4,
+        )..setUint32(0, manifest.length, Endian.little)).buffer.asUint8List(),
       )
       ..add(manifest)
       ..add(signature);

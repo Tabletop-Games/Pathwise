@@ -111,7 +111,9 @@ Future<void> main(List<String> args) async {
           _die('No production run in ${stopDir.path}');
         }
         File('${stopDir.path}/STOP').writeAsStringSync('stop');
-        stdout.writeln('Stop requested. The run finishes the candidates in flight.');
+        stdout.writeln(
+          'Stop requested. The run finishes the candidates in flight.',
+        );
       case 'status':
         exit(statusCommand(flags, identity));
       case 'inspect':
@@ -148,7 +150,9 @@ Future<void> main(List<String> args) async {
         );
         if (!store.exists) _die('No run in ${store.directory.path}');
         store.stopFile.writeAsStringSync('stop');
-        stdout.writeln('Stop requested. The run finishes its chunks in flight.');
+        stdout.writeln(
+          'Stop requested. The run finishes its chunks in flight.',
+        );
       case 'audit-report':
         _report(flags);
       case 'modes':

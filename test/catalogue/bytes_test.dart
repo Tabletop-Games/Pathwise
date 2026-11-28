@@ -51,7 +51,17 @@ void main() {
 
   group('varint', () {
     test('round-trips values around the byte boundaries', () {
-      for (final value in [0, 1, 127, 128, 300, 16383, 16384, 2097151, 1 << 28]) {
+      for (final value in [
+        0,
+        1,
+        127,
+        128,
+        300,
+        16383,
+        16384,
+        2097151,
+        1 << 28,
+      ]) {
         final out = <int>[];
         writeVarint(out, value);
         final (read, next) = readVarint(Uint8List.fromList(out), 0);
@@ -66,7 +76,10 @@ void main() {
         throwsA(isA<CatalogueFormatException>()),
       );
       expect(
-        () => readVarint(Uint8List.fromList([0x80, 0x80, 0x80, 0x80, 0x80, 0x01]), 0),
+        () => readVarint(
+          Uint8List.fromList([0x80, 0x80, 0x80, 0x80, 0x80, 0x01]),
+          0,
+        ),
         throwsA(isA<CatalogueFormatException>()),
       );
     });

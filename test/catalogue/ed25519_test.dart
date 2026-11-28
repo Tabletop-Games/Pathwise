@@ -29,7 +29,10 @@ void main() {
       final data = bytesOfHex(message);
       expect(hexOf(ed25519PublicKey(seed)), public);
       expect(hexOf(ed25519Sign(seed, data)), signature);
-      expect(ed25519Verify(bytesOfHex(public), data, bytesOfHex(signature)), isTrue);
+      expect(
+        ed25519Verify(bytesOfHex(public), data, bytesOfHex(signature)),
+        isTrue,
+      );
     });
   }
 
@@ -51,7 +54,11 @@ void main() {
     test('a changed signature does not', () {
       for (final index in [0, 31, 32, 63]) {
         final other = Uint8List.fromList(signature)..[index] ^= 1;
-        expect(ed25519Verify(publicKey, message, other), isFalse, reason: '$index');
+        expect(
+          ed25519Verify(publicKey, message, other),
+          isFalse,
+          reason: '$index',
+        );
       }
     });
 
@@ -63,7 +70,14 @@ void main() {
     test('malformed keys and signatures are false, not exceptions', () {
       expect(ed25519Verify(Uint8List(31), message, signature), isFalse);
       expect(ed25519Verify(publicKey, message, Uint8List(63)), isFalse);
-      expect(ed25519Verify(Uint8List(32)..fillRange(0, 32, 0xFF), message, signature), isFalse);
+      expect(
+        ed25519Verify(
+          Uint8List(32)..fillRange(0, 32, 0xFF),
+          message,
+          signature,
+        ),
+        isFalse,
+      );
     });
 
     test('a signature with s outside the group order is refused', () {

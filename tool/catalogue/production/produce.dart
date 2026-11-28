@@ -272,9 +272,7 @@ final class _Producer {
       _lastSave = now;
       _stats.write(dir.stats);
     }
-    dir.status.writeAsStringSync(
-      '${jsonEncode(progress.toJson())}\n',
-    );
+    dir.status.writeAsStringSync('${jsonEncode(progress.toJson())}\n');
     _pump();
   }
 
@@ -385,10 +383,7 @@ final class _Producer {
         _accepted++;
         _stats
           ..accepted += 1
-          ..bump(
-            _stats.acceptedByBand,
-            campaignSpec(s.level).band.name,
-          )
+          ..bump(_stats.acceptedByBand, campaignSpec(s.level).band.name)
           ..bump(_stats.needed, _needed(outcome.candidate - _startOf(s.level)));
         s.done = true;
         s.held = null;

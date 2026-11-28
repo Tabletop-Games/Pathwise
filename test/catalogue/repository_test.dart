@@ -124,7 +124,10 @@ void main() {
       throwsA(isA<CatalogueFormatException>()),
     );
     await expectLater(
-      catalogue.install(entry, Uint8List.sublistView(fixture.packs[2]!, 0, 100)),
+      catalogue.install(
+        entry,
+        Uint8List.sublistView(fixture.packs[2]!, 0, 100),
+      ),
       throwsA(isA<CatalogueFormatException>()),
     );
     expect(await store.installed(), isEmpty);
@@ -163,7 +166,10 @@ void main() {
   test('a damaged installed pack is removed and fetched again', () async {
     final catalogue = open0();
     await catalogue.open();
-    await catalogue.install(fixture.manifest.entryNumbered(2)!, fixture.packs[2]!);
+    await catalogue.install(
+      fixture.manifest.entryNumbered(2)!,
+      fixture.packs[2]!,
+    );
     final file = File('${root.path}/packs/${packFileName(2)}');
     final bytes = file.readAsBytesSync();
     bytes[bytes.length - 5] ^= 0xFF;
@@ -181,40 +187,52 @@ void main() {
   test('a missing installed file becomes a download, not a crash', () async {
     final catalogue = open0();
     await catalogue.open();
-    await catalogue.install(fixture.manifest.entryNumbered(2)!, fixture.packs[2]!);
+    await catalogue.install(
+      fixture.manifest.entryNumbered(2)!,
+      fixture.packs[2]!,
+    );
     File('${root.path}/packs/${packFileName(2)}').deleteSync();
     final reopened = open0();
     await reopened.open();
     expect(reopened.availability(30), LevelAvailability.needsDownload);
   });
 
-  test('the player can remove a downloaded pack but not a bundled one', () async {
-    final catalogue = open0();
-    await catalogue.open();
-    await catalogue.install(fixture.manifest.entryNumbered(2)!, fixture.packs[2]!);
-    await catalogue.uninstall(2);
-    expect(catalogue.availability(30), LevelAvailability.needsDownload);
-    await catalogue.uninstall(1);
-    expect(catalogue.availability(5), LevelAvailability.available);
-  });
-
-  group('manifests', () {
-    test('a newer manifest that extends the catalogue is adopted and kept', () async {
+  test(
+    'the player can remove a downloaded pack but not a bundled one',
+    () async {
       final catalogue = open0();
       await catalogue.open();
-      final bigger = FixtureCatalogue.build(packCount: 4, version: 2);
-      final signed = verifyManifest(
-        bigger.manifestBytes,
-        bigger.signatureFile,
-        [testKey],
+      await catalogue.install(
+        fixture.manifest.entryNumbered(2)!,
+        fixture.packs[2]!,
       );
-      expect(await catalogue.adopt(signed), isTrue);
-      expect(catalogue.availability(61), LevelAvailability.needsDownload);
-      final reopened = open0();
-      await reopened.open();
-      expect(reopened.manifest!.catalogueVersion, 2);
-      expect(reopened.availability(61), LevelAvailability.needsDownload);
-    });
+      await catalogue.uninstall(2);
+      expect(catalogue.availability(30), LevelAvailability.needsDownload);
+      await catalogue.uninstall(1);
+      expect(catalogue.availability(5), LevelAvailability.available);
+    },
+  );
+
+  group('manifests', () {
+    test(
+      'a newer manifest that extends the catalogue is adopted and kept',
+      () async {
+        final catalogue = open0();
+        await catalogue.open();
+        final bigger = FixtureCatalogue.build(packCount: 4, version: 2);
+        final signed = verifyManifest(
+          bigger.manifestBytes,
+          bigger.signatureFile,
+          [testKey],
+        );
+        expect(await catalogue.adopt(signed), isTrue);
+        expect(catalogue.availability(61), LevelAvailability.needsDownload);
+        final reopened = open0();
+        await reopened.open();
+        expect(reopened.manifest!.catalogueVersion, 2);
+        expect(reopened.availability(61), LevelAvailability.needsDownload);
+      },
+    );
 
     test('an older manifest is ignored: no rollback', () async {
       final catalogue = open0();
@@ -275,7 +293,9 @@ void main() {
     test('a manifest signed by an untrusted key is never adopted', () {
       final forged = FixtureCatalogue.build(seed: otherSeed, version: 9);
       expect(
-        () => verifyManifest(forged.manifestBytes, forged.signatureFile, [testKey]),
+        () => verifyManifest(forged.manifestBytes, forged.signatureFile, [
+          testKey,
+        ]),
         throwsA(isA<CatalogueFormatException>()),
       );
     });
@@ -298,13 +318,16 @@ void main() {
       );
     });
 
-    test('a production catalogue is accepted by a production-only build', () async {
-      final production = FixtureCatalogue.build(channel: 'production');
-      final catalogue = open0(from: production, production: true);
-      await catalogue.open();
-      expect(catalogue.ready, isTrue);
-      expect(catalogue.manifest!.isProduction, isTrue);
-    });
+    test(
+      'a production catalogue is accepted by a production-only build',
+      () async {
+        final production = FixtureCatalogue.build(channel: 'production');
+        final catalogue = open0(from: production, production: true);
+        await catalogue.open();
+        expect(catalogue.ready, isTrue);
+        expect(catalogue.manifest!.isProduction, isTrue);
+      },
+    );
   });
 
   test('without any bundled catalogue nothing is ready', () async {
@@ -341,7 +364,10 @@ void main() {
     });
 
     test('the manifest and its signature are stored together', () async {
-      await store.writeManifest(Uint8List.fromList([1, 2, 3]), Uint8List.fromList([9, 8]));
+      await store.writeManifest(
+        Uint8List.fromList([1, 2, 3]),
+        Uint8List.fromList([9, 8]),
+      );
       final (manifest, signature) = (await store.readManifest())!;
       expect(manifest, [1, 2, 3]);
       expect(signature, [9, 8]);

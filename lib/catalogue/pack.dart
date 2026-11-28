@@ -112,7 +112,8 @@ final class PackHeader {
     if (header.count == 0 ||
         header.blockSize == 0 ||
         header.firstLevel < 1 ||
-        header.blockCount != (header.count + header.blockSize - 1) ~/ header.blockSize ||
+        header.blockCount !=
+            (header.count + header.blockSize - 1) ~/ header.blockSize ||
         header.indexOffset != packHeaderSize ||
         header.dataOffset !=
             packHeaderSize + header.blockCount * _blockEntrySize) {
@@ -187,9 +188,7 @@ final class PackBuilder {
       final packed = _deflate.encode(payload);
       final useDeflate = packed.length < payload.length;
       final body = useDeflate ? packed : payload;
-      stored.add(
-        Uint8List.fromList([useDeflate ? 1 : 0, ...body]),
-      );
+      stored.add(Uint8List.fromList([useDeflate ? 1 : 0, ...body]));
     }
     final dataLength = stored.fold<int>(0, (sum, b) => sum + b.length);
     final header = PackHeader(
@@ -273,7 +272,10 @@ final class PackReader {
         ? header.dataOffset + _blockOffset(block + 1)
         : header.length;
     final stored = Uint8List.sublistView(bytes, start, end);
-    final crc = readU32(bytes, header.indexOffset + block * _blockEntrySize + 4);
+    final crc = readU32(
+      bytes,
+      header.indexOffset + block * _blockEntrySize + 4,
+    );
     if (stored.isEmpty || crc32(stored) != crc) {
       throw CatalogueFormatException('Block $block is damaged');
     }
@@ -287,9 +289,7 @@ final class PackReader {
         throw CatalogueFormatException('Block $block cannot be inflated');
       }
     } else {
-      throw UnsupportedCatalogueException(
-        'Unknown block method ${stored[0]}',
-      );
+      throw UnsupportedCatalogueException('Unknown block method ${stored[0]}');
     }
     final data = payload is Uint8List ? payload : Uint8List.fromList(payload);
     final expected = block + 1 < header.blockCount

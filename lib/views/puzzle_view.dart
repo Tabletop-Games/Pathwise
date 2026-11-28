@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../catalogue/sync.dart';
 import '../logic/ad_service.dart';
 import '../logic/haptic_service.dart';
 import '../logic/play_games.dart';
@@ -33,6 +34,67 @@ String formatTime(Duration value) {
   final minutes = value.inMinutes;
   final seconds = (value.inSeconds % 60).toString().padLeft(2, '0');
   return '$minutes:$seconds';
+}
+
+/// Shown when the level being opened is in a pack that is not on the device.
+/// It says so plainly and offers the download; the rest of the game, and every
+/// level already installed, keeps working.
+class _LevelsUnavailable extends StatelessWidget {
+  const _LevelsUnavailable({required this.message, required this.model});
+
+  final String message;
+  final AppModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = model.catalogueStatus;
+    final busy =
+        status != null &&
+        (status.phase == SyncPhase.checking ||
+            status.phase == SyncPhase.downloading);
+    final fraction = status?.fraction;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                busy ? Icons.cloud_download_outlined : Icons.cloud_off_outlined,
+                size: 48,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'More levels',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(message, textAlign: TextAlign.center),
+              if (busy) ...[
+                const SizedBox(height: 16),
+                LinearProgressIndicator(value: fraction),
+              ],
+              if (status?.phase == SyncPhase.failed) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'The download did not finish. You can try again.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: busy ? null : model.retryUnavailable,
+                child: Text(busy ? 'Downloading…' : 'Download levels'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class PuzzleView extends StatelessWidget {
@@ -151,6 +213,8 @@ class PuzzleView extends StatelessWidget {
                 semanticsLabel: 'Preparing puzzle',
               ),
             ),
+            (_, final String message, _) when model.levelUnavailable != null =>
+              _LevelsUnavailable(message: message, model: model),
             (_, final String message, _) => Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

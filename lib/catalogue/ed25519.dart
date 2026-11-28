@@ -14,7 +14,10 @@ final BigInt _q =
     (BigInt.one << 252) +
     BigInt.parse('27742317777372353535851937790883648493');
 final BigInt _d = (-BigInt.from(121665) * _inv(BigInt.from(121666))) % _p;
-final BigInt _sqrtMinusOne = BigInt.two.modPow((_p - BigInt.one) ~/ BigInt.from(4), _p);
+final BigInt _sqrtMinusOne = BigInt.two.modPow(
+  (_p - BigInt.one) ~/ BigInt.from(4),
+  _p,
+);
 
 BigInt _inv(BigInt x) => x.modPow(_p - BigInt.two, _p);
 

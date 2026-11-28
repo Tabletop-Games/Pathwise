@@ -81,6 +81,18 @@ public class MainActivity extends FlutterActivity {
         registerAudioChannel(engine);
         registerHapticsChannel(engine);
         registerNotificationChannel(engine);
+        // Downloaded level packs live in the no-backup folder: they are public
+        // data that is fetched again on a new device, and they must not count
+        // against the player's cloud backup.
+        new MethodChannel(engine.getDartExecutor().getBinaryMessenger(),
+                "com.shenmareparas.pathwise/storage").setMethodCallHandler((call, result) -> {
+            if ("catalogueDirectory".equals(call.method)) {
+                result.success(getNoBackupFilesDir().getAbsolutePath());
+            } else {
+                result.notImplemented();
+            }
+        });
+
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(),
                 "com.shenmareparas.pathwise/commerce").setMethodCallHandler((call, result) -> {
             if (!call.method.equals("verifyPlayPurchase")) {

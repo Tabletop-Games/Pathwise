@@ -169,7 +169,9 @@ final class ProductionState {
       dir.accepted,
       onEntry: (entry, offset) {
         if (offsets.has(entry.level)) {
-          throw CatalogueFormatException('Level ${entry.level} is logged twice');
+          throw CatalogueFormatException(
+            'Level ${entry.level} is logged twice',
+          );
         }
         offsets.set(entry.level, offset);
         index.add(entry.canonical, entry.level);

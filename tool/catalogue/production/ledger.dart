@@ -123,7 +123,11 @@ final class AcceptedLog {
     putU32(bytes, 8, entry.milliseconds.clamp(0, 0xFFFFFFFF));
     putU64(bytes, 12, entry.canonical);
     putU16(bytes, 20, entry.record.length);
-    bytes.setRange(_entryFixed, _entryFixed + entry.record.length, entry.record);
+    bytes.setRange(
+      _entryFixed,
+      _entryFixed + entry.record.length,
+      entry.record,
+    );
     putU32(bytes, total - 4, crc32(bytes, 0, total - 4));
     final offset = _out.positionSync();
     _out.writeFromSync(bytes);
@@ -164,7 +168,11 @@ final class AcceptedLog {
       engine: whole[7],
       milliseconds: readU32(whole, 8),
       canonical: readU64(whole, 12),
-      record: Uint8List.sublistView(whole, _entryFixed, _entryFixed + recordLength),
+      record: Uint8List.sublistView(
+        whole,
+        _entryFixed,
+        _entryFixed + recordLength,
+      ),
     );
   }
 }

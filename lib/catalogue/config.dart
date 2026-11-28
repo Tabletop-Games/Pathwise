@@ -49,7 +49,9 @@ final class MirrorConfig {
       final unknown = RegExp(r'\{(\w+)\}')
           .allMatches(template)
           .map((m) => m.group(1))
-          .where((p) => !const {'package', 'version', 'tag', 'file'}.contains(p));
+          .where(
+            (p) => !const {'package', 'version', 'tag', 'file'}.contains(p),
+          );
       if (unknown.isNotEmpty) {
         throw CatalogueFormatException(
           'Mirror "$name" uses unknown placeholder {${unknown.first}}',
@@ -157,7 +159,9 @@ final class CatalogueConfig {
     final keys = json['trustedKeys'];
     final mirrors = json['mirrors'];
     final manifest = json['manifest'];
-    if (keys is! List || mirrors is! List || manifest is! Map<String, Object?>) {
+    if (keys is! List ||
+        mirrors is! List ||
+        manifest is! Map<String, Object?>) {
       throw const CatalogueFormatException(
         'Config needs trustedKeys, mirrors and manifest',
       );
@@ -177,7 +181,10 @@ final class CatalogueConfig {
           if (key is Map<String, Object?> &&
               key['id'] is String &&
               key['publicKey'] is String)
-            TrustedKey.fromHex(key['id']! as String, key['publicKey']! as String)
+            TrustedKey.fromHex(
+              key['id']! as String,
+              key['publicKey']! as String,
+            )
           else
             throw const CatalogueFormatException('Bad trusted key'),
       ],

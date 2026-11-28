@@ -133,7 +133,8 @@ Uint8List encodeLevel(
   }
 
   var last = 0;
-  for (final cell in puzzle.checkpoints.skip(1).take(puzzle.checkpoints.length - 2)) {
+  for (final cell
+      in puzzle.checkpoints.skip(1).take(puzzle.checkpoints.length - 2)) {
     final position = route.indexOf(cell);
     if (position <= last || position >= area - 1) {
       throw ArgumentError('Checkpoints are not in route order');

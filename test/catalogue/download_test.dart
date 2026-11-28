@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pathwise/catalogue/download.dart';
@@ -33,7 +32,9 @@ void main() {
 
   group('mirrors', () {
     test('the first mirror is used when it works', () async {
-      final bytes = await downloader.fetchPack(fixture.manifest.entryNumbered(2)!);
+      final bytes = await downloader.fetchPack(
+        fixture.manifest.entryNumbered(2)!,
+      );
       expect(bytes, fixture.packs[2]);
       expect(net.requests.map((r) => r.split('/').first).toSet(), {
         'one.example.test',
@@ -42,7 +43,9 @@ void main() {
 
     test('a failing mirror falls over to the next', () async {
       net.statusByHost['one.example.test'] = 503;
-      final bytes = await downloader.fetchPack(fixture.manifest.entryNumbered(2)!);
+      final bytes = await downloader.fetchPack(
+        fixture.manifest.entryNumbered(2)!,
+      );
       expect(bytes, fixture.packs[2]);
       expect(net.requests.first.startsWith('one.example.test'), isTrue);
       expect(net.requests.last.startsWith('two.example.test'), isTrue);
@@ -50,14 +53,22 @@ void main() {
 
     test('a mirror serving the wrong bytes is not trusted', () async {
       net.corruptHosts.add('one.example.test');
-      final bytes = await downloader.fetchPack(fixture.manifest.entryNumbered(3)!);
+      final bytes = await downloader.fetchPack(
+        fixture.manifest.entryNumbered(3)!,
+      );
       expect(bytes, fixture.packs[3]);
       expect(sha256Hex(bytes), fixture.manifest.entryNumbered(3)!.sha256);
     });
 
     test('a missing file on one mirror is a failover, not a failure', () async {
-      net.files.remove(fixture.config.mirrors.first.packUri(fixture.manifest.entryNumbered(2)!));
-      final bytes = await downloader.fetchPack(fixture.manifest.entryNumbered(2)!);
+      net.files.remove(
+        fixture.config.mirrors.first.packUri(
+          fixture.manifest.entryNumbered(2)!,
+        ),
+      );
+      final bytes = await downloader.fetchPack(
+        fixture.manifest.entryNumbered(2)!,
+      );
       expect(bytes, fixture.packs[2]);
     });
 
@@ -89,8 +100,16 @@ void main() {
         version: entry.version,
         tag: entry.tag,
       );
-      await expectLater(downloader.fetchPack(small), throwsA(isA<DownloadFailure>()));
-      expect(await store.readPartial('${small.file}.${small.sha256.substring(0, 12)}'), isEmpty);
+      await expectLater(
+        downloader.fetchPack(small),
+        throwsA(isA<DownloadFailure>()),
+      );
+      expect(
+        await store.readPartial(
+          '${small.file}.${small.sha256.substring(0, 12)}',
+        ),
+        isEmpty,
+      );
     });
   });
 
@@ -100,7 +119,9 @@ void main() {
       net.cutAfter['one.example.test'] = 1500;
       final bytes = await downloader.fetchPack(entry);
       expect(bytes, fixture.packs[2]);
-      final later = net.requests.where((r) => r.contains('@') && !r.endsWith('@0'));
+      final later = net.requests.where(
+        (r) => r.contains('@') && !r.endsWith('@0'),
+      );
       expect(later, isNotEmpty);
       expect(later.first.endsWith('@1500'), isTrue);
     });
@@ -109,7 +130,10 @@ void main() {
       final entry = fixture.manifest.entryNumbered(2)!;
       net.statusByHost['two.example.test'] = 500;
       net.cutAfter['one.example.test'] = 2000;
-      await expectLater(downloader.fetchPack(entry), throwsA(isA<DownloadFailure>()));
+      await expectLater(
+        downloader.fetchPack(entry),
+        throwsA(isA<DownloadFailure>()),
+      );
       final name = '${entry.file}.${entry.sha256.substring(0, 12)}';
       expect((await store.readPartial(name)).length, 2000);
       net.requests.clear();
@@ -147,7 +171,8 @@ void main() {
       final forged = FixtureCatalogue.build(seed: otherSeed, version: 7);
       final mirror = fixture.config.mirrors.first;
       net.files[fixture.config.manifestUri(mirror)] = forged.manifestBytes;
-      net.files[fixture.config.manifestUri(mirror, signature: true)] = forged.signatureFile;
+      net.files[fixture.config.manifestUri(mirror, signature: true)] =
+          forged.signatureFile;
       final signed = await downloader.fetchManifest();
       expect(signed.manifest.catalogueVersion, 1);
     });
@@ -155,7 +180,10 @@ void main() {
     test('with no mirror reachable the failure says so', () async {
       net.statusByHost['one.example.test'] = 500;
       net.statusByHost['two.example.test'] = 500;
-      await expectLater(downloader.fetchManifest(), throwsA(isA<DownloadFailure>()));
+      await expectLater(
+        downloader.fetchManifest(),
+        throwsA(isA<DownloadFailure>()),
+      );
     });
   });
 
@@ -201,7 +229,14 @@ void main() {
       sync.statuses.listen((s) => seen.add(s.phase));
       await sync.prefetchFor(16);
       await Future<void>.delayed(Duration.zero);
-      expect(seen, containsAllInOrder([SyncPhase.checking, SyncPhase.downloading, SyncPhase.idle]));
+      expect(
+        seen,
+        containsAllInOrder([
+          SyncPhase.checking,
+          SyncPhase.downloading,
+          SyncPhase.idle,
+        ]),
+      );
     });
 
     test('concurrent calls share one download', () async {
@@ -227,20 +262,23 @@ void main() {
       expect(catalogue.installedThrough, 40);
     });
 
-    test('a failed download is not repeated until asked or reconnected', () async {
-      net.statusByHost['one.example.test'] = 500;
-      net.statusByHost['two.example.test'] = 500;
-      await sync.prefetchFor(16);
-      expect(sync.status.phase, SyncPhase.failed);
-      final attempts = net.requests.length;
-      await sync.prefetchFor(17);
-      await sync.prefetchFor(18);
-      expect(net.requests.length, attempts);
+    test(
+      'a failed download is not repeated until asked or reconnected',
+      () async {
+        net.statusByHost['one.example.test'] = 500;
+        net.statusByHost['two.example.test'] = 500;
+        await sync.prefetchFor(16);
+        expect(sync.status.phase, SyncPhase.failed);
+        final attempts = net.requests.length;
+        await sync.prefetchFor(17);
+        await sync.prefetchFor(18);
+        expect(net.requests.length, attempts);
 
-      net.statusByHost.clear();
-      await sync.connectivityChanged(online: true);
-      expect(catalogue.installedThrough, 40);
-    });
+        net.statusByHost.clear();
+        await sync.connectivityChanged(online: true);
+        expect(catalogue.installedThrough, 40);
+      },
+    );
 
     test('manual retry works after a failure', () async {
       net.statusByHost['one.example.test'] = 500;
@@ -262,15 +300,18 @@ void main() {
       expect(catalogue.installedThrough, 40);
     });
 
-    test('a corrupt download is never installed and reports a failure', () async {
-      net.corruptHosts
-        ..add('one.example.test')
-        ..add('two.example.test');
-      await sync.prefetchFor(16);
-      expect(sync.status.phase, SyncPhase.failed);
-      expect(await store.installed(), isEmpty);
-      expect(catalogue.installedThrough, 20);
-    });
+    test(
+      'a corrupt download is never installed and reports a failure',
+      () async {
+        net.corruptHosts
+          ..add('one.example.test')
+          ..add('two.example.test');
+        await sync.prefetchFor(16);
+        expect(sync.status.phase, SyncPhase.failed);
+        expect(await store.installed(), isEmpty);
+        expect(catalogue.installedThrough, 20);
+      },
+    );
 
     test('the last pack ends the chain', () async {
       for (var i = 0; i < 4; i++) {

@@ -22,7 +22,9 @@ TrustedKey generateSigningKey(Directory dir, String keyId, {Random? random}) {
   }
   dir.createSync(recursive: true);
   final rng = random ?? Random.secure();
-  final seed = Uint8List.fromList([for (var i = 0; i < 32; i++) rng.nextInt(256)]);
+  final seed = Uint8List.fromList([
+    for (var i = 0; i < 32; i++) rng.nextInt(256),
+  ]);
   final publicKey = ed25519PublicKey(seed);
   key.writeAsStringSync('${hexOf(seed)}\n');
   if (!Platform.isWindows) Process.runSync('chmod', ['600', key.path]);

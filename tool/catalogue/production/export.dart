@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:pathwise/catalogue/bytes.dart';
 import 'package:pathwise/catalogue/manifest.dart';
 import 'package:pathwise/catalogue/pack.dart';
-import 'package:pathwise/catalogue/record.dart';
 import 'package:pathwise/logic/engine/fingerprint.dart';
 
 import 'ledger.dart';

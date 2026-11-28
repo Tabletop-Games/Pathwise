@@ -38,7 +38,10 @@ final class HttpPackFetcher implements PackFetcher {
   final Duration connectTimeout;
   final Duration idleTimeout;
 
-  Stream<List<int>> _body(HttpClientResponse response, HttpClient client) async* {
+  Stream<List<int>> _body(
+    HttpClientResponse response,
+    HttpClient client,
+  ) async* {
     try {
       yield* response.timeout(idleTimeout);
     } finally {

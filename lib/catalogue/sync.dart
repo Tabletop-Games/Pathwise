@@ -46,7 +46,8 @@ final class SyncStatus {
   double? get fraction => total > 0 ? received / total : null;
 
   @override
-  String toString() => 'SyncStatus(${phase.name}, pack: $pack, $received/$total)';
+  String toString() =>
+      'SyncStatus(${phase.name}, pack: $pack, $received/$total)';
 }
 
 /// Keeps the player ahead of the installed levels by downloading the next pack
@@ -161,7 +162,8 @@ final class CatalogueSync {
     try {
       var known = catalogue.manifest;
       final stale =
-          _manifestAt == null || _now().difference(_manifestAt!) > manifestMaxAge;
+          _manifestAt == null ||
+          _now().difference(_manifestAt!) > manifestMaxAge;
       if (known == null || known.entryNumbered(wanted) == null || stale) {
         _set(SyncStatus(SyncPhase.checking, pack: wanted));
         final signed = await downloader.fetchManifest();
@@ -176,9 +178,7 @@ final class CatalogueSync {
         _set(const SyncStatus(SyncPhase.current));
         return;
       }
-      _set(
-        SyncStatus(SyncPhase.downloading, pack: pack, total: entry.bytes),
-      );
+      _set(SyncStatus(SyncPhase.downloading, pack: pack, total: entry.bytes));
       final bytes = await downloader.fetchPack(
         entry,
         onProgress: (received, total) => _set(

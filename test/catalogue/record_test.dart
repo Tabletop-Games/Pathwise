@@ -7,7 +7,6 @@ import 'package:pathwise/logic/engine/fingerprint.dart';
 import 'package:pathwise/logic/engine/spec.dart';
 import 'package:pathwise/logic/game_controller.dart';
 import 'package:pathwise/logic/puzzle.dart';
-import 'package:pathwise/logic/puzzle_profile.dart';
 import 'package:pathwise/logic/puzzle_solver.dart';
 import 'package:pathwise/logic/star_rating.dart';
 
@@ -69,17 +68,20 @@ void main() {
         expect(after.oneStarMs, before.oneStarMs);
       });
 
-      test('level ${sampleLevels[index]} plays through the real controller', () {
-        final decoded = decodeLevel(
-          encodeLevel(board, candidate: 0, style: CheckpointStyle.standard),
-        ).board;
-        final game = GameController(decoded);
-        expect(game.begin(decoded.puzzle.start), isTrue);
-        for (final cell in decoded.solution.skip(1)) {
-          expect(game.step(cell), RouteEdit.advance);
-        }
-        expect(game.complete, isTrue);
-      });
+      test(
+        'level ${sampleLevels[index]} plays through the real controller',
+        () {
+          final decoded = decodeLevel(
+            encodeLevel(board, candidate: 0, style: CheckpointStyle.standard),
+          ).board;
+          final game = GameController(decoded);
+          expect(game.begin(decoded.puzzle.start), isTrue);
+          for (final cell in decoded.solution.skip(1)) {
+            expect(game.step(cell), RouteEdit.advance);
+          }
+          expect(game.complete, isTrue);
+        },
+      );
     }
   });
 

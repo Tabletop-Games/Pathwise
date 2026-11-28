@@ -226,7 +226,8 @@ final class PackCatalogue implements CampaignCatalogue {
     if (known == null) return 0;
     final have = installedNumbers;
     var number = 0;
-    while (have.contains(number + 1) && known.entryNumbered(number + 1) != null) {
+    while (have.contains(number + 1) &&
+        known.entryNumbered(number + 1) != null) {
       number++;
     }
     return number == 0 ? 0 : known.entryNumbered(number)!.lastLevel;

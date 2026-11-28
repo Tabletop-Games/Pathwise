@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../catalogue/repository.dart';
+import '../catalogue/sync.dart';
 import '../logic/achievement_sync.dart';
 import '../logic/connectivity_service.dart';
 import '../logic/engine/spec.dart';
@@ -40,6 +42,8 @@ class AppModel extends ChangeNotifier
     DateTime Function()? today,
     PuzzleLoader? loader,
     PuzzleService? puzzles,
+    CampaignCatalogue? catalogue,
+    CatalogueSync? catalogueSync,
     BootTime? Function()? bootTime,
     this.debugTools = false,
     this.connectivity,
@@ -48,6 +52,8 @@ class AppModel extends ChangeNotifier
     HapticService? haptic,
   }) : _wallClock = today ?? DateTime.now,
        _loader = loader,
+       _catalogue = catalogue,
+       _catalogueSync = catalogueSync,
        _puzzles = puzzles ?? PuzzleService(),
        _bootTime = bootTime ?? (() => null),
        _prefs = UserPreferences.fromJson(_map(snapshot['preferences'])),
@@ -237,6 +243,7 @@ class AppModel extends ChangeNotifier
     this.sound.enabled = _prefs.soundEnabled;
     this.sound.volume = _prefs.soundVolume;
     connectivity?.addListener(_onConnectivityChanged);
+    _syncSubscription = _catalogueSync?.statuses.listen(_onCatalogueStatus);
   }
 
   final SoundService? _providedSound;
@@ -254,6 +261,9 @@ class AppModel extends ChangeNotifier
 
   void _onConnectivityChanged() {
     if (_disposed) return;
+    if (connectivity?.online ?? false) {
+      unawaited(_catalogueSync?.connectivityChanged(online: true));
+    }
     _syncClock();
     _processCrates();
     notifyListeners();
@@ -788,6 +798,49 @@ class AppModel extends ChangeNotifier
 
   final PuzzleLoader? _loader;
   final PuzzleService _puzzles;
+
+  /// Where campaign boards come from. Null generates them at run time, which
+  /// only debug builds and tests do; Daily and Time Attack always generate.
+  final CampaignCatalogue? _catalogue;
+  final CatalogueSync? _catalogueSync;
+  StreamSubscription<SyncStatus>? _syncSubscription;
+
+  /// Set when the level being opened is not installed. The screen explains it
+  /// and offers a retry; it never plays a different board.
+  LevelUnavailable? levelUnavailable;
+
+  /// What the background level download is doing, or null with no downloads.
+  SyncStatus? get catalogueStatus => _catalogueSync?.status;
+
+  /// Asks for the pack the player is waiting for. The level opens again by
+  /// itself when the pack is installed.
+  Future<void> retryUnavailable() async {
+    final id = activeId;
+    if (id == null) return;
+    final sync = _catalogueSync;
+    if (sync == null) {
+      await open(id);
+      return;
+    }
+    await sync.retry();
+    if (!_disposed && activeId == id && levelUnavailable != null) {
+      notifyListeners();
+    }
+  }
+
+  void _onCatalogueStatus(SyncStatus status) {
+    if (_disposed) return;
+    final waiting = levelUnavailable;
+    final id = activeId;
+    if (waiting != null &&
+        id != null &&
+        id.mode == PlayMode.levels &&
+        _catalogue?.availability(id.level) == LevelAvailability.available) {
+      unawaited(open(id));
+      return;
+    }
+    notifyListeners();
+  }
   final UserPreferences _prefs;
   late final Wallet _wallet;
   final _owned = <PathwiseTheme>{};
@@ -1767,15 +1820,28 @@ class AppModel extends ChangeNotifier
     _baseTime = Duration.zero;
     elapsed.value = Duration.zero;
     loadError = null;
+    levelUnavailable = null;
     loading = true;
     notifyListeners();
 
     final preparing = id.mode == PlayMode.attack ? _bootTime() : null;
     try {
+      final catalogue = id.mode == PlayMode.levels && _loader == null
+          ? _catalogue
+          : null;
       final spec = id.spec;
       final following = id.following;
-      _puzzles.retain([spec, if (following != null) following.spec]);
-      final board = await (_loader?.call(spec) ?? _puzzles.load(spec));
+      final VerifiedPuzzle board;
+      if (catalogue != null) {
+        // A published level is read from its pack. The generator is never
+        // asked for it, and nothing else stands in when the pack is missing.
+        _puzzles.retain(const []);
+        unawaited(_catalogueSync?.prefetchFor(id.level));
+        board = await catalogue.load(id.level);
+      } else {
+        _puzzles.retain([spec, if (following != null) following.spec]);
+        board = await (_loader?.call(spec) ?? _puzzles.load(spec));
+      }
       if (_disposed || request != _request) return;
       final ready = preparing == null ? null : _bootTime();
       if (preparing != null && ready != null && ready.boot == preparing.boot) {
@@ -1783,7 +1849,7 @@ class AppModel extends ChangeNotifier
         attack?.credit(ready.milliseconds - preparing.milliseconds);
         refreshAttackClock();
       }
-      if (_loader == null && following != null) {
+      if (_loader == null && catalogue == null && following != null) {
         _puzzles.prefetch(following.spec);
       }
       final game = GameController(board);
@@ -1822,6 +1888,10 @@ class AppModel extends ChangeNotifier
         _attempts.remove(id.key);
         unawaited(flush());
       }
+    } on LevelUnavailable catch (error) {
+      if (_disposed || request != _request) return;
+      levelUnavailable = error;
+      loadError = _unavailableMessage(error);
     } catch (_) {
       if (_disposed || request != _request) return;
       loadError = 'This puzzle couldn’t be prepared.';
@@ -1834,6 +1904,29 @@ class AppModel extends ChangeNotifier
         notifyListeners();
       }
     }
+  }
+
+  String _unavailableMessage(LevelUnavailable error) {
+    final sync = _catalogueSync;
+    if (sync == null && _catalogue is! PackCatalogue) {
+      return error.detail ?? 'This level isn’t available in this build.';
+    }
+    if (error.availability == LevelAvailability.notPublished &&
+        sync?.status.phase == SyncPhase.current) {
+      return 'You’ve played every level published so far. New levels arrive '
+          'with app updates.';
+    }
+    return switch (sync?.status.phase) {
+      SyncPhase.downloading || SyncPhase.checking =>
+        'Downloading the next levels…',
+      SyncPhase.waiting || SyncPhase.failed =>
+        'The next levels need a connection. Other modes and the levels you '
+            'already have work offline.',
+      _ =>
+        'The next set of levels isn’t on this device yet. Connect to the '
+            'internet to download it. Other modes and the levels you have '
+            'work offline.',
+    };
   }
 
   bool canStep(int cell) => _game?.canStep(cell) ?? false;
@@ -2433,6 +2526,7 @@ class AppModel extends ChangeNotifier
     _disposed = true;
     _puzzles.retain(const []);
     connectivity?.removeListener(_onConnectivityChanged);
+    _syncSubscription?.cancel();
     _tick?.cancel();
     _saveTimer?.cancel();
     _attackTicker?.cancel();

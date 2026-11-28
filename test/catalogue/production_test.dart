@@ -15,7 +15,6 @@ import 'package:pathwise/catalogue/versions.dart';
 import 'package:pathwise/logic/engine/fingerprint.dart';
 import 'package:pathwise/logic/engine/schedule.dart';
 import 'package:pathwise/logic/engine/spec.dart';
-import 'package:pathwise/logic/puzzle.dart';
 
 import '../../tool/catalogue/identity.dart' show EngineIdentity;
 import '../../tool/catalogue/production/candidate.dart';
@@ -31,7 +30,11 @@ import '../../tool/catalogue/production/verify.dart';
 import '../../tool/catalogue/production/workspace.dart';
 import '../support/catalogue_fixture.dart';
 
-const identity = EngineIdentity(commit: 'test', sourceHash: 'abc123', dirty: false);
+const identity = EngineIdentity(
+  commit: 'test',
+  sourceHash: 'abc123',
+  dirty: false,
+);
 
 ProductionConfig newConfig({int packSize = 6, bool strict = true}) =>
     ProductionConfig(
@@ -213,7 +216,9 @@ void main() {
       engine: 0,
       milliseconds: level * 3,
       canonical: level * 0x9E3779B97F4A7C15,
-      record: Uint8List.fromList(List.generate(20 + level % 9, (i) => (i * level) & 255)),
+      record: Uint8List.fromList(
+        List.generate(20 + level % 9, (i) => (i * level) & 255),
+      ),
     );
 
     test('entries come back in order', () {
@@ -244,7 +249,9 @@ void main() {
       log.close();
       final whole = file.readAsBytesSync();
       for (final cut in [1, 5, 12, 25]) {
-        file.writeAsBytesSync(Uint8List.sublistView(whole, 0, whole.length - cut));
+        file.writeAsBytesSync(
+          Uint8List.sublistView(whole, 0, whole.length - cut),
+        );
         var count = 0;
         final reopened = AcceptedLog.open(file, onEntry: (e, o) => count++);
         expect(count, 9, reason: 'cut $cut');
@@ -276,14 +283,23 @@ void main() {
     test('something that is not a log is refused', () {
       final file = File('${scratch('log').path}/accepted.bin')
         ..writeAsBytesSync(List.filled(40, 1));
-      expect(() => AcceptedLog.open(file), throwsA(isA<CatalogueFormatException>()));
+      expect(
+        () => AcceptedLog.open(file),
+        throwsA(isA<CatalogueFormatException>()),
+      );
     });
 
     test('unresolved levels keep the latest line for each', () {
       final log = UnresolvedLog(File('${scratch('un').path}/unresolved.jsonl'));
-      log.append(const UnresolvedLevel(level: 5, candidates: 10, reasons: {'a': 10}));
-      log.append(const UnresolvedLevel(level: 6, candidates: 10, reasons: {'b': 10}));
-      log.append(const UnresolvedLevel(level: 5, candidates: 30, reasons: {'a': 30}));
+      log.append(
+        const UnresolvedLevel(level: 5, candidates: 10, reasons: {'a': 10}),
+      );
+      log.append(
+        const UnresolvedLevel(level: 6, candidates: 10, reasons: {'b': 10}),
+      );
+      log.append(
+        const UnresolvedLevel(level: 5, candidates: 30, reasons: {'a': 30}),
+      );
       log.file.writeAsStringSync('{"level":', mode: FileMode.append);
       final read = log.read();
       expect(read.keys.toSet(), {5, 6});
@@ -294,7 +310,10 @@ void main() {
   group('global duplicates', () {
     final boards = sampleBoards();
 
-    ProductionState stateWith(List<(int, int)> levelAndBoard, {int? forceHash}) {
+    ProductionState stateWith(
+      List<(int, int)> levelAndBoard, {
+      int? forceHash,
+    }) {
       final dir = ProductionDir(scratch('dup'))..writeConfig(newConfig());
       final state = ProductionState.open(dir);
       for (final (level, index) in levelAndBoard) {
@@ -371,22 +390,29 @@ void main() {
   group('production run', () {
     final levels = List.generate(10, (i) => i + 1);
 
-    test('every level is accepted, certified and exactly what was asked', () async {
-      final dir = await run(levels);
-      final records = recordsOf(dir);
-      expect(records.keys, levels);
-      final seen = <String>{};
-      for (final level in levels) {
-        final spec = campaignSpec(level);
-        final decoded = decodeLevel(records[level]!);
-        final board = decoded.board;
-        expect(board.puzzle.size, spec.size, reason: 'level $level');
-        expect(board.profile!.band, spec.band, reason: 'level $level');
-        expect(board.profile!.fallback, 0);
-        expect(seen.add(canonicalBoard(board.puzzle)), isTrue, reason: 'level $level repeats');
-      }
-      expect(UnresolvedLog(dir.unresolved).read(), isEmpty);
-    });
+    test(
+      'every level is accepted, certified and exactly what was asked',
+      () async {
+        final dir = await run(levels);
+        final records = recordsOf(dir);
+        expect(records.keys, levels);
+        final seen = <String>{};
+        for (final level in levels) {
+          final spec = campaignSpec(level);
+          final decoded = decodeLevel(records[level]!);
+          final board = decoded.board;
+          expect(board.puzzle.size, spec.size, reason: 'level $level');
+          expect(board.profile!.band, spec.band, reason: 'level $level');
+          expect(board.profile!.fallback, 0);
+          expect(
+            seen.add(canonicalBoard(board.puzzle)),
+            isTrue,
+            reason: 'level $level repeats',
+          );
+        }
+        expect(UnresolvedLog(dir.unresolved).read(), isEmpty);
+      },
+    );
 
     test('the result does not depend on the number of workers', () async {
       final single = recordsOf(await run(levels));
@@ -398,49 +424,52 @@ void main() {
       }
     });
 
-    test('a stopped run resumes and ends exactly where an unbroken one does', () async {
-      final unbroken = recordsOf(await run(levels));
-      final dir = ProductionDir(scratch('resume'))..writeConfig(newConfig());
-      final state = ProductionState.open(dir);
-      await produce(
-        dir: dir,
-        state: state,
-        engineSlot: 0,
-        runner: InlineRunner(),
-        levels: levels,
-        budget: 80,
-        shouldStop: () => state.accepted >= 4,
-        progressEvery: const Duration(milliseconds: 20),
-      );
-      final partial = state.accepted;
-      state.close();
-      expect(partial, inInclusiveRange(4, 9));
+    test(
+      'a stopped run resumes and ends exactly where an unbroken one does',
+      () async {
+        final unbroken = recordsOf(await run(levels));
+        final dir = ProductionDir(scratch('resume'))..writeConfig(newConfig());
+        final state = ProductionState.open(dir);
+        await produce(
+          dir: dir,
+          state: state,
+          engineSlot: 0,
+          runner: InlineRunner(),
+          levels: levels,
+          budget: 80,
+          shouldStop: () => state.accepted >= 4,
+          progressEvery: const Duration(milliseconds: 20),
+        );
+        final partial = state.accepted;
+        state.close();
+        expect(partial, inInclusiveRange(4, 9));
 
-      // A crash in the middle of the next append.
-      final log = dir.accepted;
-      log.writeAsBytesSync([...log.readAsBytesSync(), 0xA5, 1, 2, 3]);
+        // A crash in the middle of the next append.
+        final log = dir.accepted;
+        log.writeAsBytesSync([...log.readAsBytesSync(), 0xA5, 1, 2, 3]);
 
-      final resumedState = ProductionState.open(dir);
-      expect(resumedState.accepted, partial);
-      final rest = [
-        for (final level in levels)
-          if (!resumedState.has(level)) level,
-      ];
-      await produce(
-        dir: dir,
-        state: resumedState,
-        engineSlot: 0,
-        runner: InlineRunner(),
-        levels: rest,
-        budget: 80,
-      );
-      resumedState.close();
-      final resumed = recordsOf(dir);
-      expect(resumed.keys, unbroken.keys);
-      for (final level in levels) {
-        expect(resumed[level], unbroken[level], reason: 'level $level');
-      }
-    });
+        final resumedState = ProductionState.open(dir);
+        expect(resumedState.accepted, partial);
+        final rest = [
+          for (final level in levels)
+            if (!resumedState.has(level)) level,
+        ];
+        await produce(
+          dir: dir,
+          state: resumedState,
+          engineSlot: 0,
+          runner: InlineRunner(),
+          levels: rest,
+          budget: 80,
+        );
+        resumedState.close();
+        final resumed = recordsOf(dir);
+        expect(resumed.keys, unbroken.keys);
+        for (final level in levels) {
+          expect(resumed[level], unbroken[level], reason: 'level $level');
+        }
+      },
+    );
 
     // Two neighbouring levels whose boards have the same size, so that the
     // near-duplicate check applies to them.
@@ -453,32 +482,42 @@ void main() {
       throw StateError('No neighbouring levels of the same size');
     }
 
-    test('too-similar neighbours are rejected, never accepted or downgraded', () async {
-      final first = sameSizePair();
-      final dir = await run([first], budget: 80);
-      expect(ProductionState.open(dir).has(first), isTrue, reason: 'level $first');
-      // Similarity 0 makes every pair of same-size boards "too alike".
-      await run([first + 1], into: dir, budget: 3, similarity: 0);
-      final state = ProductionState.open(dir);
-      expect(state.has(first + 1), isFalse);
-      state.close();
-      final unresolved = UnresolvedLog(dir.unresolved).read();
-      expect(unresolved.keys, [first + 1]);
-      expect(unresolved[first + 1]!.candidates, 3);
-      expect(unresolved[first + 1]!.reasons.keys, contains('near_duplicate'));
-    });
+    test(
+      'too-similar neighbours are rejected, never accepted or downgraded',
+      () async {
+        final first = sameSizePair();
+        final dir = await run([first], budget: 80);
+        expect(
+          ProductionState.open(dir).has(first),
+          isTrue,
+          reason: 'level $first',
+        );
+        // Similarity 0 makes every pair of same-size boards "too alike".
+        await run([first + 1], into: dir, budget: 3, similarity: 0);
+        final state = ProductionState.open(dir);
+        expect(state.has(first + 1), isFalse);
+        state.close();
+        final unresolved = UnresolvedLog(dir.unresolved).read();
+        expect(unresolved.keys, [first + 1]);
+        expect(unresolved[first + 1]!.candidates, 3);
+        expect(unresolved[first + 1]!.reasons.keys, contains('near_duplicate'));
+      },
+    );
 
-    test('retry continues the candidate numbers and accepts the level', () async {
-      final first = sameSizePair();
-      final dir = await run([first], budget: 80);
-      await run([first + 1], into: dir, budget: 3, similarity: 0);
-      final previous = UnresolvedLog(dir.unresolved).read();
-      await run([first + 1], into: dir, budget: 40, previous: previous);
-      final state = ProductionState.open(dir);
-      expect(state.has(first + 1), isTrue);
-      expect(state.entryOf(first + 1).candidate, greaterThanOrEqualTo(3));
-      state.close();
-    });
+    test(
+      'retry continues the candidate numbers and accepts the level',
+      () async {
+        final first = sameSizePair();
+        final dir = await run([first], budget: 80);
+        await run([first + 1], into: dir, budget: 3, similarity: 0);
+        final previous = UnresolvedLog(dir.unresolved).read();
+        await run([first + 1], into: dir, budget: 40, previous: previous);
+        final state = ProductionState.open(dir);
+        expect(state.has(first + 1), isTrue);
+        expect(state.entryOf(first + 1).candidate, greaterThanOrEqualTo(3));
+        state.close();
+      },
+    );
 
     test('a level that uses its budget is reported, not looped on', () async {
       final dir = await run([301, 302, 303, 304], budget: 1);
@@ -500,7 +539,9 @@ void main() {
     setUpAll(() async {
       template = await run(
         List.generate(12, (i) => i + 1),
-        into: ProductionDir(Directory.systemTemp.createTempSync('pw-template-')),
+        into: ProductionDir(
+          Directory.systemTemp.createTempSync('pw-template-'),
+        ),
       );
     });
 
@@ -545,7 +586,9 @@ void main() {
       expect(result.manifest.totalLevels, 12);
       expect(result.manifest.channel, 'development');
       expect(File('${out.path}/pack-000001.pwc').existsSync(), isTrue);
-      final reader = PackReader.parse(File('${out.path}/pack-000002.pwc').readAsBytesSync());
+      final reader = PackReader.parse(
+        File('${out.path}/pack-000002.pwc').readAsBytesSync(),
+      );
       expect(reader.header.firstLevel, 7);
       expect(reader.header.development, isTrue);
       expect(reader.header.catalogueVersion, 1);
@@ -571,7 +614,10 @@ void main() {
       export();
       expect(verifyCatalogue(out, keys: [testKey]).ok, isFalse);
       signManifestFile(out, keyFile, 'test');
-      final stranger = TrustedKey(id: 'test', publicKey: generateSigningKey(scratch('k2'), 'test').publicKey);
+      final stranger = TrustedKey(
+        id: 'test',
+        publicKey: generateSigningKey(scratch('k2'), 'test').publicKey,
+      );
       expect(verifyCatalogue(out, keys: [stranger]).ok, isFalse);
       expect(verifyCatalogue(out, keys: [testKey]).ok, isTrue);
     });
@@ -579,7 +625,10 @@ void main() {
     test('a development catalogue fails a production check', () {
       export();
       signManifestFile(out, keyFile, 'test');
-      expect(verifyCatalogue(out, keys: [testKey], requireProduction: true).ok, isFalse);
+      expect(
+        verifyCatalogue(out, keys: [testKey], requireProduction: true).ok,
+        isFalse,
+      );
     });
 
     test('re-certification proves uniqueness again', () {
@@ -590,27 +639,33 @@ void main() {
       expect(report.recertified, 4);
     });
 
-    test('extending adds packs and leaves published ones byte for byte', () async {
-      export();
-      signManifestFile(out, keyFile, 'test');
-      final before = File('${out.path}/pack-000001.pwc').readAsBytesSync();
-      final beforeTwo = File('${out.path}/pack-000002.pwc').readAsBytesSync();
+    test(
+      'extending adds packs and leaves published ones byte for byte',
+      () async {
+        export();
+        signManifestFile(out, keyFile, 'test');
+        final before = File('${out.path}/pack-000001.pwc').readAsBytesSync();
+        final beforeTwo = File('${out.path}/pack-000002.pwc').readAsBytesSync();
 
-      await run(List.generate(6, (i) => i + 13), into: dir);
-      final result = export(version: 2);
-      expect(result.newPacks, [3]);
-      expect(result.reusedPacks, [1, 2]);
-      expect(File('${out.path}/pack-000001.pwc').readAsBytesSync(), before);
-      expect(File('${out.path}/pack-000002.pwc').readAsBytesSync(), beforeTwo);
-      // The old signature is gone: the new manifest must be signed again.
-      expect(File('${out.path}/manifest.sig').existsSync(), isFalse);
-      signManifestFile(out, keyFile, 'test');
-      final report = verifyCatalogue(out, keys: [testKey]);
-      expect(report.errors, isEmpty);
-      expect(report.levels, 18);
-      expect(report.manifest!.entryNumbered(1)!.since, 1);
-      expect(report.manifest!.entryNumbered(3)!.since, 2);
-    });
+        await run(List.generate(6, (i) => i + 13), into: dir);
+        final result = export(version: 2);
+        expect(result.newPacks, [3]);
+        expect(result.reusedPacks, [1, 2]);
+        expect(File('${out.path}/pack-000001.pwc').readAsBytesSync(), before);
+        expect(
+          File('${out.path}/pack-000002.pwc').readAsBytesSync(),
+          beforeTwo,
+        );
+        // The old signature is gone: the new manifest must be signed again.
+        expect(File('${out.path}/manifest.sig').existsSync(), isFalse);
+        signManifestFile(out, keyFile, 'test');
+        final report = verifyCatalogue(out, keys: [testKey]);
+        expect(report.errors, isEmpty);
+        expect(report.levels, 18);
+        expect(report.manifest!.entryNumbered(1)!.since, 1);
+        expect(report.manifest!.entryNumbered(3)!.since, 2);
+      },
+    );
 
     test('the catalogue version must rise and something must be new', () {
       export();
@@ -650,26 +705,29 @@ void main() {
       expect(result.manifest.totalLevels, 6);
     });
 
-    test('a short last pack is only exported for development fixtures', () async {
-      final partial = await run(List.generate(8, (i) => i + 1));
-      final state = ProductionState.open(partial);
-      addTearDown(state.close);
-      final result = exportPacks(
-        dir: partial,
-        state: state,
-        config: partial.readConfig()!,
-        out: out,
-        target: const PublishTarget(
-          packagePrefix: 'pw-test',
-          packsPerPackage: 25,
-          version: '1.0.0',
-          tag: 'catalogue-v1',
-        ),
-        catalogueVersion: 1,
-        allowShort: true,
-      );
-      expect(result.manifest.totalLevels, 8);
-    });
+    test(
+      'a short last pack is only exported for development fixtures',
+      () async {
+        final partial = await run(List.generate(8, (i) => i + 1));
+        final state = ProductionState.open(partial);
+        addTearDown(state.close);
+        final result = exportPacks(
+          dir: partial,
+          state: state,
+          config: partial.readConfig()!,
+          out: out,
+          target: const PublishTarget(
+            packagePrefix: 'pw-test',
+            packsPerPackage: 25,
+            version: '1.0.0',
+            tag: 'catalogue-v1',
+          ),
+          catalogueVersion: 1,
+          allowShort: true,
+        );
+        expect(result.manifest.totalLevels, 8);
+      },
+    );
 
     test('sizes can be reported', () {
       export();
@@ -690,7 +748,8 @@ void main() {
       File('${dir.path}/manifest.json').writeAsBytesSync(fixture.manifestBytes);
       File('${dir.path}/manifest.sig').writeAsBytesSync(fixture.signatureFile);
       for (final entry in fixture.packs.entries) {
-        File('${dir.path}/${packFileName(entry.key)}').writeAsBytesSync(entry.value);
+        File('${dir.path}/${packFileName(entry.key)}')
+            .writeAsBytesSync(entry.value);
       }
       final report = verifyCatalogue(dir, keys: [testKey]);
       expect(report.ok, isFalse);
@@ -751,28 +810,44 @@ void main() {
       );
       // packsPerPackage 1 puts each pack in its own package.
       for (final name in ['pw-test-001', 'pw-test-002']) {
-        final json = jsonDecode(File('${out.path}/npm/$name/package.json').readAsStringSync())
-            as Map<String, Object?>;
+        final json = jsonDecode(
+          File('${out.path}/npm/$name/package.json').readAsStringSync(),
+        ) as Map<String, Object?>;
         expect(json['name'], name);
         expect(json['version'], '1.0.0');
         expect(
-          File('${out.path}/npm/$name/packs/pack-00000${name.endsWith('1') ? 1 : 2}.pwc').existsSync(),
+          File(
+            '${out.path}/npm/$name/packs/pack-00000${name.endsWith('1') ? 1 : 2}.pwc',
+          ).existsSync(),
           isTrue,
         );
       }
       final manifestPackage = jsonDecode(
-        File('${out.path}/npm/pw-test-manifest/package.json').readAsStringSync(),
+        File('${out.path}/npm/pw-test-manifest/package.json')
+            .readAsStringSync(),
       ) as Map<String, Object?>;
       expect(manifestPackage['version'], '1.1.0');
-      expect(File('${out.path}/npm/pw-test-manifest/manifest.sig').existsSync(), isTrue);
-      expect(File('${out.path}/release/catalogue-v1/pack-000001.pwc').existsSync(), isTrue);
-      expect(File('${out.path}/release/catalogue-v1/manifest.json').existsSync(), isTrue);
+      expect(
+        File('${out.path}/npm/pw-test-manifest/manifest.sig').existsSync(),
+        isTrue,
+      );
+      expect(
+        File('${out.path}/release/catalogue-v1/pack-000001.pwc').existsSync(),
+        isTrue,
+      );
+      expect(
+        File('${out.path}/release/catalogue-v1/manifest.json').existsSync(),
+        isTrue,
+      );
       final script = File('${out.path}/publish.sh').readAsStringSync();
       expect(script, contains('npm publish'));
       expect(script, contains('gh release create catalogue-v1'));
       expect(plan.commands.last, contains('gh release create'));
       // Packs first, the manifest package last among the npm publishes.
-      expect(script.indexOf('pw-test-001'), lessThan(script.indexOf('pw-test-manifest')));
+      expect(
+        script.indexOf('pw-test-001'),
+        lessThan(script.indexOf('pw-test-manifest')),
+      );
     });
 
     test('an existing output directory is not overwritten', () {
@@ -802,7 +877,10 @@ void main() {
         manifestPackage: 'pw-test-manifest',
       );
       final config = CatalogueConfig.parse(text);
-      expect([for (final m in config.mirrors) m.name], ['jsdelivr', 'unpkg', 'github-releases']);
+      expect(
+        [for (final m in config.mirrors) m.name],
+        ['jsdelivr', 'unpkg', 'github-releases'],
+      );
       final entry = PackEntry(
         number: 2,
         firstLevel: 10001,
@@ -881,7 +959,12 @@ void main() {
           packNumbers: [1],
           configJson: catalogueConfigJson(
             channel: 'development',
-            keys: [TrustedKey(id: 'test', publicKey: generateSigningKey(scratch('k3'), 'test').publicKey)],
+            keys: [
+              TrustedKey(
+                id: 'test',
+                publicKey: generateSigningKey(scratch('k3'), 'test').publicKey,
+              ),
+            ],
             repository: 'owner/repo',
             manifestPackage: 'm',
           ),
@@ -945,70 +1028,73 @@ void main() {
   });
 
   group('command line', () {
-    test('produce, status, inspect, export, sign and verify work together', () async {
-      final base = scratch('cli');
-      final flags = {
-        'dir': '${base.path}/run',
-        'levels': '1-6',
-        'workers': '0',
-        'channel': 'development',
-        'pack-size': '6',
-        'budget': '80',
-      };
-      expect(await produceCommand(flags, identity), 0);
-      expect(statusCommand({'dir': flags['dir']!}, identity), 0);
-      expect(inspectCommand({'dir': flags['dir']!, 'level': '3'}), 0);
-      expect(inspectCommand({'dir': flags['dir']!, 'unresolved': 'true'}), 0);
-      // The same command again has nothing left to do.
-      expect(await produceCommand(flags, identity), 0);
-      await expectLater(
-        produceCommand({...flags, 'pack-size': '7'}, identity),
-        throwsA(isA<UsageError>()),
-      );
-      await expectLater(
-        produceCommand({...flags, 'channel': 'production'}, identity),
-        throwsA(isA<UsageError>()),
-      );
+    test(
+      'produce, status, inspect, export, sign and verify work together',
+      () async {
+        final base = scratch('cli');
+        final flags = {
+          'dir': '${base.path}/run',
+          'levels': '1-6',
+          'workers': '0',
+          'channel': 'development',
+          'pack-size': '6',
+          'budget': '80',
+        };
+        expect(await produceCommand(flags, identity), 0);
+        expect(statusCommand({'dir': flags['dir']!}, identity), 0);
+        expect(inspectCommand({'dir': flags['dir']!, 'level': '3'}), 0);
+        expect(inspectCommand({'dir': flags['dir']!, 'unresolved': 'true'}), 0);
+        // The same command again has nothing left to do.
+        expect(await produceCommand(flags, identity), 0);
+        await expectLater(
+          produceCommand({...flags, 'pack-size': '7'}, identity),
+          throwsA(isA<UsageError>()),
+        );
+        await expectLater(
+          produceCommand({...flags, 'channel': 'production'}, identity),
+          throwsA(isA<UsageError>()),
+        );
 
-      final packs = '${base.path}/packs';
-      expect(
-        exportCommand({
-          'dir': flags['dir']!,
-          'out': packs,
-          'package-prefix': 'pw-test',
-        }),
-        0,
-      );
-      expect(
-        keygenCommand({'out': '${base.path}/keys', 'key-id': 'k1'}),
-        0,
-      );
-      expect(
-        signCommand({
-          'manifest': packs,
-          'key': '${base.path}/keys/signing.key',
-          'key-id': 'k1',
-        }),
-        0,
-      );
-      expect(
-        verifyCommand({'packs': packs, 'pub': '${base.path}/keys/signing.pub'}),
-        0,
-      );
-      expect(
-        verifyCommand({
-          'packs': packs,
-          'pub': '${base.path}/keys/signing.pub',
-          'production': 'true',
-        }),
-        1,
-      );
-      expect(sizesCommand({'packs': packs}), 0);
-      await expectLater(
-        produceCommand({'dir': '${base.path}/none'}, identity, resume: true),
-        throwsA(isA<UsageError>()),
-      );
-    });
+        final packs = '${base.path}/packs';
+        expect(
+          exportCommand({
+            'dir': flags['dir']!,
+            'out': packs,
+            'package-prefix': 'pw-test',
+          }),
+          0,
+        );
+        expect(keygenCommand({'out': '${base.path}/keys', 'key-id': 'k1'}), 0);
+        expect(
+          signCommand({
+            'manifest': packs,
+            'key': '${base.path}/keys/signing.key',
+            'key-id': 'k1',
+          }),
+          0,
+        );
+        expect(
+          verifyCommand({
+            'packs': packs,
+            'pub': '${base.path}/keys/signing.pub',
+          }),
+          0,
+        );
+        expect(
+          verifyCommand({
+            'packs': packs,
+            'pub': '${base.path}/keys/signing.pub',
+            'production': 'true',
+          }),
+          1,
+        );
+        expect(sizesCommand({'packs': packs}), 0);
+        await expectLater(
+          produceCommand({'dir': '${base.path}/none'}, identity, resume: true),
+          throwsA(isA<UsageError>()),
+        );
+      },
+    );
 
     test('production runs need packs of exactly ten thousand levels', () async {
       await expectLater(
@@ -1032,7 +1118,11 @@ void main() {
         'budget': '80',
       };
       expect(await produceCommand(flags, identity), 0);
-      const other = EngineIdentity(commit: 'other', sourceHash: 'zzz', dirty: false);
+      const other = EngineIdentity(
+        commit: 'other',
+        sourceHash: 'zzz',
+        dirty: false,
+      );
       await expectLater(
         produceCommand({...flags, 'levels': '1-6'}, other),
         throwsA(isA<UsageError>()),

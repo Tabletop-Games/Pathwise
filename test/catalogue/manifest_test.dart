@@ -146,7 +146,9 @@ void main() {
     });
 
     test('an unknown key id is refused', () {
-      final file = utf8.decode(fixture.signatureFile).replaceAll('"test"', '"nobody"');
+      final file = utf8
+          .decode(fixture.signatureFile)
+          .replaceAll('"test"', '"nobody"');
       expect(
         () => verifyManifest(
           fixture.manifestBytes,
@@ -158,7 +160,12 @@ void main() {
     });
 
     test('a missing or malformed signature file is refused', () {
-      for (final bad in ['', '{}', 'not json', '{"keyId":"test","algorithm":"rsa","signature":"00"}']) {
+      for (final bad in [
+        '',
+        '{}',
+        'not json',
+        '{"keyId":"test","algorithm":"rsa","signature":"00"}',
+      ]) {
         expect(
           () => verifyManifest(
             fixture.manifestBytes,
@@ -174,7 +181,9 @@ void main() {
     test('the signature covers the exact bytes, not the meaning', () {
       final reformatted = Uint8List.fromList(
         utf8.encode(
-          const JsonEncoder().convert(jsonDecode(utf8.decode(fixture.manifestBytes))),
+          const JsonEncoder().convert(
+            jsonDecode(utf8.decode(fixture.manifestBytes)),
+          ),
         ),
       );
       expect(
@@ -189,27 +198,33 @@ void main() {
         throwsA(isA<CatalogueFormatException>()),
       );
       expect(
-        TrustedKey.fromHex('x', hexOf(ed25519PublicKey(testSeed))).publicKey.length,
+        TrustedKey.fromHex(
+          'x',
+          hexOf(ed25519PublicKey(testSeed)),
+        ).publicKey.length,
         32,
       );
     });
   });
 
   group('configuration', () {
-    const goodPack = 'https://cdn.example.test/{package}@{version}/packs/{file}';
+    const goodPack =
+        'https://cdn.example.test/{package}@{version}/packs/{file}';
     const goodManifest = 'https://cdn.example.test/{package}@{version}/{file}';
 
-    String configJson({String pack = goodPack, String manifest = goodManifest}) =>
-        jsonEncode({
-          'channel': 'production',
-          'trustedKeys': [
-            {'id': 'k', 'publicKey': hexOf(ed25519PublicKey(testSeed))},
-          ],
-          'manifest': {'package': 'm', 'version': '1', 'tag': 'latest'},
-          'mirrors': [
-            {'name': 'cdn', 'manifestUrl': manifest, 'packUrl': pack},
-          ],
-        });
+    String configJson({
+      String pack = goodPack,
+      String manifest = goodManifest,
+    }) => jsonEncode({
+      'channel': 'production',
+      'trustedKeys': [
+        {'id': 'k', 'publicKey': hexOf(ed25519PublicKey(testSeed))},
+      ],
+      'manifest': {'package': 'm', 'version': '1', 'tag': 'latest'},
+      'mirrors': [
+        {'name': 'cdn', 'manifestUrl': manifest, 'packUrl': pack},
+      ],
+    });
 
     test('a valid configuration builds version-pinned URLs', () {
       final config = CatalogueConfig.parse(configJson());
@@ -239,7 +254,9 @@ void main() {
       );
       expect(
         () => CatalogueConfig.parse(
-          configJson(pack: 'https://cdn.example.test/{package}@latest/{version}/{file}'),
+          configJson(
+            pack: 'https://cdn.example.test/{package}@latest/{version}/{file}',
+          ),
         ),
         throwsA(isA<CatalogueFormatException>()),
       );
@@ -254,7 +271,9 @@ void main() {
       );
       expect(
         () => CatalogueConfig.parse(
-          configJson(pack: 'https://cdn.example.test/{version}/{file}/{secret}'),
+          configJson(
+            pack: 'https://cdn.example.test/{version}/{file}/{secret}',
+          ),
         ),
         throwsA(isA<CatalogueFormatException>()),
       );
