@@ -54,10 +54,9 @@ List<DuplicateGroup> findDuplicates(List<LevelRecord> records) {
     if (group.length < 2) continue;
     group.sort((a, b) => a.level.compareTo(b.level));
     out.add(
-      DuplicateGroup(
-        [for (final r in group) r.level],
-        group.skip(1).every((r) => r.raw == group.first.raw),
-      ),
+      DuplicateGroup([
+        for (final r in group) r.level,
+      ], group.skip(1).every((r) => r.raw == group.first.raw)),
     );
   }
   out.sort((a, b) => a.levels.first.compareTo(b.levels.first));
@@ -102,11 +101,10 @@ String _row(String label, List<LevelRecord> group) {
   for (final record in records) {
     latest[record.level] = record;
   }
-  final all = latest.values.toList()..sort((a, b) => a.level.compareTo(b.level));
+  final all = latest.values.toList()
+    ..sort((a, b) => a.level.compareTo(b.level));
   final duplicates = findDuplicates(all);
-  final repeats = {
-    for (final group in duplicates) ...group.levels.skip(1),
-  };
+  final repeats = {for (final group in duplicates) ...group.levels.skip(1)};
   final nondeterministic = {
     for (final f in failureLog)
       if (f['kind'] == 'nondeterministic') f['level'] as int,
@@ -114,27 +112,46 @@ String _row(String label, List<LevelRecord> group) {
 
   Criterion count(String name, bool Function(LevelRecord) bad) {
     final hits = all.where(bad).toList();
-    return Criterion(name, hits.length, [for (final r in hits.take(8)) r.level]);
+    return Criterion(name, hits.length, [
+      for (final r in hits.take(8)) r.level,
+    ]);
   }
 
-  bool has(LevelRecord r, List<String> names) =>
-      r.failures.any(names.contains);
+  bool has(LevelRecord r, List<String> names) => r.failures.any(names.contains);
   final criteria = [
     count('generated without error', (r) => has(r, ['generation_error'])),
     count('a profile on every board', (r) => has(r, ['missing_profile'])),
     count('exactly one solution', (r) => has(r, ['not_unique'])),
-    count('solved by logic without guessing', (r) => has(r, ['not_logic_solvable'])),
+    count(
+      'solved by logic without guessing',
+      (r) => has(r, ['not_logic_solvable']),
+    ),
     count(
       'requested mechanics, archetype and size',
-      (r) => has(r, ['mechanics_mismatch', 'archetype_mismatch', 'size_mismatch']),
+      (r) =>
+          has(r, ['mechanics_mismatch', 'archetype_mismatch', 'size_mismatch']),
     ),
-    count('inside the requested difficulty window', (r) => has(r, ['difficulty_out_of_band'])),
+    count(
+      'inside the requested difficulty window',
+      (r) => has(r, ['difficulty_out_of_band']),
+    ),
     count('no redundant wall, ice or gate', (r) => has(r, ['redundant_part'])),
     count('no difficulty fallback', (r) => has(r, ['fallback'])),
     count('no emergency fallback', (r) => has(r, ['emergency_fallback'])),
-    count('route and hints play through', (r) => has(r, ['route_rejected', 'hint_failed'])),
-    Criterion('no repeated board (exact or symmetric)', repeats.length, repeats.take(8).toList()),
-    Criterion('same board when regenerated', nondeterministic.length, nondeterministic.take(8).toList()),
+    count(
+      'route and hints play through',
+      (r) => has(r, ['route_rejected', 'hint_failed']),
+    ),
+    Criterion(
+      'no repeated board (exact or symmetric)',
+      repeats.length,
+      repeats.take(8).toList(),
+    ),
+    Criterion(
+      'same board when regenerated',
+      nondeterministic.length,
+      nondeterministic.take(8).toList(),
+    ),
   ];
   final accepted = criteria.every((c) => c.met);
 
@@ -173,7 +190,9 @@ String _row(String label, List<LevelRecord> group) {
       '${duplicates.where((g) => !g.exact).length} rotated or reflected',
     );
   for (final group in duplicates.take(20)) {
-    out.writeln('  ${group.exact ? 'exact    ' : 'symmetric'} levels ${group.levels.join(' = ')}');
+    out.writeln(
+      '  ${group.exact ? 'exact    ' : 'symmetric'} levels ${group.levels.join(' = ')}',
+    );
   }
   for (final line in duplicateChecks) {
     out.writeln('  confirmed: $line');
@@ -212,7 +231,10 @@ String _row(String label, List<LevelRecord> group) {
     }
   }
 
-  table('difficulty', by((r) => '${r.requestedBand}-${bandNames[r.requestedBand]}'));
+  table(
+    'difficulty',
+    by((r) => '${r.requestedBand}-${bandNames[r.requestedBand]}'),
+  );
   table('board size', by((r) => '${r.requestedSize}x${r.requestedSize}'));
   table('archetype', by((r) => archetypeNames[r.requestedArchetype]));
   table('mechanics', by((r) => mechanicName(r.requestedMechanics)));
@@ -235,10 +257,14 @@ String _row(String label, List<LevelRecord> group) {
     final specs = bySpec.entries.toList()
       ..sort((a, b) => b.value.length.compareTo(a.value.length));
     for (final entry in specs.take(25)) {
-      final totalForSpec = all.where((r) =>
-          '${bandNames[r.requestedBand]} ${archetypeNames[r.requestedArchetype]} '
-              '${r.requestedSize}x${r.requestedSize} ${mechanicName(r.requestedMechanics)}' ==
-          entry.key).length;
+      final totalForSpec = all
+          .where(
+            (r) =>
+                '${bandNames[r.requestedBand]} ${archetypeNames[r.requestedArchetype]} '
+                    '${r.requestedSize}x${r.requestedSize} ${mechanicName(r.requestedMechanics)}' ==
+                entry.key,
+          )
+          .length;
       out.writeln(
         '  ${entry.key.padRight(44)} ${entry.value.length}/$totalForSpec  '
         'e.g. levels ${entry.value.take(5).map((r) => r.level).join(', ')}',
@@ -285,13 +311,11 @@ String _row(String label, List<LevelRecord> group) {
 /// Writes `report.txt` and `report.json` into [directory].
 void saveReport(Directory directory, String text, Map<String, Object?> json) {
   File('${directory.path}/report.txt').writeAsStringSync(text);
-  File('${directory.path}/report.json').writeAsStringSync(
-    const JsonEncoder.withIndent('  ').convert(json),
-  );
+  File('${directory.path}/report.json')
+      .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(json));
 }
 
 /// Levels whose boards repeat an earlier level's, ready for `emit-salts`.
 List<int> repeatedLevels(List<LevelRecord> records) => [
   for (final group in findDuplicates(records)) ...group.levels.skip(1),
 ];
-

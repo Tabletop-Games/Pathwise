@@ -74,7 +74,9 @@ Future<void> main(List<String> args) async {
     case 'status':
       _status(flags, identity);
     case 'stop':
-      final store = RunStore(Directory(flags['dir'] ?? _die('--dir is required')));
+      final store = RunStore(
+        Directory(flags['dir'] ?? _die('--dir is required')),
+      );
       if (!store.exists) _die('No run in ${store.directory.path}');
       store.stopFile.writeAsStringSync('stop');
       stdout.writeln('Stop requested. The run finishes its chunks in flight.');
@@ -117,7 +119,9 @@ Future<void> _run(
     identity: identity,
     levels: levels.describe(),
     chunk: int.parse(flags['chunk'] ?? '${existing?.chunk ?? 25}'),
-    verifyEvery: int.parse(flags['verify-every'] ?? '${existing?.verifyEvery ?? 25}'),
+    verifyEvery: int.parse(
+      flags['verify-every'] ?? '${existing?.verifyEvery ?? 25}',
+    ),
     play: !flags.containsKey('no-play') && (existing?.play ?? true),
     created: DateTime.now().toUtc().toIso8601String(),
   );
@@ -157,14 +161,20 @@ Future<void> _run(
     '(${(summary.processed / math.max(summary.seconds, 0.001)).toStringAsFixed(1)}/s)',
   );
   if (summary.interrupted) {
-    stdout.writeln('Stopped. Continue with: validate_catalogue resume --dir $dir');
+    stdout.writeln(
+      'Stopped. Continue with: validate_catalogue resume --dir $dir',
+    );
     exit(3);
   }
   final accepted = _writeReport(store, manifest, confirm: 0);
   exit(accepted ? 0 : 1);
 }
 
-bool _writeReport(RunStore store, RunManifest manifest, {required int confirm}) {
+bool _writeReport(
+  RunStore store,
+  RunManifest manifest, {
+  required int confirm,
+}) {
   final loaded = store.load();
   final records = loaded.records;
   final checks = <String>[];
@@ -201,7 +211,9 @@ Future<void> _rerun(Map<String, String> flags, EngineIdentity identity) async {
     for (final detail in from.readFailures()) detail['level'] as int,
   };
   if (failing.isEmpty) _die('${from.directory.path} has no failing levels.', 0);
-  stdout.writeln('${failing.length} failing levels from ${from.directory.path}');
+  stdout.writeln(
+    '${failing.length} failing levels from ${from.directory.path}',
+  );
   await _run('run', flags, identity, forcedLevels: LevelSet(failing));
 }
 
@@ -299,13 +311,21 @@ void _emitSalts(Map<String, String> flags) {
   }
   final entries = salts.keys.toList()..sort();
   final out = StringBuffer()
-    ..writeln('/// Campaign levels whose board repeated another level\'s, as found by')
-    ..writeln('/// `tool/validate_catalogue.dart`, mapped to the salt that gives them a')
+    ..writeln(
+      '/// Campaign levels whose board repeated another level\'s, as found by',
+    )
+    ..writeln(
+      '/// `tool/validate_catalogue.dart`, mapped to the salt that gives them a',
+    )
     ..writeln('/// different board. Everything else is generated with no salt.')
     ..writeln('///')
     ..writeln('/// This table is data, not a rule. Regenerate it with')
-    ..writeln('/// `validate_catalogue emit-salts` whenever the engine changes, then check')
-    ..writeln('/// the whole catalogue again. Levels beyond the validated range never need')
+    ..writeln(
+      '/// `validate_catalogue emit-salts` whenever the engine changes, then check',
+    )
+    ..writeln(
+      '/// the whole catalogue again. Levels beyond the validated range never need',
+    )
     ..writeln('/// an entry: they are generated directly from their number.')
     ..writeln('const levelSalts = <int, int>{');
   for (final level in entries) {

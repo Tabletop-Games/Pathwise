@@ -91,7 +91,8 @@ final class RunManifest {
     }
     if (other.levels != levels) return 'the level set differs';
     if (other.chunk != chunk) return 'the chunk size differs';
-    if (other.verifyEvery != verifyEvery) return 'the verification rate differs';
+    if (other.verifyEvery != verifyEvery)
+      return 'the verification rate differs';
     if (other.play != play) return 'the play-through setting differs';
     return null;
   }
@@ -172,7 +173,10 @@ final class LevelRecord {
   );
 
   final int level, ms, worker, fallback, variant;
-  final int requestedBand, requestedArchetype, requestedSize, requestedMechanics;
+  final int requestedBand,
+      requestedArchetype,
+      requestedSize,
+      requestedMechanics;
   final int actualBand, actualArchetype, actualSize, actualMechanics;
   final int tier, clues, attempts, nodes, deduce, canonical, raw, digest, style;
   final double difficulty;
@@ -372,7 +376,6 @@ final class RunStore {
     await _fingerprintSink!.flush();
     await _levelSink!.flush();
   }
-
 
   void appendFailure(Map<String, Object?> detail) =>
       _failureSink!.writeln(jsonEncode(detail));
