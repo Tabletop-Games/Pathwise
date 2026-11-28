@@ -298,14 +298,23 @@ void check(
   }
 
   final signature = canonicalBoard(puzzle);
-  if (emit)
+  if (emit) {
     stdout.writeln(
-      'FP $id ${puzzleSeed(signature)} ${profile.band.name} ${profile.archetype.name} ${puzzle.size} ${puzzle.checkpoints.length} ${puzzle.walls.length} ${puzzle.iceTiles.length} ${puzzle.gate != null ? 1 : 0} ${puzzle.portal != null ? 1 : 0} ${profile.difficulty.toStringAsFixed(1)} ${profile.fallback} ${watch.elapsedMilliseconds}',
+      'FP $id ${puzzleSeed(signature)} ${profile.band.name} '
+      '${profile.archetype.name} ${puzzle.size} ${puzzle.checkpoints.length} '
+      '${puzzle.walls.length} ${puzzle.iceTiles.length} '
+      '${puzzle.gate != null ? 1 : 0} ${puzzle.portal != null ? 1 : 0} '
+      '${profile.difficulty.toStringAsFixed(1)} ${profile.fallback} '
+      '${watch.elapsedMilliseconds} '
+      '${spec.band.name}/${spec.archetype.name}/${spec.size}',
     );
+  }
   final earlier = report.canonical[signature];
   if (earlier != null) {
+    // A tiny board can recur far apart in the endless campaign, or on another
+    // day. That is counted. A repeat close by, or inside one day or run, fails.
     report.duplicates.add('$earlier / $id');
-    fail('duplicate of $earlier');
+    if (_sameWindow(earlier, id)) fail('duplicate of $earlier');
   }
   report.canonical[signature] = id;
   for (final (otherId, other) in report.recent) {
@@ -318,4 +327,18 @@ void check(
   for (final mechanic in mechanicsOnBoard(puzzle)) {
     report.firstMechanic.putIfAbsent(mechanic.id, () => id);
   }
+}
+
+/// Whether two board ids are close enough that a repeat would be noticed: the
+/// same stretch of 100 campaign levels, the same day, or the same timed run.
+bool _sameWindow(String a, String b) {
+  if (a.startsWith('campaign/') && b.startsWith('campaign/')) {
+    final x = int.parse(a.substring(9));
+    final y = int.parse(b.substring(9));
+    return (x - y).abs() <= 100;
+  }
+  String group(String id) => id.startsWith('daily/')
+      ? id.split('/')[1]
+      : id.split('/').take(2).join('/');
+  return a.split('/').first == b.split('/').first && group(a) == group(b);
 }
