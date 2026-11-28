@@ -10,27 +10,23 @@ import 'package:pathwise/logic/engine/fingerprint.dart';
 import 'ledger.dart';
 import 'workspace.dart';
 
+const defaultPackPackagePrefix = '@tabletop-games/pathwise-pack';
+const packPackageVersion = '1.0.0';
+
 /// Where the new packs of an export are published from.
 final class PublishTarget {
   const PublishTarget({
-    required this.packagePrefix,
-    required this.packsPerPackage,
-    required this.version,
+    this.packagePrefix = defaultPackPackagePrefix,
     required this.tag,
   });
 
-  /// npm package name prefix, such as `pathwise-catalogue`. Packs 1..N go to
-  /// `<prefix>-001`, the next [packsPerPackage] to `<prefix>-002`, and so on.
   final String packagePrefix;
-  final int packsPerPackage;
 
-  /// The npm version and GitHub release tag the new packs are published
-  /// under. Packs published earlier keep theirs.
-  final String version;
+  /// The GitHub release tag for new packs. Earlier packs keep their tags.
   final String tag;
 
   String packageFor(int packNumber) =>
-      '$packagePrefix-${((packNumber - 1) ~/ packsPerPackage + 1).toString().padLeft(3, '0')}';
+      '$packagePrefix-${packNumber.toString().padLeft(6, '0')}';
 }
 
 /// What an export wrote.
@@ -156,7 +152,7 @@ ExportResult exportPacks({
           sha256: hash,
           since: catalogueVersion,
           package: target.packageFor(number),
-          version: target.version,
+          version: packPackageVersion,
           tag: target.tag,
         ),
       );

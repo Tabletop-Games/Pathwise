@@ -7,6 +7,11 @@ import 'package:pathwise/catalogue/download.dart';
 import 'package:pathwise/catalogue/manifest.dart';
 import 'package:pathwise/catalogue/versions.dart';
 
+import 'export.dart';
+
+const defaultCatalogueRepository = 'Tabletop-Games/Pathwise';
+const defaultManifestPackage = '@tabletop-games/pathwise-catalogue';
+
 const _encoder = JsonEncoder.withIndent('  ');
 
 /// Writes the app's catalogue configuration. [repository] is `OWNER/REPO` of
@@ -17,8 +22,8 @@ const _encoder = JsonEncoder.withIndent('  ');
 String catalogueConfigJson({
   required String channel,
   required List<TrustedKey> keys,
-  required String repository,
-  required String manifestPackage,
+  String repository = defaultCatalogueRepository,
+  String manifestPackage = defaultManifestPackage,
 }) {
   final config = {
     'channel': channel,
@@ -66,12 +71,11 @@ final class PublishPlan {
   final List<String> commands;
 }
 
-/// Lays out what to publish for catalogue [version] from the signed export in
+/// Lays out what to publish from the signed export in
 /// [packs], into [out]. Nothing is published and no network is used.
 ///
 /// ```
-/// out/npm/<package>/            one npm package per package/version in the
-///                               manifest whose version is [version]
+/// out/npm/<package>/            one npm package per newly finalized pack
 /// out/npm/<manifestPackage>/    manifest.json and manifest.sig
 /// out/release/<tag>/            the new packs plus the manifest, as assets
 /// out/publish.sh                the commands, to read and run by hand
@@ -79,10 +83,8 @@ final class PublishPlan {
 PublishPlan preparePublish({
   required Directory packs,
   required Directory out,
-  required String version,
-  required String tag,
-  required String repository,
-  required String manifestPackage,
+  String repository = defaultCatalogueRepository,
+  String manifestPackage = defaultManifestPackage,
   File? license,
 }) {
   final manifestFile = File('${packs.path}/manifest.json');
@@ -93,36 +95,48 @@ PublishPlan preparePublish({
   final manifest = Manifest.parse(manifestFile.readAsBytesSync());
   final fresh = [
     for (final pack in manifest.packs)
-      if (pack.version == version && pack.tag == tag) pack,
+      if (pack.since == manifest.catalogueVersion) pack,
   ];
   if (fresh.isEmpty) {
-    throw StateError('No pack in the manifest is published as $version / $tag');
+    throw StateError(
+      'No new packs for catalogue version ${manifest.catalogueVersion}',
+    );
+  }
+  final tag = fresh.first.tag;
+  final packages = {manifestPackage};
+  for (final pack in manifest.packs) {
+    if (!packages.add(pack.package)) {
+      throw StateError('Package ${pack.package} must hold exactly one pack');
+    }
+    if (pack.version != packPackageVersion) {
+      throw StateError(
+        'Pack ${pack.number} must use npm version $packPackageVersion',
+      );
+    }
+    if ((pack.since == manifest.catalogueVersion) != (pack.tag == tag)) {
+      throw StateError('Release tag $tag must identify exactly the new packs');
+    }
   }
   if (out.existsSync() && out.listSync().isNotEmpty) {
     throw StateError('${out.path} is not empty. Use a new directory.');
   }
   final commands = <String>[];
-  final byPackage = <String, List<PackEntry>>{};
   for (final pack in fresh) {
-    byPackage.putIfAbsent(pack.package, () => []).add(pack);
-  }
-  for (final name in byPackage.keys.toList()..sort()) {
+    final name = pack.package;
     final dir = Directory('${out.path}/npm/$name')..createSync(recursive: true);
     Directory('${dir.path}/packs').createSync();
-    for (final pack in byPackage[name]!) {
-      File('${packs.path}/${pack.file}')
-          .copySync('${dir.path}/packs/${pack.file}');
-    }
+    File('${packs.path}/${pack.file}')
+        .copySync('${dir.path}/packs/${pack.file}');
     _writePackage(
       dir,
       name: name,
-      version: version,
+      version: pack.version,
       description:
-          'Pathwise campaign levels ${byPackage[name]!.first.firstLevel} to '
-          '${byPackage[name]!.last.lastLevel}. Immutable data for the Pathwise app.',
+          'Pathwise campaign levels ${pack.firstLevel} to ${pack.lastLevel}. '
+          'Immutable data for the Pathwise app.',
       license: license,
     );
-    commands.add("(cd npm/$name && npm publish --access public)");
+    commands.add('(cd npm/$name && npm publish --access public)');
   }
 
   final manifestVersion = '1.${manifest.catalogueVersion}.0';
@@ -140,7 +154,6 @@ PublishPlan preparePublish({
     license: license,
     files: const ['manifest.json', 'manifest.sig', 'README.md'],
   );
-  commands.add('(cd npm/$manifestPackage && npm publish --access public)');
 
   final release = Directory('${out.path}/release/$tag')
     ..createSync(recursive: true);
@@ -155,6 +168,8 @@ PublishPlan preparePublish({
     "--notes 'Signed catalogue version ${manifest.catalogueVersion}, "
     "${manifest.totalLevels} levels.'",
   );
+
+  commands.add('(cd npm/$manifestPackage && npm publish --access public)');
 
   final script = StringBuffer()
     ..writeln('#!/bin/sh')

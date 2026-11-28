@@ -27,8 +27,8 @@ Produce (a directory holds accepted levels, resumable and extendable)
 
 Package
   validate_catalogue export  --dir DIR --out PACKS [--catalogue-version N]
-                             [--package-prefix NAME] [--packs-per-package 25]
-                             [--version 1.0.0] [--tag catalogue-v1]
+                             [--package-prefix @tabletop-games/pathwise-pack]
+                             [--tag catalogue-v<N>]
                              [--allow-short]
   validate_catalogue keygen  --out KEYDIR --key-id ID
   validate_catalogue sign    --manifest PACKS --key KEYDIR/signing.key
@@ -37,9 +37,12 @@ Package
                              [--production] [--recertify-every N]
   validate_catalogue reproduce --packs PACKS --level N
   validate_catalogue sizes   --packs PACKS
-  validate_catalogue publish-prepare --packs PACKS --out DIR --repo OWNER/REPO
-                             [--version V] [--tag T] [--package-prefix NAME]
-  validate_catalogue bundle  --packs PACKS --pub FILE --repo OWNER/REPO
+  validate_catalogue publish-prepare --packs PACKS --out DIR
+                             [--repo Tabletop-Games/Pathwise] [--license FILE]
+                             [--manifest-package @tabletop-games/pathwise-catalogue]
+  validate_catalogue bundle  --packs PACKS --pub FILE
+                             [--repo Tabletop-Games/Pathwise]
+                             [--manifest-package @tabletop-games/pathwise-catalogue]
                              [--assets assets/catalogue] [--pack-numbers 1]
   validate_catalogue check-release [--assets assets/catalogue]
 
@@ -94,6 +97,39 @@ Future<void> main(List<String> args) async {
   final Map<String, String> flags;
   try {
     flags = _flags(args.skip(1).toList());
+    final allowed = switch (command) {
+      'export' => const {
+        'dir',
+        'out',
+        'catalogue-version',
+        'package-prefix',
+        'tag',
+        'allow-short',
+      },
+      'publish-prepare' => const {
+        'packs',
+        'out',
+        'repo',
+        'manifest-package',
+        'license',
+      },
+      'bundle' => const {
+        'packs',
+        'pub',
+        'repo',
+        'manifest-package',
+        'assets',
+        'pack-numbers',
+      },
+      _ => null,
+    };
+    if (allowed != null) {
+      for (final name in flags.keys) {
+        if (!allowed.contains(name)) {
+          throw FormatException('Unknown option --$name for $command');
+        }
+      }
+    }
   } on FormatException catch (error) {
     _die('${error.message}\n$_usage');
   }

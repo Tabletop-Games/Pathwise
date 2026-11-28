@@ -549,9 +549,7 @@ int exportCommand(Map<String, String> flags) {
       config: config,
       out: out,
       target: PublishTarget(
-        packagePrefix: flags['package-prefix'] ?? 'pathwise-catalogue',
-        packsPerPackage: _int(flags, 'packs-per-package', 25),
-        version: flags['version'] ?? '1.0.0',
+        packagePrefix: flags['package-prefix'] ?? defaultPackPackagePrefix,
         tag: flags['tag'] ?? 'catalogue-v$version',
       ),
       catalogueVersion: version,
@@ -697,20 +695,11 @@ int sizesCommand(Map<String, String> flags) {
 /// `publish-prepare`.
 int publishCommand(Map<String, String> flags) {
   final packs = Directory(_need(flags, 'packs'));
-  final manifest = Manifest.parse(
-    File('${packs.path}/manifest.json').readAsBytesSync(),
-  );
-  final newest = manifest.packs.last;
-  final prefix =
-      (flags['package-prefix'] ??
-      newest.package.replaceFirst(RegExp(r'-\d+$'), ''));
   final plan = preparePublish(
     packs: packs,
     out: Directory(_need(flags, 'out')),
-    version: flags['version'] ?? newest.version,
-    tag: flags['tag'] ?? newest.tag,
-    repository: _need(flags, 'repo'),
-    manifestPackage: flags['manifest-package'] ?? '$prefix-manifest',
+    repository: flags['repo'] ?? defaultCatalogueRepository,
+    manifestPackage: flags['manifest-package'] ?? defaultManifestPackage,
     license: File(flags['license'] ?? 'LICENSE'),
   );
   stdout.writeln(
@@ -732,10 +721,6 @@ int bundleCommand(Map<String, String> flags) {
     File('${packs.path}/manifest.json').readAsBytesSync(),
   );
   final key = readPublicKey(File(_need(flags, 'pub')));
-  final prefix = manifest.packs.first.package.replaceFirst(
-    RegExp(r'-\d+$'),
-    '',
-  );
   final numbers = [
     for (final part in (flags['pack-numbers'] ?? '1').split(','))
       int.parse(part.trim()),
@@ -743,8 +728,8 @@ int bundleCommand(Map<String, String> flags) {
   final json = catalogueConfigJson(
     channel: manifest.channel,
     keys: [key],
-    repository: _need(flags, 'repo'),
-    manifestPackage: flags['manifest-package'] ?? '$prefix-manifest',
+    repository: flags['repo'] ?? defaultCatalogueRepository,
+    manifestPackage: flags['manifest-package'] ?? defaultManifestPackage,
   );
   final written = bundleCatalogue(
     packs: packs,

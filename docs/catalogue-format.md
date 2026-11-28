@@ -103,7 +103,7 @@ The decoded profile has no technique counts and no formation list; it has the ba
   "channel": "production",
   "engine": "2-0123456789ab",
   "packSize": 10000,
-  "totalLevels": 20000,
+  "totalLevels": 10000,
   "packs": [
     {
       "number": 1,
@@ -112,7 +112,7 @@ The decoded profile has no technique counts and no formation list; it has the ba
       "bytes": 412345,
       "sha256": "…64 hex digits…",
       "since": 1,
-      "package": "pathwise-catalogue-001",
+      "package": "@tabletop-games/pathwise-pack-000001",
       "version": "1.0.0",
       "tag": "catalogue-v1"
     }

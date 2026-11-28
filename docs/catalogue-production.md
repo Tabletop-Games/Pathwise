@@ -145,9 +145,7 @@ Stop and resume as often as you like. Work in whatever ranges suit your evenings
 
 ```sh
 build/validate_catalogue keygen --out ~/pathwise-keys --key-id 2026-a      # once; back up signing.key, never commit it
-build/validate_catalogue export --dir catalogue/run --out catalogue/packs \
-  --catalogue-version 1 --package-prefix pathwise-catalogue --packs-per-package 25 \
-  --version 1.0.0 --tag catalogue-v1
+build/validate_catalogue export --dir catalogue/run --out catalogue/packs
 build/validate_catalogue sign --manifest catalogue/packs --key ~/pathwise-keys/signing.key --key-id 2026-a
 ```
 
@@ -166,17 +164,16 @@ build/validate_catalogue reproduce --packs catalogue/packs --level 137
 ### Publish
 
 ```sh
-build/validate_catalogue publish-prepare --packs catalogue/packs --out catalogue/publish-v1 \
-  --repo OWNER/REPO --version 1.0.0 --tag catalogue-v1
+build/validate_catalogue publish-prepare --packs catalogue/packs --out catalogue/publish-v1
 ```
 
-Then publish as described in [catalogue-publishing.md](catalogue-publishing.md). Extending later is the same export with a higher `--catalogue-version`, `--version` and `--tag`.
+Then publish as described in [catalogue-publishing.md](catalogue-publishing.md). When extending the same export directory, the tool increments the catalogue version and release tag. Each new pack uses its own npm package at `1.0.0`.
 
 ### Bundle pack 1 into the app
 
 ```sh
 build/validate_catalogue bundle --packs catalogue/packs --pub ~/pathwise-keys/signing.pub \
-  --repo OWNER/REPO --pack-numbers 1
+  --pack-numbers 1
 build/validate_catalogue check-release
 ```
 

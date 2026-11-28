@@ -7,7 +7,7 @@
     }
   ],
   "manifest": {
-    "package": "pathwise-catalogue-manifest",
+    "package": "@tabletop-games/pathwise-catalogue",
     "version": "1",
     "tag": "latest"
   },
@@ -24,8 +24,8 @@
     },
     {
       "name": "github-releases",
-      "manifestUrl": "https://github.com/OWNER/REPO/releases/latest/download/{file}",
-      "packUrl": "https://github.com/OWNER/REPO/releases/download/{tag}/{file}"
+      "manifestUrl": "https://github.com/Tabletop-Games/Pathwise/releases/latest/download/{file}",
+      "packUrl": "https://github.com/Tabletop-Games/Pathwise/releases/download/{tag}/{file}"
     }
   ]
 }

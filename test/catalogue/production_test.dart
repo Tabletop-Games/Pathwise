@@ -566,12 +566,7 @@ void main() {
           state: state,
           config: dir.readConfig()!,
           out: out,
-          target: const PublishTarget(
-            packagePrefix: 'pw-test',
-            packsPerPackage: 25,
-            version: '1.0.0',
-            tag: 'catalogue-v1',
-          ),
+          target: PublishTarget(tag: 'catalogue-v$version'),
           catalogueVersion: version,
           allowShort: allowShort,
         );
@@ -664,6 +659,31 @@ void main() {
         expect(report.levels, 18);
         expect(report.manifest!.entryNumbered(1)!.since, 1);
         expect(report.manifest!.entryNumbered(3)!.since, 2);
+        expect(
+          report.manifest!.packs.map((pack) => pack.version),
+          everyElement('1.0.0'),
+        );
+
+        final publication = scratch('incremental-publication');
+        final plan = preparePublish(packs: out, out: publication);
+        final scope = Directory('${publication.path}/npm/@tabletop-games');
+        expect(
+          scope.listSync().map(
+            (dir) => dir.path.split(Platform.pathSeparator).last,
+          ),
+          unorderedEquals(['pathwise-pack-000003', 'pathwise-catalogue']),
+        );
+        final release = Directory('${publication.path}/release/catalogue-v2');
+        expect(
+          release.listSync().map((file) => file.uri.pathSegments.last),
+          unorderedEquals(['pack-000003.pwc', 'manifest.json', 'manifest.sig']),
+        );
+        expect(plan.commands, hasLength(3));
+        final manifestPackage = jsonDecode(
+          File('${scope.path}/pathwise-catalogue/package.json')
+              .readAsStringSync(),
+        ) as Map<String, Object?>;
+        expect(manifestPackage['version'], '1.2.0');
       },
     );
 
@@ -694,8 +714,6 @@ void main() {
         out: out,
         target: const PublishTarget(
           packagePrefix: 'pw-test',
-          packsPerPackage: 25,
-          version: '1.0.0',
           tag: 'catalogue-v1',
         ),
         catalogueVersion: 1,
@@ -716,12 +734,7 @@ void main() {
           state: state,
           config: partial.readConfig()!,
           out: out,
-          target: const PublishTarget(
-            packagePrefix: 'pw-test',
-            packsPerPackage: 25,
-            version: '1.0.0',
-            tag: 'catalogue-v1',
-          ),
+          target: const PublishTarget(tag: 'catalogue-v1'),
           catalogueVersion: 1,
           allowShort: true,
         );
@@ -757,6 +770,12 @@ void main() {
     });
   });
 
+  test('pack package names use six-digit pack numbers', () {
+    const target = PublishTarget(tag: 'catalogue-v1');
+    expect(target.packageFor(1), '@tabletop-games/pathwise-pack-000001');
+    expect(target.packageFor(100), '@tabletop-games/pathwise-pack-000100');
+  });
+
   group('publishing', () {
     late Directory packs;
     late ProductionDir dir;
@@ -770,12 +789,7 @@ void main() {
         state: state,
         config: dir.readConfig()!,
         out: packs,
-        target: const PublishTarget(
-          packagePrefix: 'pw-test',
-          packsPerPackage: 1,
-          version: '1.0.0',
-          tag: 'catalogue-v1',
-        ),
+        target: const PublishTarget(tag: 'catalogue-v1'),
         catalogueVersion: 1,
       );
       state.close();
@@ -786,10 +800,6 @@ void main() {
         () => preparePublish(
           packs: packs,
           out: Directory('${scratch('pub').path}/out'),
-          version: '1.0.0',
-          tag: 'catalogue-v1',
-          repository: 'owner/repo',
-          manifestPackage: 'pw-test-manifest',
         ),
         throwsStateError,
       );
@@ -800,35 +810,28 @@ void main() {
         ..writeAsStringSync('${hexOf(testSeed)}\n');
       signManifestFile(packs, keyFile, 'test');
       final out = Directory('${scratch('pub').path}/out');
-      final plan = preparePublish(
-        packs: packs,
-        out: out,
-        version: '1.0.0',
-        tag: 'catalogue-v1',
-        repository: 'owner/repo',
-        manifestPackage: 'pw-test-manifest',
-      );
-      // packsPerPackage 1 puts each pack in its own package.
-      for (final name in ['pw-test-001', 'pw-test-002']) {
+      final plan = preparePublish(packs: packs, out: out);
+      for (final number in [1, 2]) {
+        final name = '@tabletop-games/pathwise-pack-00000$number';
         final json = jsonDecode(
           File('${out.path}/npm/$name/package.json').readAsStringSync(),
         ) as Map<String, Object?>;
         expect(json['name'], name);
         expect(json['version'], '1.0.0');
-        expect(
-          File(
-            '${out.path}/npm/$name/packs/pack-00000${name.endsWith('1') ? 1 : 2}.pwc',
-          ).existsSync(),
-          isTrue,
-        );
+        final files = Directory('${out.path}/npm/$name/packs').listSync();
+        expect(files.map((file) => file.uri.pathSegments.last), [
+          packFileName(number),
+        ]);
       }
       final manifestPackage = jsonDecode(
-        File('${out.path}/npm/pw-test-manifest/package.json')
+        File('${out.path}/npm/@tabletop-games/pathwise-catalogue/package.json')
             .readAsStringSync(),
       ) as Map<String, Object?>;
+      expect(manifestPackage['name'], '@tabletop-games/pathwise-catalogue');
       expect(manifestPackage['version'], '1.1.0');
       expect(
-        File('${out.path}/npm/pw-test-manifest/manifest.sig').existsSync(),
+        File('${out.path}/npm/@tabletop-games/pathwise-catalogue/manifest.sig')
+            .existsSync(),
         isTrue,
       );
       expect(
@@ -842,12 +845,39 @@ void main() {
       final script = File('${out.path}/publish.sh').readAsStringSync();
       expect(script, contains('npm publish'));
       expect(script, contains('gh release create catalogue-v1'));
-      expect(plan.commands.last, contains('gh release create'));
-      // Packs first, the manifest package last among the npm publishes.
-      expect(
-        script.indexOf('pw-test-001'),
-        lessThan(script.indexOf('pw-test-manifest')),
+      expect(plan.commands, [
+        '(cd npm/@tabletop-games/pathwise-pack-000001 && npm publish --access public)',
+        '(cd npm/@tabletop-games/pathwise-pack-000002 && npm publish --access public)',
+        startsWith(
+          'gh release create catalogue-v1 release/catalogue-v1/* --repo Tabletop-Games/Pathwise ',
+        ),
+        '(cd npm/@tabletop-games/pathwise-catalogue && npm publish --access public)',
+      ]);
+    });
+
+    test('rejects two packs assigned to the same npm package', () {
+      final file = File('${packs.path}/manifest.json');
+      file.writeAsStringSync(
+        file.readAsStringSync().replaceAll(
+          'pathwise-pack-000002',
+          'pathwise-pack-000001',
+        ),
       );
+      final key = File('${scratch('key').path}/signing.key')
+        ..writeAsStringSync('${hexOf(testSeed)}\n');
+      signManifestFile(packs, key, 'test');
+      final out = Directory('${scratch('pub').path}/out');
+      expect(
+        () => preparePublish(packs: packs, out: out),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            contains('exactly one pack'),
+          ),
+        ),
+      );
+      expect(out.existsSync(), isFalse);
     });
 
     test('an existing output directory is not overwritten', () {
@@ -860,8 +890,6 @@ void main() {
         () => preparePublish(
           packs: packs,
           out: out,
-          version: '1.0.0',
-          tag: 'catalogue-v1',
           repository: 'owner/repo',
           manifestPackage: 'm',
         ),
@@ -870,12 +898,7 @@ void main() {
     });
 
     test('the generated configuration is valid and lists mirrors in order', () {
-      final text = catalogueConfigJson(
-        channel: 'production',
-        keys: [testKey],
-        repository: 'owner/repo',
-        manifestPackage: 'pw-test-manifest',
-      );
+      final text = catalogueConfigJson(channel: 'production', keys: [testKey]);
       final config = CatalogueConfig.parse(text);
       expect(
         [for (final m in config.mirrors) m.name],
@@ -888,25 +911,25 @@ void main() {
         bytes: 100,
         sha256: 'a' * 64,
         since: 1,
-        package: 'pw-test-001',
-        version: '1.2.3',
+        package: '@tabletop-games/pathwise-pack-000002',
+        version: '1.0.0',
         tag: 'catalogue-v1',
       );
       expect(
         config.mirrors[0].packUri(entry).toString(),
-        'https://cdn.jsdelivr.net/npm/pw-test-001@1.2.3/packs/pack-000002.pwc',
+        'https://cdn.jsdelivr.net/npm/@tabletop-games/pathwise-pack-000002@1.0.0/packs/pack-000002.pwc',
       );
       expect(
         config.mirrors[1].packUri(entry).toString(),
-        'https://unpkg.com/pw-test-001@1.2.3/packs/pack-000002.pwc',
+        'https://unpkg.com/@tabletop-games/pathwise-pack-000002@1.0.0/packs/pack-000002.pwc',
       );
       expect(
         config.mirrors[2].packUri(entry).toString(),
-        'https://github.com/owner/repo/releases/download/catalogue-v1/pack-000002.pwc',
+        'https://github.com/Tabletop-Games/Pathwise/releases/download/catalogue-v1/pack-000002.pwc',
       );
       expect(
         config.manifestUri(config.mirrors[0]).toString(),
-        'https://cdn.jsdelivr.net/npm/pw-test-manifest@1/manifest.json',
+        'https://cdn.jsdelivr.net/npm/@tabletop-games/pathwise-catalogue@1/manifest.json',
       );
     });
 
@@ -922,8 +945,6 @@ void main() {
         configJson: catalogueConfigJson(
           channel: 'development',
           keys: [testKey],
-          repository: 'owner/repo',
-          manifestPackage: 'pw-test-manifest',
         ),
       );
       final errors = checkReleaseCatalogue(assets);
