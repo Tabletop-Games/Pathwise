@@ -42,6 +42,12 @@ jobs:
           echo "=====TEST-BEGIN====="
           flutter test --no-pub --reporter failures-only 2>&1 | tail -150
           echo "=====TEST-END====="
+      - name: Flow test repeat
+        continue-on-error: true
+        run: |
+          echo "=====FLOW-BEGIN"
+          for i in 1 2 3; do flutter test --no-pub test/widgets/app_flows_test.dart --plain-name "fast drag" --reporter failures-only 2>&1 | tail -25; done
+          echo "=====FLOW-END"
       - name: Contact sheets
         continue-on-error: true
         run: |
