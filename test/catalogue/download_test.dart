@@ -146,7 +146,7 @@ void main() {
 
     test('a mirror that ignores Range restarts the download cleanly', () async {
       final entry = fixture.manifest.entryNumbered(2)!;
-      net.cutAfter['one.example.test'] = 1000;
+      net.cutAfter['one.example.test'] = fixture.packs[2]!.length ~/ 3;
       net.honourRange = false;
       final bytes = await downloader.fetchPack(entry);
       expect(bytes, fixture.packs[2]);
@@ -155,7 +155,7 @@ void main() {
     test('a partial file with a bad ending never becomes a pack', () async {
       final entry = fixture.manifest.entryNumbered(2)!;
       final name = '${entry.file}.${entry.sha256.substring(0, 12)}';
-      await store.appendPartial(name, List.filled(1000, 7));
+      await store.appendPartial(name, List.filled(100, 7));
       final bytes = await downloader.fetchPack(entry);
       expect(bytes, fixture.packs[2]);
     });

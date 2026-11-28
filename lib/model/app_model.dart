@@ -841,6 +841,7 @@ class AppModel extends ChangeNotifier
     }
     notifyListeners();
   }
+
   final UserPreferences _prefs;
   late final Wallet _wallet;
   final _owned = <PathwiseTheme>{};
@@ -1917,8 +1918,8 @@ class AppModel extends ChangeNotifier
           'with app updates.';
     }
     return switch (sync?.status.phase) {
-      SyncPhase.downloading || SyncPhase.checking =>
-        'Downloading the next levels…',
+      SyncPhase.downloading ||
+      SyncPhase.checking => 'Downloading the next levels…',
       SyncPhase.waiting || SyncPhase.failed =>
         'The next levels need a connection. Other modes and the levels you '
             'already have work offline.',

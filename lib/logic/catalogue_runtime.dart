@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -40,8 +39,9 @@ final class LockedCatalogue implements CampaignCatalogue {
   LevelAvailability availability(int level) => LevelAvailability.notPublished;
 
   @override
-  Future<VerifiedPuzzle> load(int level) =>
-      Future.error(LevelUnavailable(level, LevelAvailability.notPublished, reason));
+  Future<VerifiedPuzzle> load(int level) => Future.error(
+    LevelUnavailable(level, LevelAvailability.notPublished, reason),
+  );
 }
 
 /// The catalogue and downloader the app runs with.

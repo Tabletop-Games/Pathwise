@@ -13,7 +13,6 @@ import 'package:pathwise/catalogue/pack.dart';
 import 'package:pathwise/catalogue/record.dart';
 import 'package:pathwise/catalogue/repository.dart';
 import 'package:pathwise/logic/engine/schedule.dart';
-import 'package:pathwise/logic/engine/spec.dart';
 import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/logic/puzzle_generator.dart';
 

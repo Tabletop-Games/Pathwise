@@ -60,7 +60,10 @@ void main() {
         runtime.catalogue!.load(1),
         throwsA(isA<LevelUnavailable>()),
       );
-      expect(runtime.catalogue!.availability(1), LevelAvailability.notPublished);
+      expect(
+        runtime.catalogue!.availability(1),
+        LevelAvailability.notPublished,
+      );
     });
 
     test('refuses a build with no catalogue at all', () async {
@@ -81,7 +84,10 @@ void main() {
 
     test('refuses a catalogue that does not verify', () async {
       final forged = FixtureCatalogue.build(channel: 'production');
-      final other = FixtureCatalogue.build(channel: 'production', seed: otherSeed);
+      final other = FixtureCatalogue.build(
+        channel: 'production',
+        seed: otherSeed,
+      );
       final assets = assetsOf(forged, withConfig: true);
       final runtime = await open(
         (path) async => path.endsWith('manifest.sig')
@@ -93,10 +99,13 @@ void main() {
     });
   });
 
-  test('a release build is strict unless a development catalogue is allowed', () {
-    // The defaults in a test run are neither flag, and tests are not release
-    // builds, so the flags exist and default to off.
-    expect(requireProductionCatalogue, isFalse);
-    expect(allowDevelopmentCatalogue, isFalse);
-  });
+  test(
+    'a release build is strict unless a development catalogue is allowed',
+    () {
+      // The defaults in a test run are neither flag, and tests are not release
+      // builds, so the flags exist and default to off.
+      expect(requireProductionCatalogue, isFalse);
+      expect(allowDevelopmentCatalogue, isFalse);
+    },
+  );
 }

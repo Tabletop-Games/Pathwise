@@ -7,6 +7,7 @@ import 'package:pathwise/catalogue/repository.dart';
 import 'package:pathwise/catalogue/sync.dart';
 import 'package:pathwise/logic/engine/fingerprint.dart';
 import 'package:pathwise/logic/engine/schedule.dart';
+import 'package:pathwise/logic/engine/spec.dart';
 import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/logic/puzzle_service.dart';
 import 'package:pathwise/model/app_model.dart';
@@ -66,14 +67,17 @@ void main() {
     return model;
   }
 
-  test('an installed level loads from its pack and never from the generator', () async {
-    final model = await launch();
-    await model.open(const PuzzleId.level(7));
-    expect(model.loadError, isNull);
-    expect(model.levelUnavailable, isNull);
-    final expected = (await catalogue.load(7)).puzzle;
-    expect(rawBoard(model.puzzle!), rawBoard(expected));
-  });
+  test(
+    'an installed level loads from its pack and never from the generator',
+    () async {
+      final model = await launch();
+      await model.open(const PuzzleId.level(7));
+      expect(model.loadError, isNull);
+      expect(model.levelUnavailable, isNull);
+      final expected = (await catalogue.load(7)).puzzle;
+      expect(rawBoard(model.puzzle!), rawBoard(expected));
+    },
+  );
 
   test('every installed level opens the same board on every launch', () async {
     final model = await launch();
@@ -89,28 +93,37 @@ void main() {
     }
   });
 
-  test('a level in a missing pack says so and never plays another board', () async {
-    final model = await launch(withSync: false);
-    await model.open(const PuzzleId.level(25));
-    expect(model.puzzle, isNull);
-    expect(model.levelUnavailable, isNotNull);
-    expect(model.levelUnavailable!.availability, LevelAvailability.needsDownload);
-    expect(model.loadError, contains('Connect'));
-  });
+  test(
+    'a level in a missing pack says so and never plays another board',
+    () async {
+      final model = await launch(withSync: false);
+      await model.open(const PuzzleId.level(25));
+      expect(model.puzzle, isNull);
+      expect(model.levelUnavailable, isNotNull);
+      expect(
+        model.levelUnavailable!.availability,
+        LevelAvailability.needsDownload,
+      );
+      expect(model.loadError, contains('Connect'));
+    },
+  );
 
-  test('reaching the end of the installed levels downloads the next pack', () async {
-    final model = await launch();
-    await model.open(const PuzzleId.level(16));
-    for (var i = 0; i < 100 && sync.busy; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(catalogue.installedThrough, 40);
-    // Now the next level is simply there, with no wait.
-    await model.open(const PuzzleId.level(25));
-    expect(model.levelUnavailable, isNull);
-    expect(model.puzzle, isNotNull);
-  });
+  test(
+    'reaching the end of the installed levels downloads the next pack',
+    () async {
+      final model = await launch();
+      await model.open(const PuzzleId.level(16));
+      for (var i = 0; i < 100 && sync.busy; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(catalogue.installedThrough, 40);
+      // Now the next level is simply there, with no wait.
+      await model.open(const PuzzleId.level(25));
+      expect(model.levelUnavailable, isNull);
+      expect(model.puzzle, isNotNull);
+    },
+  );
 
   test('an unavailable level opens by itself when its pack arrives', () async {
     final model = await launch();
@@ -130,18 +143,21 @@ void main() {
     expect(model.loading, isFalse);
   });
 
-  test('offline, installed levels, Daily and Time Attack keep working', () async {
-    final model = await launch();
-    online = false;
-    await model.open(const PuzzleId.level(3));
-    expect(model.puzzle, isNotNull);
-    // Daily and Time Attack are generated, not read from packs.
-    await model.open(PuzzleId.daily('2030-01-02'));
-    expect(model.puzzle, isNotNull);
-    expect(model.levelUnavailable, isNull);
-    await model.open(const PuzzleId.attack('run/1/0'));
-    expect(model.puzzle, isNotNull);
-  });
+  test(
+    'offline, installed levels, Daily and Time Attack keep working',
+    () async {
+      final model = await launch();
+      online = false;
+      await model.open(const PuzzleId.level(3));
+      expect(model.puzzle, isNotNull);
+      // Daily and Time Attack are generated, not read from packs.
+      await model.open(PuzzleId.daily('2030-01-02'));
+      expect(model.puzzle, isNotNull);
+      expect(model.levelUnavailable, isNull);
+      await model.open(const PuzzleId.attack('run/1/0'));
+      expect(model.puzzle, isNotNull);
+    },
+  );
 
   test('a corrupt downloaded pack is never played', () async {
     final model = await launch();
@@ -171,15 +187,18 @@ void main() {
   });
 
   group('stable campaign identity', () {
-    test('a level number alone fixes its spec, on any device and after reinstall', () {
-      for (final level in [1, 61, 500, 12345, 999999]) {
-        final a = campaignSpec(level);
-        final b = campaignSpec(level);
-        expect(a.key, b.key);
-        expect(a.seed, b.seed);
-        expect(PuzzleId.level(level).key, 'levels/$level');
-      }
-    });
+    test(
+      'a level number alone fixes its spec, on any device and after reinstall',
+      () {
+        for (final level in [1, 61, 500, 12345, 999999]) {
+          final a = campaignSpec(level);
+          final b = campaignSpec(level);
+          expect(a.key, b.key);
+          expect(a.seed, b.seed);
+          expect(PuzzleId.level(level).key, 'levels/$level');
+        }
+      },
+    );
 
     test('progress is keyed by the level, so saves survive a new catalogue version', () async {
       final model = await launch();
@@ -200,6 +219,10 @@ final class _Locked implements CampaignCatalogue {
 
   @override
   Future<VerifiedPuzzle> load(int level) => Future.error(
-    LevelUnavailable(level, LevelAvailability.notPublished, 'Not in this build'),
+    LevelUnavailable(
+      level,
+      LevelAvailability.notPublished,
+      'Not in this build',
+    ),
   );
 }
