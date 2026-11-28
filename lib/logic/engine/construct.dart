@@ -179,12 +179,13 @@ bool _parityAllows(int n, int start, int finish, bool portal) {
 }
 
 /// Two cells far enough apart that jumping between them changes the order in
-/// which regions are visited.
+/// which regions are visited. When the walls split the board in two, the pair
+/// straddles the split.
 (int, int)? _choosePortal(int n, Set<Wall> walls, PuzzleRandom rng) {
   final probe = Puzzle(n, [0, n * n - 1], walls: walls);
-  final distances = <int, List<int>>{};
-  List<int> distanceFrom(int source) => distances.putIfAbsent(source, () {
-    final dist = List<int>.filled(n * n, -1);
+  final area = n * n;
+  List<int> distanceFrom(int source) {
+    final dist = List<int>.filled(area, -1);
     dist[source] = 0;
     final queue = [source];
     for (var head = 0; head < queue.length; head++) {
@@ -196,13 +197,19 @@ bool _parityAllows(int n, int start, int finish, bool portal) {
       }
     }
     return dist;
-  });
+  }
+
+  final first = distanceFrom(0);
+  final split = first.contains(-1);
   final options = <(int, int)>[];
   final wanted = math.max(3, n - 2);
-  for (var a = 0; a < n * n; a++) {
+  for (var a = 0; a < area; a++) {
+    if (split && first[a] == -1) continue;
     final dist = distanceFrom(a);
-    for (var b = a + 1; b < n * n; b++) {
-      if (dist[b] >= wanted) options.add((a, b));
+    for (var b = 0; b < area; b++) {
+      if (split ? dist[b] == -1 : (b > a && dist[b] >= wanted)) {
+        options.add((a, b));
+      }
     }
   }
   if (options.isEmpty) return null;

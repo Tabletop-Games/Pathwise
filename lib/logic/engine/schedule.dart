@@ -118,7 +118,11 @@ PuzzleSpec campaignSpec(int level) {
     'walls' => spec(archetype: rng.pick(_wallArchetypes), walls: true),
     'ice' => spec(archetype: Archetype.directional, ice: true),
     'gate' => spec(archetype: Archetype.keyed, gate: true),
-    _ => spec(archetype: Archetype.wormhole, portal: true),
+    _ => spec(
+      archetype: Archetype.wormhole,
+      portal: true,
+      walls: level > portalIntro + practiceLevels,
+    ),
   };
 
   // An introduction: the mechanic alone, on a small board with plenty of

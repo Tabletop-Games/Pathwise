@@ -39,5 +39,5 @@ jobs:
           echo "=====LAB-BEGIN====="
           dart run tool/puzzle_lab.dart campaign 1 200 7 quiet 2>&1
           echo "=====DETAIL====="
-          dart run tool/puzzle_lab.dart campaign 320 14 23 2>&1
+          dart run tool/puzzle_lab.dart campaign 160 24 19 2>&1
           echo "=====LAB-END====="

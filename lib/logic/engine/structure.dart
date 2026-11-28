@@ -313,9 +313,17 @@ List<Formation> buildSkeleton(
       for (var i = 0; i < 2 + rng.nextInt(2); i++) {
         add(randomFormation(rng, n, maxEdges: 6));
       }
+    case Archetype.wormhole:
+      // Often a wall with no gap: the portal is the only way across, so the
+      // order in which the two halves are visited is the puzzle.
+      final split = rng.chance(65) ? _partition(rng, n, 0) : null;
+      if (split != null) {
+        formations.add(split);
+      } else {
+        add(randomFormation(rng, n, maxEdges: 6));
+      }
     case Archetype.directional:
     case Archetype.keyed:
-    case Archetype.wormhole:
     case Archetype.mixed:
       for (var i = 0; i < 1 + rng.nextInt(2); i++) {
         add(randomFormation(rng, n, maxEdges: 6));
