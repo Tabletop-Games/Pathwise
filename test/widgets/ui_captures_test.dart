@@ -258,7 +258,6 @@ Future<void> _screens(
     () => const StoreView(),
     after: () => tab('Upgrades'),
   );
-  await screen('collections', () => const CollectionsView());
   if (only == null) {
     final model = _model(theme);
     final rewardAds = _PreviewAds();
@@ -338,10 +337,6 @@ Future<void> _screens(
     await discoveryModel.open(const PuzzleId.level(1));
     complete(discoveryModel);
     await shot('discovery-reveal');
-    await tester.pumpWidget(
-      _shell(key, discoveryModel, rewardAds, billing, const CollectionsView()),
-    );
-    await shot('pending-discovery');
     await tester.pumpWidget(const SizedBox.shrink());
     await discoveryModel.flush();
     discoveryModel.dispose();

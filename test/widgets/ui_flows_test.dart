@@ -31,8 +31,7 @@ void main() {
     expect(find.text('Themes'), findsNothing);
     final cardWidth = tester.getSize(card).width;
     final wheel = find.byKey(const ValueKey('wheel-tile'));
-    await tester.scrollUntilVisible(wheel, 100);
-    expect(cardWidth, tester.getSize(wheel).width);
+    expect(tester.getSize(wheel).width, lessThan(cardWidth));
     expect(cardWidth, greaterThan(300));
     await tester.ensureVisible(card);
     await tester.tap(card);

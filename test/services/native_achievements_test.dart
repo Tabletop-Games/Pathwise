@@ -89,6 +89,43 @@ void main() {
     }
   });
 
+  testWidgets(
+    'claimable rewards precede closest milestones and completed ones',
+    (tester) async {
+      final app = journeyModel(MemoryStorage(), {
+        'results': {
+          for (var level = 1; level <= 25; level++)
+            'levels/$level': {'milliseconds': 1000, 'hints': 1, 'stars': 1},
+        },
+      });
+      final sync = AchievementSync(app, enabled: false);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: app),
+            ChangeNotifierProvider.value(value: sync),
+          ],
+          child: const MaterialApp(home: PlayGamesView()),
+        ),
+      );
+      final items = tester
+          .widgetList<Text>(find.byType(Text, skipOffstage: false))
+          .map((text) => text.data)
+          .toList();
+      expect(
+        items.indexOf('Ready to claim'),
+        lessThan(items.indexOf('In progress')),
+      );
+      expect(
+        items.indexOf('Puzzle Apprentice'),
+        lessThan(items.indexOf('Puzzle Enthusiast')),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      sync.dispose();
+      app.dispose();
+    },
+  );
+
   test('catalog limits, reachable prices and hidden eligibility', () {
     expect(nativeAchievements, hasLength(35));
     expect(
@@ -434,7 +471,7 @@ void main() {
           child: const MaterialApp(home: PlayGamesView()),
         ),
       );
-      expect(find.text('Google Play Achievements'), findsOneWidget);
+      expect(find.text('Achievements'), findsOneWidget);
       expect(find.text('First Steps'), findsOneWidget);
       expect(find.text('Open Google Play Achievements'), findsNothing);
       expect(find.text('Puzzle Immortal'), findsNothing);

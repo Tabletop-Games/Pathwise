@@ -7,7 +7,6 @@ enum ControlGlyph {
   levels,
   calendar,
   timer,
-  collections,
   store,
   research,
   boost,
@@ -48,10 +47,6 @@ final _glyphs = <ControlGlyph, Path>{
     (
       ControlGlyph.timer,
       'M 8 2 L 16 2 M 12 5 C 23 5 23 22 12 22 C 1 22 1 5 12 5 Z M 12 9 L 12 14 L 16 16',
-    ),
-    (
-      ControlGlyph.collections,
-      'M 4 5 L 8 4 L 8 21 L 4 22 Z M 10 4 L 16 4 L 16 21 L 10 21 Z M 18 5 L 21 4 L 23 20 L 20 21 Z',
     ),
     (
       ControlGlyph.store,
@@ -147,7 +142,6 @@ class PathIcon extends StatelessWidget {
     ControlGlyph.levels => Icons.explore_rounded,
     ControlGlyph.calendar => Icons.calendar_today_rounded,
     ControlGlyph.timer => Icons.timer_rounded,
-    ControlGlyph.collections => Icons.collections_bookmark_rounded,
     ControlGlyph.store => Icons.storefront_rounded,
     ControlGlyph.research => Icons.science_rounded,
     ControlGlyph.boost => Icons.bolt_rounded,

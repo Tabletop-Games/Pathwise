@@ -48,8 +48,49 @@ class _PlayGamesViewState extends State<PlayGamesView> {
     final model = context.watch<AppModel>();
     final sync = context.watch<AchievementSync>();
     final counters = model.achievementCounters;
+    final visible = nativeAchievements
+        .where(
+          (item) =>
+              !item.hidden || item.earned(counters) || sync.confirmed(item),
+        )
+        .toList();
+    final ready = visible
+        .where(
+          (item) =>
+              item.earned(counters) &&
+              !model.nativeAchievementRewardClaimed(item),
+        )
+        .toList();
+    final inProgress =
+        visible
+            .where((item) => !item.earned(counters) && !sync.confirmed(item))
+            .toList()
+          ..sort((a, b) {
+            final aProgress = max(
+              a.progress(counters),
+              sync.confirmedSteps(a),
+            ).clamp(0, a.target);
+            final bProgress = max(
+              b.progress(counters),
+              sync.confirmedSteps(b),
+            ).clamp(0, b.target);
+            final comparison = (bProgress * a.target).compareTo(
+              aProgress * b.target,
+            );
+            if (comparison != 0) return comparison;
+            return nativeAchievements
+                .indexOf(a)
+                .compareTo(nativeAchievements.indexOf(b));
+          });
+    final completed = visible
+        .where(
+          (item) =>
+              !ready.contains(item) &&
+              (item.earned(counters) || sync.confirmed(item)),
+        )
+        .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Google Play Achievements')),
+      appBar: AppBar(title: const Text('Achievements')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -108,44 +149,23 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                     },
             ),
             const SizedBox(height: 12),
-            for (final group in const [
-              (
-                'Campaign',
-                [AchievementMetric.solves, AchievementMetric.threeStar],
-              ),
-              (
-                'Skill',
-                [AchievementMetric.hintFree, AchievementMetric.precision],
-              ),
-              ('Daily Challenge', [AchievementMetric.daily]),
-              (
-                'Time Attack',
-                [
-                  AchievementMetric.attackFinished,
-                  AchievementMetric.attackScore,
-                ],
-              ),
-              ('Research', [AchievementMetric.research]),
-              (
-                'Collection',
-                [AchievementMetric.themes, AchievementMetric.crates],
-              ),
-            ]) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
-                child: Text(
-                  group.$1,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800),
+            for (final section in [
+              ('Ready to claim', ready),
+              ('In progress', inProgress),
+              ('Completed', completed),
+            ])
+              if (section.$2.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
+                  child: Text(
+                    section.$1,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 ),
-              ),
-              for (final item in nativeAchievements)
-                if (group.$2.contains(item.metric) &&
-                    (!item.hidden ||
-                        item.earned(counters) ||
-                        sync.confirmed(item)))
+                for (final item in section.$2)
                   _AchievementCard(item: item, model: model, sync: sync),
-            ],
+              ],
           ],
         ),
       ),

@@ -6,12 +6,14 @@ import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/journey.dart';
+import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/brand_mark.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 import 'package:pathwise/views/fortune_view.dart';
+import 'package:pathwise/views/play_games_view.dart';
 import 'package:pathwise/views/store_view.dart';
 import 'package:provider/provider.dart';
 
@@ -27,6 +29,38 @@ void main() {
     expect(recommendedCoinPack(1250), 'pathwise_coins_1250');
     expect(recommendedCoinPack(18001), isNull);
     expect(recommendedCoinPack(0), isNull);
+  });
+
+  testWidgets('home opens achievements and claims an earned reward', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = journeyModel(MemoryStorage(), {});
+    await clear(model, 1);
+    model.close();
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+    );
+    final balance = model.coinBalance;
+    expect(find.text('Collections'), findsNothing);
+    await tester.tap(find.text('Achievements'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayGamesView), findsOneWidget);
+    expect(find.text('First Steps'), findsOneWidget);
+    final claim = find.text('Claim 10 coins').first;
+    await tester.ensureVisible(claim);
+    await tester.tap(claim);
+    await tester.pumpAndSettle();
+    expect(model.coinBalance, balance + 10);
+    expect(
+      model.nativeAchievementRewardClaimed(
+        nativeAchievements.firstWhere((item) => item.id == 'firstSteps'),
+      ),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    model.dispose();
   });
 
   testWidgets('coin balance opens the unified Coins category', (tester) async {
@@ -135,10 +169,9 @@ void main() {
       final ordered = [
         'Play level 1',
         'Daily challenge',
-        'Journey',
         'Time Attack',
+        'Journey',
         'Store',
-        'Fortune Wheel',
       ];
       for (var i = 1; i < 4; i++) {
         await tester.scrollUntilVisible(find.text(ordered[i]), 100);
@@ -158,10 +191,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Boosts'), 230);
       await tester.pumpAndSettle();
       expect(position('Research').dy, closeTo(position('Boosts').dy, 8));
-      expect(
-        position('Research').dy,
-        greaterThan(position('Fortune Wheel').dy),
-      );
+
       expect(position('Research').dx, lessThan(position('Boosts').dx));
 
       await tester.scrollUntilVisible(find.byTooltip('Settings'), -250);
@@ -286,7 +316,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
       );
-      await tester.scrollUntilVisible(find.text('Fortune Wheel'), 150);
+      await tester.ensureVisible(find.text('Fortune Wheel'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fortune Wheel'));
       await tester.pump();
@@ -311,7 +341,7 @@ void main() {
       final balance = model.coinBalance;
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Fortune Wheel'), 150);
+      await tester.ensureVisible(find.text('Fortune Wheel'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fortune Wheel'));
       await tester.pump();
@@ -433,7 +463,7 @@ void main() {
       );
     }
 
-    await tester.scrollUntilVisible(find.text('Fortune Wheel'), 130);
+    await tester.ensureVisible(find.text('Fortune Wheel'));
     await tester.pumpAndSettle();
     check();
     await tester.scrollUntilVisible(find.byTooltip('Statistics'), -200);
@@ -797,6 +827,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
     );
+    await tester.scrollUntilVisible(find.text('Journey'), 200);
     await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
     expect(find.text('Treasures · 2'), findsOneWidget);

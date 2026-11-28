@@ -10,6 +10,7 @@ import '../model/app_themes.dart';
 import '../model/economy.dart';
 import '../model/game_state.dart';
 import '../model/journey.dart';
+import '../model/native_achievements.dart';
 import '../model/progression.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/control_art.dart';
@@ -21,8 +22,8 @@ import 'campaign_journey_view.dart';
 import 'connection_view.dart';
 import 'developer_view.dart';
 import 'fortune_view.dart';
-import 'journey_rewards.dart';
 import 'level_one_demo.dart';
+import 'play_games_view.dart';
 import 'progression_view.dart';
 import 'puzzle_view.dart';
 import 'settings_view.dart';
@@ -215,9 +216,18 @@ class _MainMenuViewState extends State<MainMenuView>
         model.storageError,
         model.result(model.daily),
         model.activeId == null,
+        model.achievementRevision,
       ),
     );
     final model = context.read<AppModel>();
+    final achievementCounters = model.achievementCounters;
+    final availableAchievements = nativeAchievements
+        .where(
+          (item) =>
+              item.earned(achievementCounters) &&
+              !model.nativeAchievementRewardClaimed(item),
+        )
+        .length;
     final palette = BoardPalette.palettes[model.theme]!;
     final chapter = chapterFor(model.highestUnlocked);
     final chapterProgress = model.chapterClears(chapter);
@@ -333,14 +343,30 @@ class _MainMenuViewState extends State<MainMenuView>
                         label: '${model.hintsRemaining} hints. Get hints',
                         onTap: () => showHintShop(context, model),
                       ),
-                      if (context.select<ConnectivityService?, bool>(
-                        (c) => c?.state == ConnectivityState.offline,
-                      )) ...[
-                        const SizedBox(width: 8),
-                        OfflineStatusChip(palette: palette),
-                      ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: _WheelCard(
+                            key: const ValueKey('wheel-tile'),
+                            palette: palette,
+                            spinReady: spinReady,
+                            waitSeconds: model.fortuneWait,
+                            onTap: _openWheel,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
+                  if (context.select<ConnectivityService?, bool>(
+                    (service) => service?.state == ConnectivityState.offline,
+                  )) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OfflineStatusChip(palette: palette),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   _CampaignHeroCard(
                     palette: palette,
@@ -364,7 +390,7 @@ class _MainMenuViewState extends State<MainMenuView>
                       onTap: () => showChapterTreasures(context),
                     ),
                   ],
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
                   _DailyCard(
                     palette: palette,
                     done: dailyDone,
@@ -379,6 +405,23 @@ class _MainMenuViewState extends State<MainMenuView>
                         ? 'Resume'
                         : 'Play daily',
                     onTap: () => openPuzzle(context, currentDaily),
+                  ),
+                  const SizedBox(height: 10),
+                  _TimeAttackCard(
+                    palette: palette,
+                    running: attackRunning,
+                    best: model.attackBest,
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const _AttackSetup()),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Your progress',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: palette.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   _ShortcutRow(
@@ -401,31 +444,26 @@ class _MainMenuViewState extends State<MainMenuView>
                       ),
                       _ActivityTile(
                         palette: palette,
-                        title: 'Collections',
-                        subtitle: 'Themes & tips',
-                        icon: Image.asset(
-                          'assets/art/ui/collections.webp',
-                          width: 34,
-                          height: 34,
-                          fit: BoxFit.contain,
-                          gaplessPlayback: true,
-                        ),
+                        title: 'Achievements',
+                        subtitle: availableAchievements == 0
+                            ? 'Rewards'
+                            : '$availableAchievements ready',
+                        icon: const GameArt(ArtKind.trophy, size: 34),
                         onTap: () => Navigator.push<void>(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const CollectionsView(),
+                            builder: (_) => const PlayGamesView(),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  _TimeAttackCard(
-                    palette: palette,
-                    running: attackRunning,
-                    best: model.attackBest,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const _AttackSetup()),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Explore',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: palette.ink,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -434,14 +472,6 @@ class _MainMenuViewState extends State<MainMenuView>
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(builder: (_) => const StoreView()),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  _WheelCard(
-                    key: const ValueKey('wheel-tile'),
-                    palette: palette,
-                    spinReady: spinReady,
-                    waitSeconds: model.fortuneWait,
-                    onTap: _openWheel,
                   ),
                   const SizedBox(height: 10),
                   _ShortcutRow(
@@ -1191,53 +1221,56 @@ class _WheelCardState extends State<_WheelCard> {
   Widget build(BuildContext context) {
     final wait = context.read<AppModel>().fortuneWait;
     final ready = widget.spinReady || wait == 0;
-    return GameCard(
-      selected: ready,
-      onTap: widget.onTap,
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      child: Row(
-        children: [
-          _UiArtIcon(
-            assetPath: 'assets/art/ui/wheel_ticket.webp',
-            fallback: GameArt(ArtKind.wheel, size: 34),
-            size: 34,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Fortune Wheel',
-                  style: TextStyle(
-                    color: widget.palette.ink,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                ),
-                if (!ready && wait > 0) ...[
-                  const SizedBox(height: 2),
+    return Semantics(
+      button: true,
+      label: ready
+          ? 'Fortune Wheel, free spin ready'
+          : 'Fortune Wheel, ${fortuneCountdown(wait)}',
+      child: GameCard(
+        selected: ready,
+        onTap: widget.onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _UiArtIcon(
+              assetPath: 'assets/art/ui/wheel_ticket.webp',
+              fallback: const GameArt(ArtKind.wheel, size: 30),
+              size: 30,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    fortuneCountdown(wait),
+                    'Fortune Wheel',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: widget.palette.mutedInk,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                      color: widget.palette.ink,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                  Text(
+                    ready ? 'Free spin' : fortuneCountdown(wait),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ready
+                          ? widget.palette.route
+                          : widget.palette.mutedInk,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-          if (ready)
-            ActionPill(
-              label: 'Free spin',
-              tone: ActionTone.primary,
-              onTap: widget.onTap,
-            )
-          else
-            Icon(Icons.chevron_right_rounded, color: widget.palette.mutedInk),
-        ],
+          ],
+        ),
       ),
     );
   }

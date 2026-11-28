@@ -48,6 +48,8 @@ Time Attack stays quick to read: open boards and a few simple walls, with no ice
 
 ## Journey and rewards
 
+The home screen opens Achievements, where players can claim earned rewards and see remaining milestones sorted by completion percentage. Owned themes and tips can be equipped from the Store.
+
 - Journey shows the campaign bottom to top as a lazy path of isometric platforms. It opens at the current level, supports jumping to a level or chapter, and opens a replay from any completed platform. Chapters are 25 levels.
 - **Chapter treasure.** Clearing all 25 levels of a chapter makes its treasure claimable from the level results or Journey. The results screen opens a claim popup, and dismissed rewards remain available in Journey. Return to Levels opens Journey. Claiming is local and ad-free and grants 25 coins and one hint exactly once (one ledger entry and the hint in the same save).
 - **Completion multiplier.** After a first campaign clear, the player may stop a moving 2×/3×/4× marker (3× only when reduced motion is on). A rewarded video then grants the difference on the clear's earned coins, once per level, only after the SDK earned callback. Nothing about the clear depends on ads or the network.

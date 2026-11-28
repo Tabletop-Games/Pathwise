@@ -22,9 +22,11 @@ A polished, illustrated mobile puzzle game: a large board and a campaign path in
 | Sound effects | `assets/audio/`, `lib/logic/sound_service.dart` |
 | Haptics | `lib/logic/haptic_service.dart` |
 
+The home screen places the Fortune Wheel beside streak and hint controls, then groups campaign, Daily Challenge and Time Attack before progress shortcuts and other destinations.
+
 ## Themes and accessibility
 
-`test/model/theme_contrast_test.dart` checks every palette in `PathwiseTheme.values`. Text must reach 4.5:1 and meaningful graphics 3:1 against the colour actually behind them. Cosmetic artwork in the Store and collections is shown as it is; only the tip on the board gets a contrast halo, and only on the High Contrast and AMOLED themes.
+`test/model/theme_contrast_test.dart` checks every palette in `PathwiseTheme.values`. Text must reach 4.5:1 and meaningful graphics 3:1 against the colour actually behind them. Cosmetic artwork in the Store is shown as it is; only the tip on the board gets a contrast halo, and only on the High Contrast and AMOLED themes.
 
 ## Visual regression
 
