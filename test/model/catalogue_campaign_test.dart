@@ -191,9 +191,10 @@ void main() {
     await model.open(const PuzzleId.level(3));
     final board = await catalogue.load(3);
     model.begin(board.solution.first);
-    while (!model.complete) {
+    for (var i = 0; i < board.solution.length && !model.complete; i++) {
       model.step(board.solution[model.path.length]);
     }
+    expect(model.complete, isTrue);
     model.end();
     await model.flush();
     expect(model.result(const PuzzleId.level(3)), isNotNull);

@@ -41,5 +41,5 @@ jobs:
         continue-on-error: true
         run: |
           echo "=====TEST-BEGIN====="
-          flutter test --no-pub --reporter failures-only 2>&1 | grep -v '^Shell:' | grep -v 'interstitial skipped' | tail -400
+          timeout 1200 flutter test --no-pub --reporter failures-only 2>&1 | grep -v '^Shell:' | grep -v 'interstitial skipped' | tail -400
           echo "=====TEST-END====="
