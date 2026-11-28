@@ -40,8 +40,20 @@ jobs:
         continue-on-error: true
         run: |
           echo "=====TEST-BEGIN====="
-          flutter test --no-pub --reporter expanded 2>&1 | tail -400
+          flutter test --no-pub --reporter expanded 2>&1 | tail -120
           echo "=====TEST-END====="
+      - name: Contact sheets
+        continue-on-error: true
+        run: |
+          PATHWISE_CAPTURE_DIR="$RUNNER_TEMP/sheets" flutter test --no-pub test/widgets/puzzle_contact_sheet_test.dart 2>&1 | tail -30
+      - name: Upload sheets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheets
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Lab
         continue-on-error: true
         run: |
