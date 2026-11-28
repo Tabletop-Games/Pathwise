@@ -11,7 +11,9 @@ import '../logic/game_state_storage.dart';
 import '../logic/haptic_service.dart';
 import '../logic/mechanic_tutorials.dart';
 import '../logic/puzzle.dart';
-import '../logic/puzzle_generator.dart';
+import '../logic/engine/spec.dart';
+import '../logic/level_one.dart';
+import '../logic/puzzle_service.dart';
 import '../logic/sound_service.dart';
 import '../logic/star_rating.dart';
 import 'economy.dart';
@@ -27,9 +29,8 @@ import 'progression.dart';
 import 'time_attack.dart';
 import 'user_preferences.dart';
 
-typedef PuzzleLoader = Future<VerifiedPuzzle> Function(
-  ({int size, int seed, int clues}) request,
-);
+/// Replaces board generation in tests.
+typedef PuzzleLoader = Future<VerifiedPuzzle> Function(PuzzleSpec spec);
 
 class AppModel extends ChangeNotifier
     implements BoardControls, RejectionControls, AchievementSyncTarget {
@@ -38,6 +39,7 @@ class AppModel extends ChangeNotifier
     required Map<String, dynamic> snapshot,
     DateTime Function()? today,
     PuzzleLoader? loader,
+    PuzzleService? puzzles,
     BootTime? Function()? bootTime,
     this.debugTools = false,
     this.connectivity,
@@ -46,6 +48,7 @@ class AppModel extends ChangeNotifier
     HapticService? haptic,
   }) : _wallClock = today ?? DateTime.now,
        _loader = loader,
+       _puzzles = puzzles ?? PuzzleService(),
        _bootTime = bootTime ?? (() => null),
        _prefs = UserPreferences.fromJson(_map(snapshot['preferences'])),
        _providedSound = sound,
@@ -255,14 +258,6 @@ class AppModel extends ChangeNotifier
     _processCrates();
     notifyListeners();
   }
-
-  static Future<VerifiedPuzzle> _generate(
-    ({int size, int seed, int clues}) request,
-    int level,
-  ) => compute((request) => generatePuzzle(request.$1, level: request.$2), (
-    request,
-    level,
-  ));
 
   final BootTime? Function() _bootTime;
 
@@ -792,6 +787,7 @@ class AppModel extends ChangeNotifier
   }
 
   final PuzzleLoader? _loader;
+  final PuzzleService _puzzles;
   final UserPreferences _prefs;
   late final Wallet _wallet;
   final _owned = <PathwiseTheme>{};
@@ -1775,11 +1771,12 @@ class AppModel extends ChangeNotifier
     notifyListeners();
 
     try {
-      final generation = id.generation;
-      final board =
-          await (_loader?.call(generation) ??
-              _generate(generation, id.mode == PlayMode.levels ? id.level : 0));
+      final spec = id.spec;
+      final following = id.following;
+      _puzzles.retain([spec, if (following != null) following.spec]);
+      final board = await (_loader?.call(spec) ?? _puzzles.load(spec));
       if (_disposed || request != _request) return;
+      if (_loader == null && following != null) _puzzles.prefetch(following.spec);
       final game = GameController(board);
       _game = game;
       if (id.mode != PlayMode.attack) {
@@ -2094,8 +2091,9 @@ class AppModel extends ChangeNotifier
     if (puzzle != null && addedCells.isNotEmpty) {
       final portal = puzzle.portal;
       if (portal != null &&
-          addedCells.contains(portal.$2) &&
-          _game!.path.contains(portal.$1)) {
+          addedCells.any((cell) => puzzle.portalPartner(cell) != null) &&
+          _game!.path.contains(portal.$1) &&
+          _game!.path.contains(portal.$2)) {
         feedback(HapticEvent.portal, SoundEvent.portal);
         return;
       }
@@ -2126,7 +2124,7 @@ class AppModel extends ChangeNotifier
     final previousAchievements = achievementCounters;
     final coinsBefore = coinBalance;
     _results[id.key] = (milliseconds: 15000, hints: 0, unassisted: true);
-    final demoStars = starThresholdsForLevel(1).rate(15000);
+    final demoStars = starThresholdsForBoard(levelOneBoard).rate(15000);
     _levelStars[id.key] = demoStars;
     _recordCampaignStars(oldStars: null, newStars: demoStars);
     _achievements.precision++;
@@ -2424,6 +2422,7 @@ class AppModel extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _puzzles.retain(const []);
     connectivity?.removeListener(_onConnectivityChanged);
     _tick?.cancel();
     _saveTimer?.cancel();

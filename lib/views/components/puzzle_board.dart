@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../logic/game_controller.dart';
 import '../../logic/puzzle.dart';
-import '../../logic/puzzle_generator.dart';
+import '../../logic/level_one.dart';
 import '../../logic/tip_tracker.dart';
 import '../../model/app_themes.dart';
 import '../../model/game_state.dart';
@@ -27,10 +27,7 @@ class LevelOneBoardPreview extends StatelessWidget {
   final PathTip tip;
 
   final BoardPalette palette;
-  static final _board = generatePuzzle(
-    const PuzzleId.level(1).generation,
-    level: 1,
-  );
+  static final _board = levelOneBoard;
 
   /// One stable prefix of the actual Level 1 solution, shared by all themes.
   static VerifiedPuzzle get board => _board;
@@ -322,9 +319,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       canEnter: _canEnterCell,
     );
     final isPortalJump =
-        prevCell != null &&
-        widget.puzzle.portal?.$1 == prevCell &&
-        widget.puzzle.portal?.$2 == visual.cell;
+        prevCell != null && widget.puzzle.isPortalJump(prevCell, visual.cell);
     _visual.value = visual;
     _driveSpring(visual, snap: snap || isPortalJump, snapTip: _pointer != null);
     final trim = visual.trim ? (cell: visual.cell, tip: visual.tip) : null;
@@ -656,8 +651,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
             _TileMark.key => 'key',
             _TileMark.lockedGate => 'locked gate',
             _TileMark.openGate => 'unlocked gate',
-            _TileMark.portalEntry => 'portal entry',
-            _TileMark.portalExit => 'portal exit',
+            _TileMark.portal => 'portal',
             _TileMark.ice => 'ice',
           },
         )
@@ -667,7 +661,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
   }
 }
 
-enum _TileMark { key, lockedGate, openGate, portalEntry, portalExit, ice }
+enum _TileMark { key, lockedGate, openGate, portal, ice }
 
 typedef _Mark = ({_TileMark kind});
 _Mark _mark(_TileMark kind) => (kind: kind);
@@ -680,10 +674,7 @@ Iterable<_Mark> _marksAt(Puzzle puzzle, int cell, Set<int> visited) sync* {
         visited.contains(key) ? _TileMark.openGate : _TileMark.lockedGate,
       );
   }
-  if (puzzle.portal case (final entry, final exit)) {
-    if (cell == entry) yield _mark(_TileMark.portalEntry);
-    if (cell == exit) yield _mark(_TileMark.portalExit);
-  }
+  if (puzzle.portalPartner(cell) != null) yield _mark(_TileMark.portal);
   if (puzzle.iceTiles.contains(cell)) yield _mark(_TileMark.ice);
 }
 
@@ -705,7 +696,7 @@ void _paintTile(
   Color hue(_TileMark kind) => switch (kind) {
     _TileMark.key || _TileMark.lockedGate || _TileMark.openGate =>
       dark ? const Color(0xffffd46b) : const Color(0xff854b00),
-    _TileMark.portalEntry || _TileMark.portalExit =>
+    _TileMark.portal =>
       dark ? const Color(0xff70e3d5) : const Color(0xff087b78),
     _TileMark.ice => dark ? const Color(0xff93d4ff) : const Color(0xff2469a5),
   };
@@ -820,22 +811,17 @@ void _paintTile(
           ink,
         );
         canvas.drawCircle(const Offset(0, .115), .026, ink);
-      case _TileMark.portalEntry:
-      case _TileMark.portalExit:
+      case _TileMark.portal:
         final portal = Rect.fromCircle(center: Offset.zero, radius: .34);
         canvas.drawArc(portal, .16, math.pi - .32, false, ink);
         canvas.drawArc(portal, math.pi + .16, math.pi - .32, false, ink);
-        final entry = mark.kind == _TileMark.portalEntry;
         final diamond = Path()
           ..moveTo(0, -.14)
           ..lineTo(.14, 0)
           ..lineTo(0, .14)
           ..lineTo(-.14, 0)
           ..close();
-        canvas.drawPath(
-          diamond,
-          ink..style = entry ? PaintingStyle.fill : PaintingStyle.stroke,
-        );
+        canvas.drawPath(diamond, ink..style = PaintingStyle.fill);
       case _TileMark.ice:
         for (var ray = 0; ray < 6; ray++) {
           canvas.save();
@@ -913,10 +899,10 @@ class BoardRulesButton extends StatelessWidget {
       if (puzzle.portal != null)
         (
           'Portals',
-          'Enter the solid diamond to jump to the matching open diamond.',
+          'Enter one portal ring to come out of the other.',
           [
-            [_mark(_TileMark.portalEntry)],
-            [_mark(_TileMark.portalExit)],
+            [_mark(_TileMark.portal)],
+            [_mark(_TileMark.portal)],
           ],
         ),
       if (puzzle.iceTiles.isNotEmpty)
@@ -1088,7 +1074,7 @@ class _BoardPainter extends CustomPainter {
         ? null
         : (move.reason == MoveRejection.ice ||
                   (move.reason == MoveRejection.portal &&
-                      puzzle.portal?.$1 == move.from)
+                      puzzle.portalPartner(move.from) != null)
               ? move.from
               : move.target);
     final shake = reducedMotion
@@ -1174,7 +1160,7 @@ class _BoardPainter extends CustomPainter {
           trimmed != null && i == route.length - 1 && trimmed.cell == cell
           ? trimmed.tip
           : _center(cell);
-      if (puzzle.portal?.$2 == cell) {
+      if (puzzle.isPortalJump(route[i - 1], cell)) {
         portalJumpAt.add(points.length);
       }
       points.add(point);

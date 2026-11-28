@@ -30,14 +30,23 @@ jobs:
           git diff --no-color || true
           echo "=====FORMAT-PATCH-END====="
           git checkout -- .
-      - name: Analyze engine
+      - name: Analyze
         continue-on-error: true
-        run: dart analyze lib/logic tool/puzzle_lab.dart
+        run: |
+          echo "=====ANALYZE-BEGIN====="
+          flutter analyze --no-pub 2>&1
+          echo "=====ANALYZE-END====="
+      - name: Test
+        continue-on-error: true
+        run: |
+          echo "=====TEST-BEGIN====="
+          flutter test --no-pub --reporter expanded 2>&1 | tail -400
+          echo "=====TEST-END====="
       - name: Lab
         continue-on-error: true
         run: |
           echo "=====LAB-BEGIN====="
-          dart run tool/puzzle_lab.dart campaign 1 200 7 quiet 2>&1
+          dart run tool/puzzle_lab.dart campaign 1 60 7 quiet 2>&1
           echo "=====DETAIL====="
           dart run tool/puzzle_lab.dart campaign 160 24 19 2>&1
           echo "=====LAB-END====="

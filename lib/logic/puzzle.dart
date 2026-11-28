@@ -106,6 +106,17 @@ final class Puzzle {
     return null;
   }
 
+  /// True when stepping between [from] and [to] is a portal jump rather than
+  /// a walk to a neighbouring cell.
+  bool isPortalJump(int from, int to) {
+    final pair = portal;
+    if (pair == null) return false;
+    final linked =
+        (from == pair.$1 && to == pair.$2) ||
+        (from == pair.$2 && to == pair.$1);
+    return linked && !neighbors[from].contains(to);
+  }
+
   /// The next cell the route is forced to take after arriving at [cell] from
   /// [previous], `-1` when that cell lies outside the grid, or null when the
   /// route is free to choose.

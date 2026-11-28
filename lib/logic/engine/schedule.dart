@@ -217,7 +217,7 @@ const _dailyBands = [
   DifficultyBand.easy,
   DifficultyBand.intermediate,
   DifficultyBand.advanced,
-  DifficultyBand.expert,
+  DifficultyBand.advanced,
 ];
 
 int _dayNumber(String day) {

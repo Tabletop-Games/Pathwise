@@ -45,6 +45,22 @@ final class PuzzleId {
 
   int get size => spec.size;
 
+  /// The board that follows this one in its mode, when there is one. The model
+  /// builds it in the background while this one is played.
+  PuzzleId? get following => switch (mode) {
+    PlayMode.levels => PuzzleId.level(level + 1),
+    PlayMode.attack => PuzzleId.attack(
+      '${(value as String).substring(0, (value as String).lastIndexOf('/'))}'
+      '/${attackIndex + 1}',
+    ),
+    PlayMode.daily =>
+      checkpoint == null
+          ? null
+          : checkpoint! + 1 < dailyCheckpointCount
+          ? PuzzleId.dailyCheckpoint(value as String, checkpoint! + 1)
+          : PuzzleId.daily(value as String),
+  };
+
   int get attackIndex => int.parse((value as String).split('/').last);
   String? get layoutLabel => mode != PlayMode.attack || attackIndex < 3
       ? null

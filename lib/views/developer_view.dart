@@ -9,8 +9,11 @@ import '../cloud/cloud_sync_service.dart';
 import '../logic/game_state_storage.dart';
 import '../logic/haptic_service.dart';
 import '../logic/notification_service.dart';
+import '../logic/engine/report.dart';
+import '../logic/engine/schedule.dart';
 import '../logic/puzzle.dart';
 import '../logic/puzzle_generator.dart';
+import '../logic/puzzle_profile.dart';
 import '../logic/sound_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
@@ -20,9 +23,24 @@ import '../ui/game_ui.dart';
 import 'main_menu_view.dart';
 import 'puzzle_view.dart';
 
-VerifiedPuzzle _generateForSolutionViewer(
-  ({int level, ({int size, int seed, int clues}) gen}) args,
-) => generatePuzzle(args.gen, level: args.level);
+typedef _DevBuild = ({VerifiedPuzzle board, String report});
+
+/// Builds a board and its report off the UI isolate.
+_DevBuild _buildForDeveloper(PuzzleSpec spec) {
+  final stats = GenerationStats();
+  final watch = Stopwatch()..start();
+  final board = generatePuzzle(spec, stats: stats);
+  watch.stop();
+  return (
+    board: board,
+    report: describeGeneration(
+      spec,
+      board,
+      stats: stats,
+      milliseconds: watch.elapsedMilliseconds,
+    ),
+  );
+}
 
 class DeveloperView extends StatefulWidget {
   const DeveloperView({super.key});
@@ -39,52 +57,76 @@ class _DeveloperViewState extends State<DeveloperView> {
 
   String? _statusMessage;
   int _previewSize = 5;
-  int _mechanicLevel = 0;
+  DifficultyBand _band = DifficultyBand.intermediate;
+  Archetype _archetype = Archetype.openOrder;
+  CheckpointStyle _style = CheckpointStyle.standard;
   int _seed = 1;
-  int _clueFactor = 2;
-  VerifiedPuzzle? _generated;
+  bool _busy = false;
+  PuzzleSpec? _spec;
+  _DevBuild? _generated;
+
+  PuzzleSpec _previewSpec(int seed) => PuzzleSpec(
+    id: 'dev/$seed',
+    kind: GenerationKind.campaign,
+    size: _previewSize,
+    band: _band,
+    archetype: _archetype,
+    walls: switch (_archetype) {
+      Archetype.corridors ||
+      Archetype.chambers ||
+      Archetype.bottleneck ||
+      Archetype.interlock ||
+      Archetype.mixed => true,
+      _ => false,
+    },
+    ice: _archetype == Archetype.directional || _archetype == Archetype.mixed,
+    gate: _archetype == Archetype.keyed,
+    portal: _archetype == Archetype.wormhole,
+    style: _style,
+  );
 
   void _setStatus(String message) {
     if (!mounted) return;
     setState(() => _statusMessage = message);
   }
 
-  void _generate(int seed) {
+  Future<void> _generate(int seed) async {
+    final spec = _previewSpec(seed);
+    setState(() {
+      _busy = true;
+      _statusMessage = 'Generating ${spec.id}…';
+    });
     try {
-      final board = generatePuzzle((
-        size: _previewSize,
-        seed: seed,
-        clues: _previewSize * _clueFactor,
-      ), level: _mechanicLevel);
-      final puzzle = board.puzzle;
-      final active = [
-        if (puzzle.walls.isNotEmpty) 'Walls',
-        if (puzzle.gate != null) 'Keys',
-        if (puzzle.portal != null) 'Portals',
-        if (puzzle.iceTiles.isNotEmpty) 'Ice',
-      ];
+      final built = await compute(_buildForDeveloper, spec);
+      if (!mounted) return;
+      final profile = built.board.profile;
       setState(() {
         _seed = seed;
-        _generated = board;
+        _spec = spec;
+        _generated = built;
+        _busy = false;
         _statusMessage =
-            'Certified unique · seed $seed · ${active.isEmpty ? 'Classic' : active.join(', ')} · ${board.solution.length} cells';
+            'Certified unique · seed $seed · ${profile?.band.name ?? 'unrated'} · '
+            '${built.board.solution.length} cells';
       });
     } catch (error) {
+      if (!mounted) return;
       setState(() {
         _generated = null;
+        _busy = false;
         _statusMessage = 'Generation failed for seed $seed: $error';
       });
     }
   }
 
-  Future<void> _openSolutionViewer({VerifiedPuzzle? customBoard}) async {
-    if (customBoard != null) {
+  Future<void> _openSolutionViewer({_DevBuild? built}) async {
+    if (built != null && _spec != null) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => _CertifiedSolutionView(
-            title: 'Generated Seed $_seed',
-            preloaded: customBoard,
-            seed: _seed,
+            title: 'Generated ${_spec!.id}',
+            spec: _spec!,
+            preloaded: built,
           ),
         ),
       );
@@ -98,9 +140,8 @@ class _DeveloperViewState extends State<DeveloperView> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => _CertifiedSolutionView(
-          title: 'Level $level Certified Solution',
-          level: level,
-          seed: PuzzleId.level(level).generation.seed,
+          title: 'Level $level certified solution',
+          spec: campaignSpec(level),
         ),
       ),
     );
@@ -282,19 +323,11 @@ class _DeveloperViewState extends State<DeveloperView> {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        for (final (label, level) in [
-                          ('Classic', 0),
-                          ('Walls', 21),
-                          ('Keys', 71),
-                          ('Portals', 101),
-                          ('Ice', 151),
-                          ('Mixed', 201),
-                        ])
+                        for (final band in DifficultyBand.values)
                           ChoiceChip(
-                            label: Text(label),
-                            selected: _mechanicLevel == level,
-                            onSelected: (_) =>
-                                setState(() => _mechanicLevel = level),
+                            label: Text(band.name),
+                            selected: _band == band,
+                            onSelected: (_) => setState(() => _band = band),
                           ),
                       ],
                     ),
@@ -302,16 +335,24 @@ class _DeveloperViewState extends State<DeveloperView> {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        for (final (name, factor) in [
-                          ('Sparse', 1),
-                          ('Standard', 2),
-                          ('Guided', 3),
-                        ])
+                        for (final archetype in Archetype.values)
                           ChoiceChip(
-                            label: Text(name),
-                            selected: _clueFactor == factor,
+                            label: Text(archetype.name),
+                            selected: _archetype == archetype,
                             onSelected: (_) =>
-                                setState(() => _clueFactor = factor),
+                                setState(() => _archetype = archetype),
+                          ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (final style in CheckpointStyle.values)
+                          ChoiceChip(
+                            label: Text(style.name),
+                            selected: _style == style,
+                            onSelected: (_) => setState(() => _style = style),
                           ),
                       ],
                     ),
@@ -330,7 +371,9 @@ class _DeveloperViewState extends State<DeveloperView> {
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
-                          onPressed: () {
+                          onPressed: _busy
+                              ? null
+                              : () {
                             final seed = int.tryParse(_seedInput.text.trim());
                             if (seed == null) {
                               _setStatus('Enter a numeric seed.');
@@ -342,14 +385,14 @@ class _DeveloperViewState extends State<DeveloperView> {
                         ),
                       ],
                     ),
-                    if (_generated case final board?) ...[
+                    if (_generated case final built?) ...[
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
                         children: [
                           OutlinedButton(
-                            onPressed: () => _play(board),
+                            onPressed: () => _play(built.board),
                             child: const Text('Play'),
                           ),
                           OutlinedButton(
@@ -360,9 +403,8 @@ class _DeveloperViewState extends State<DeveloperView> {
                             child: const Text('Next seed'),
                           ),
                           OutlinedButton(
-                            onPressed: () =>
-                                _openSolutionViewer(customBoard: board),
-                            child: const Text('View solution'),
+                            onPressed: () => _openSolutionViewer(built: built),
+                            child: const Text('Report and solution'),
                           ),
                           OutlinedButton(
                             onPressed: () {
@@ -595,22 +637,20 @@ class _DeveloperViewState extends State<DeveloperView> {
 class _CertifiedSolutionView extends StatefulWidget {
   const _CertifiedSolutionView({
     required this.title,
-    this.level,
+    required this.spec,
     this.preloaded,
-    required this.seed,
   });
 
   final String title;
-  final int? level;
-  final VerifiedPuzzle? preloaded;
-  final int seed;
+  final PuzzleSpec spec;
+  final _DevBuild? preloaded;
 
   @override
   State<_CertifiedSolutionView> createState() => _CertifiedSolutionViewState();
 }
 
 class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
-  VerifiedPuzzle? _board;
+  _DevBuild? _built;
   String? _error;
   bool _loading = true;
 
@@ -618,7 +658,7 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
   void initState() {
     super.initState();
     if (widget.preloaded != null) {
-      _board = widget.preloaded;
+      _built = widget.preloaded;
       _loading = false;
     } else {
       _load();
@@ -627,14 +667,10 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
 
   Future<void> _load() async {
     try {
-      final level = widget.level!;
-      final board = await compute(_generateForSolutionViewer, (
-        level: level,
-        gen: PuzzleId.level(level).generation,
-      ));
+      final built = await compute(_buildForDeveloper, widget.spec);
       if (!mounted) return;
       setState(() {
-        _board = board;
+        _built = built;
         _loading = false;
       });
     } catch (error) {
@@ -667,7 +703,7 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
                         child: Text(_error!),
                       ),
                     )
-                  : _buildContent(context, _board!, palette),
+                  : _buildContent(context, _built!, palette),
             ),
           ),
         ),
@@ -677,9 +713,10 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
 
   Widget _buildContent(
     BuildContext context,
-    VerifiedPuzzle board,
+    _DevBuild built,
     BoardPalette palette,
   ) {
+    final board = built.board;
     final puzzle = board.puzzle;
     final mechanics = [
       if (puzzle.walls.isNotEmpty) 'Walls (${puzzle.walls.length})',
@@ -687,12 +724,6 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
       if (puzzle.portal != null) 'Portal',
       if (puzzle.iceTiles.isNotEmpty) 'Ice (${puzzle.iceTiles.length})',
     ];
-    final summary =
-        '${widget.title}\n'
-        'Size: ${puzzle.size}x${puzzle.size} | Seed: ${widget.seed}\n'
-        'Mechanics: ${mechanics.isEmpty ? 'Classic' : mechanics.join(', ')}\n'
-        'Checkpoints: ${puzzle.checkpoints.join(' -> ')}\n'
-        'Solution (${board.solution.length} cells): ${board.solution.join(' -> ')}';
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -717,7 +748,7 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${puzzle.size}×${puzzle.size} · Seed ${widget.seed}',
+                '${puzzle.size}×${puzzle.size} · Seed ${widget.spec.seed}',
                 style: TextStyle(
                   color: palette.ink,
                   fontWeight: FontWeight.w800,
@@ -745,13 +776,27 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
                 icon: Icons.copy_rounded,
                 tone: ActionTone.primary,
                 onTap: () {
-                  Clipboard.setData(ClipboardData(text: summary));
+                  Clipboard.setData(ClipboardData(text: built.report));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Copied solution details.')),
+                    const SnackBar(content: Text('Copied the report.')),
                   );
                 },
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        GameCard(
+          padding: const EdgeInsets.all(14),
+          child: SelectableText(
+            built.report,
+            key: const ValueKey('generation-report'),
+            style: TextStyle(
+              color: palette.ink,
+              fontFamily: 'monospace',
+              fontSize: 11,
+              height: 1.25,
+            ),
           ),
         ),
       ],
