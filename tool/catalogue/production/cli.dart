@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:pathwise/catalogue/bytes.dart' show hexOf;
+import 'package:pathwise/catalogue/bytes.dart' show hashText, hexOf;
 import 'package:pathwise/catalogue/config.dart';
 import 'package:pathwise/catalogue/manifest.dart';
+import 'package:pathwise/catalogue/pack.dart';
 import 'package:pathwise/catalogue/record.dart';
 import 'package:pathwise/catalogue/versions.dart';
 import 'package:pathwise/logic/engine/construct.dart' show GenerationStats;
@@ -130,8 +131,11 @@ Future<int> produceCommand(
   } on FormatException catch (error) {
     throw UsageError(error.message);
   }
-  if (wanted.levels.last > campaignLevels) {
-    throw const UsageError('The campaign has $campaignLevels levels at most');
+  if (wanted.levels.last > maxCatalogueLevels) {
+    throw const UsageError(
+      'A catalogue has at most $maxCatalogueLevels levels: pack numbers have '
+      'six digits',
+    );
   }
 
   final state = ProductionState.open(dir);
@@ -631,6 +635,47 @@ int verifyCommand(Map<String, String> flags) {
     report.ok ? 'VERIFIED' : 'FAILED: ${report.errors.length} problems',
   );
   return report.ok ? 0 : 1;
+}
+
+/// `reproduce`: rebuilds a published level from the candidate number stored in
+/// its pack and checks that the result is the same board, byte for byte.
+///
+/// A published level is never replaced. This is the recovery path for when
+/// the production directory is lost: it proves the generator source still
+/// reproduces the level, or says plainly that it does not.
+int reproduceCommand(Map<String, String> flags, EngineIdentity identity) {
+  final packs = Directory(_need(flags, 'packs'));
+  final level = int.parse(_need(flags, 'level'));
+  final manifest = Manifest.parse(
+    File('${packs.path}/manifest.json').readAsBytesSync(),
+  );
+  final entry = manifest.entryForLevel(level);
+  if (entry == null) throw UsageError('Level $level is not in the manifest');
+  final reader = PackReader.parse(
+    File('${packs.path}/${entry.file}').readAsBytesSync(),
+  );
+  final stored = reader.recordFor(level);
+  final decoded = decodeLevel(stored);
+  final sameEngine = reader.header.engine == hashText(identity.id);
+  final outcome = generateCandidate(level, decoded.candidate, strictBand: false);
+  final rebuilt = outcome.record;
+  final same =
+      rebuilt != null &&
+      rebuilt.length == stored.length &&
+      [for (var i = 0; i < stored.length; i++) rebuilt[i] == stored[i]]
+          .every((equal) => equal);
+  stdout.writeln(
+    'Level $level, candidate ${decoded.candidate}: '
+    '${same ? 'reproduced exactly' : 'NOT reproduced'}'
+    '${sameEngine ? '' : ' (this build is ${identity.id}, the pack was made by another engine)'}',
+  );
+  if (!same) {
+    stdout.writeln(
+      'Check out the engine that produced the pack (see the pack header and '
+      'the commit recorded in the production directory) and run again.',
+    );
+  }
+  return same ? 0 : 1;
 }
 
 /// `sizes`.

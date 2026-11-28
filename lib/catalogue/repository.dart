@@ -246,7 +246,7 @@ final class PackCatalogue implements CampaignCatalogue {
   @override
   LevelAvailability availability(int level) {
     final known = manifest;
-    if (level < 1 || level > campaignLevels || known == null) {
+    if (level < 1 || known == null) {
       return LevelAvailability.notPublished;
     }
     final number = packNumberFor(level, _packSize);

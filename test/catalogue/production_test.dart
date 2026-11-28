@@ -1089,6 +1089,14 @@ void main() {
           1,
         );
         expect(sizesCommand({'packs': packs}), 0);
+      // Every published level can be rebuilt from its stored candidate.
+      for (var level = 1; level <= 6; level++) {
+        expect(
+          reproduceCommand({'packs': packs, 'level': '$level'}, identity),
+          0,
+          reason: 'level $level',
+        );
+      }
         await expectLater(
           produceCommand({'dir': '${base.path}/none'}, identity, resume: true),
           throwsA(isA<UsageError>()),

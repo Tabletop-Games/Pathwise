@@ -35,6 +35,7 @@ Package
                              --key-id ID
   validate_catalogue verify-packs --packs PACKS (--pub FILE | --config FILE)
                              [--production] [--recertify-every N]
+  validate_catalogue reproduce --packs PACKS --level N
   validate_catalogue sizes   --packs PACKS
   validate_catalogue publish-prepare --packs PACKS --out DIR --repo OWNER/REPO
                              [--version V] [--tag T] [--package-prefix NAME]
@@ -131,6 +132,8 @@ Future<void> main(List<String> args) async {
         exit(signCommand(flags));
       case 'verify-packs':
         exit(verifyCommand(flags));
+      case 'reproduce':
+        exit(reproduceCommand(flags, identity));
       case 'sizes':
         exit(sizesCommand(flags));
       case 'publish-prepare':

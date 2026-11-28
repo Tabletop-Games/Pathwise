@@ -17,5 +17,11 @@ const bundledLevels = 10000;
 /// this many; development fixtures may use fewer.
 const productionPackSize = 10000;
 
-/// The campaign's long-term size.
+/// The campaign's long-term target. Nothing in the app or the tools stops at
+/// it: the manifest lists what exists, and more packs extend it.
 const campaignLevels = 1000000;
+
+/// The most levels the tools accept: 10,000 packs of [productionPackSize].
+/// Level numbers are stored in 32 bits and pack numbers have six digits, so
+/// the format itself reaches further.
+const maxCatalogueLevels = 100000000;
