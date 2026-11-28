@@ -7,7 +7,7 @@ List<String> validateModes({required int days, required int runs}) {
   final problems = <String>[];
   var index = 0;
   final seen = <int, String>{};
-  void check(String id, String group, result) {
+  void check(String id, String group, LevelResult result) {
     if (!result.passed) problems.add('$id: ${result.failures.join(', ')}');
     final earlier = seen[result.canonical];
     if (earlier != null && earlier.split('|').first == group) {

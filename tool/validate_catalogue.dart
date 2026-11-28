@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -269,10 +268,6 @@ Future<void> _bench(Map<String, String> flags, EngineIdentity identity) async {
       '${(rate / workers).toStringAsFixed(2).padLeft(10)}',
     );
   }
-  final estimate = counts
-      .map((w) => w)
-      .toList(); // kept for symmetry with the table above
-  assert(estimate.isNotEmpty);
   stdout.writeln(
     'A 100,000-level run takes about 100000 / rate seconds at each rate.',
   );
@@ -324,6 +319,3 @@ void _emitSalts(Map<String, String> flags) {
     'Salts change the engine sources, so validate the whole catalogue again.',
   );
 }
-
-// Keeps the JSON codec import used by tools that read reports.
-String prettyJson(Object? value) => const JsonEncoder.withIndent('  ').convert(value);

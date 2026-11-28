@@ -1,5 +1,5 @@
 name: Extended puzzle validation
-# run 5
+# run 6
 on:
   workflow_dispatch:
   push:
@@ -8,22 +8,24 @@ on:
 permissions:
   contents: read
 jobs:
-  consecutive:
+  catalogue:
     name: Levels ${{ matrix.first }}–${{ matrix.last }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {first: 1, last: 1250}
-          - {first: 1251, last: 2500}
-          - {first: 2501, last: 3750}
-          - {first: 3751, last: 5000}
-          - {first: 5001, last: 6250}
-          - {first: 6251, last: 7500}
-          - {first: 7501, last: 8750}
-          - {first: 8751, last: 10000}
+          - {first: 1, last: 10000}
+          - {first: 10001, last: 20000}
+          - {first: 20001, last: 30000}
+          - {first: 30001, last: 40000}
+          - {first: 40001, last: 50000}
+          - {first: 50001, last: 60000}
+          - {first: 60001, last: 70000}
+          - {first: 70001, last: 80000}
+          - {first: 80001, last: 90000}
+          - {first: 90001, last: 100000}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -39,44 +41,48 @@ jobs:
           fi
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
+      - name: Build the validator
+        run: tool/validate.sh build
       - name: Validate
-        run: |
-          echo "=====VALIDATE-BEGIN"
-          dart run tool/validate_catalogue.dart --first ${{ matrix.first }} --count 1250 --verify-every 5 --fingerprints 1
-          echo "=====VALIDATE-END"
-  sampled:
-    name: High levels, daily and timed boards
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ${{ runner.temp }}/flutter
-            ~/.pub-cache
-          key: flutter-${{ runner.os }}-3.50.1-${{ hashFiles('pubspec.lock') }}
-      - name: Install Flutter
-        run: |
-          if [ ! -x "$RUNNER_TEMP/flutter/bin/flutter" ]; then
-            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          fi
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - run: flutter pub get --enforce-lockfile
-      - name: Levels up to 1,000,000
         continue-on-error: true
         run: |
-          echo "=====SAMPLE-BEGIN"
-          dart run tool/validate_catalogue.dart --sample 400 --max 1000000 --verify-every 1
-          echo "=====SAMPLE-END"
+          echo "=====VALIDATE-BEGIN"
+          build/validate_catalogue run --dir build/run --levels ${{ matrix.first }}-${{ matrix.last }} --workers 4 --verify-every 20 --print-fingerprints
+          echo "=====VALIDATE-END"
+          build/validate_catalogue report --dir build/run
+          echo "=====TSV-BEGIN"
+          cut -f1,2,4,5,6,7,8,9,10,11,12,13,14,15,16 build/run/levels.tsv | grep -v '^#'
+          echo "=====TSV-END"
+  sampled:
+    name: Daily, timed and throughput
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/flutter
+            ~/.pub-cache
+          key: flutter-${{ runner.os }}-3.50.1-${{ hashFiles('pubspec.lock') }}
+      - name: Install Flutter
+        run: |
+          if [ ! -x "$RUNNER_TEMP/flutter/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          fi
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - name: Build the validator
+        run: tool/validate.sh build
       - name: Daily and timed boards
         continue-on-error: true
         run: |
           echo "=====MODES-BEGIN"
-          dart run tool/validate_catalogue.dart --count 0 --daily 120 --attack 40
+          build/validate_catalogue modes --daily 120 --attack 40
           echo "=====MODES-END"
-      - name: Benchmark
+      - name: Throughput
         run: |
           echo "=====BENCH-BEGIN"
+          build/validate_catalogue bench --workers 1,2,4 --levels 120
           dart run tool/benchmark_puzzles.dart 10
           echo "=====BENCH-END"
