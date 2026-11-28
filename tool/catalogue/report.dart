@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../../lib/logic/engine/fingerprint.dart';
-import '../../lib/logic/engine/schedule.dart';
-import '../../lib/logic/puzzle_generator.dart';
+import 'package:pathwise/logic/engine/fingerprint.dart';
+import 'package:pathwise/logic/engine/schedule.dart';
+import 'package:pathwise/logic/puzzle_generator.dart';
+
 import 'check.dart';
 import 'store.dart';
 
@@ -314,8 +315,3 @@ void saveReport(Directory directory, String text, Map<String, Object?> json) {
   File('${directory.path}/report.json')
       .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(json));
 }
-
-/// Levels whose boards repeat an earlier level's, ready for `emit-salts`.
-List<int> repeatedLevels(List<LevelRecord> records) => [
-  for (final group in findDuplicates(records)) ...group.levels.skip(1),
-];

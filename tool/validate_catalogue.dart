@@ -1,32 +1,56 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import '../lib/logic/engine/level_salts.dart';
 import 'catalogue/identity.dart';
 import 'catalogue/modes.dart';
+import 'catalogue/production/cli.dart';
 import 'catalogue/report.dart';
 import 'catalogue/runner.dart';
 import 'catalogue/store.dart';
 
 const _usage = '''
-Validates the campaign catalogue: generates every level, certifies it and
-checks it against the acceptance criteria in docs/puzzle-engine.md.
+Produces and verifies the campaign catalogue: pre-generated, certified levels
+in signed binary packs. See docs/catalogue-production.md.
 
-  validate_catalogue run     --dir DIR [--levels 1-100000] [--workers N]
-                             [--chunk 25] [--verify-every 25] [--no-play]
-                             [--restart] [--print-fingerprints]
-  validate_catalogue resume  --dir DIR [--workers N]
-  validate_catalogue status  --dir DIR
+Produce (a directory holds accepted levels, resumable and extendable)
+  validate_catalogue produce --dir DIR --levels 1-10000 [--workers N]
+                             [--budget 200] [--channel production|development]
+                             [--pack-size 10000] [--band-window] [--no-play]
+  validate_catalogue resume  --dir DIR [--workers N] [--budget N]
+  validate_catalogue retry   --dir DIR [--levels A-B] [--budget 400]
   validate_catalogue stop    --dir DIR
-  validate_catalogue report  --dir DIR [--confirm-duplicates N]
-  validate_catalogue rerun   --from DIR --dir NEWDIR [--workers N]
+  validate_catalogue status  --dir DIR
+  validate_catalogue inspect --dir DIR (--level N | --unresolved)
   validate_catalogue bench   [--workers 1,4,6,8,10] [--levels 240]
                              [--first 1] [--last 100000]
-  validate_catalogue modes   [--daily 120] [--attack 40]
-  validate_catalogue emit-salts --dir DIR [--out lib/logic/engine/level_salts.dart]
 
-Exit codes: 0 accepted, 1 criteria not met, 2 bad usage or incompatible
-results, 3 stopped before finishing (resume with `resume`).''';
+Package
+  validate_catalogue export  --dir DIR --out PACKS [--catalogue-version N]
+                             [--package-prefix NAME] [--packs-per-package 25]
+                             [--version 1.0.0] [--tag catalogue-v1]
+                             [--allow-short]
+  validate_catalogue keygen  --out KEYDIR --key-id ID
+  validate_catalogue sign    --manifest PACKS --key KEYDIR/signing.key
+                             --key-id ID
+  validate_catalogue verify-packs --packs PACKS (--pub FILE | --config FILE)
+                             [--production] [--recertify-every N]
+  validate_catalogue sizes   --packs PACKS
+  validate_catalogue publish-prepare --packs PACKS --out DIR --repo OWNER/REPO
+                             [--version V] [--tag T] [--package-prefix NAME]
+  validate_catalogue bundle  --packs PACKS --pub FILE --repo OWNER/REPO
+                             [--assets assets/catalogue] [--pack-numbers 1]
+  validate_catalogue check-release [--assets assets/catalogue]
+
+Audit the run-time generator (not the catalogue)
+  validate_catalogue audit        --dir DIR [--levels 1-1000] [--workers N]
+  validate_catalogue audit-resume --dir DIR [--workers N]
+  validate_catalogue audit-status --dir DIR
+  validate_catalogue audit-stop   --dir DIR
+  validate_catalogue audit-report --dir DIR [--confirm-duplicates N]
+  validate_catalogue modes   [--daily 120] [--attack 40]
+
+Exit codes: 0 done, 1 problems found (unresolved levels, failed checks),
+2 bad usage, 3 stopped before finishing (resume with `resume`).''';
 
 Map<String, String> _flags(List<String> args) {
   final flags = <String, String>{};
@@ -34,7 +58,15 @@ Map<String, String> _flags(List<String> args) {
     final arg = args[i];
     if (!arg.startsWith('--')) throw FormatException('Unexpected "$arg"');
     final name = arg.substring(2);
-    if (const {'no-play', 'restart', 'print-fingerprints'}.contains(name)) {
+    if (const {
+      'no-play',
+      'restart',
+      'print-fingerprints',
+      'band-window',
+      'production',
+      'unresolved',
+      'allow-short',
+    }.contains(name)) {
       flags[name] = 'true';
     } else {
       if (i + 1 >= args.length) throw FormatException('--$name needs a value');
@@ -65,31 +97,71 @@ Future<void> main(List<String> args) async {
   }
   final identity = engineIdentity();
 
-  switch (command) {
-    case 'run':
-    case 'resume':
-      await _run(command, flags, identity);
-    case 'rerun':
-      await _rerun(flags, identity);
-    case 'status':
-      _status(flags, identity);
-    case 'stop':
-      final store = RunStore(
-        Directory(flags['dir'] ?? _die('--dir is required')),
-      );
-      if (!store.exists) _die('No run in ${store.directory.path}');
-      store.stopFile.writeAsStringSync('stop');
-      stdout.writeln('Stop requested. The run finishes its chunks in flight.');
-    case 'report':
-      _report(flags);
-    case 'bench':
-      await _bench(flags, identity);
-    case 'modes':
-      _modes(flags);
-    case 'emit-salts':
-      _emitSalts(flags);
-    default:
-      _die('Unknown command "$command"\n$_usage');
+  try {
+    switch (command) {
+      case 'produce':
+        exit(await produceCommand(flags, identity));
+      case 'resume':
+        exit(await produceCommand(flags, identity, resume: true));
+      case 'retry':
+        exit(await produceCommand(flags, identity, retry: true));
+      case 'stop':
+        final stopDir = Directory(flags['dir'] ?? _die('--dir is required'));
+        if (!File('${stopDir.path}/production.json').existsSync()) {
+          _die('No production run in ${stopDir.path}');
+        }
+        File('${stopDir.path}/STOP').writeAsStringSync('stop');
+        stdout.writeln('Stop requested. The run finishes the candidates in flight.');
+      case 'status':
+        exit(statusCommand(flags, identity));
+      case 'inspect':
+        exit(inspectCommand(flags));
+      case 'bench':
+        exit(await benchCommand(flags, identity));
+      case 'export':
+        exit(exportCommand(flags));
+      case 'keygen':
+        exit(keygenCommand(flags));
+      case 'sign':
+        exit(signCommand(flags));
+      case 'verify-packs':
+        exit(verifyCommand(flags));
+      case 'sizes':
+        exit(sizesCommand(flags));
+      case 'publish-prepare':
+        exit(publishCommand(flags));
+      case 'bundle':
+        exit(bundleCommand(flags));
+      case 'check-release':
+        exit(checkReleaseCommand(flags));
+      case 'audit':
+        await _run('run', flags, identity);
+      case 'audit-resume':
+        await _run('resume', flags, identity);
+      case 'audit-rerun':
+        await _rerun(flags, identity);
+      case 'audit-status':
+        _status(flags, identity);
+      case 'audit-stop':
+        final store = RunStore(
+          Directory(flags['dir'] ?? _die('--dir is required')),
+        );
+        if (!store.exists) _die('No run in ${store.directory.path}');
+        store.stopFile.writeAsStringSync('stop');
+        stdout.writeln('Stop requested. The run finishes its chunks in flight.');
+      case 'audit-report':
+        _report(flags);
+      case 'modes':
+        _modes(flags);
+      default:
+        _die('Unknown command "$command"\n$_usage');
+    }
+  } on UsageError catch (error) {
+    _die(error.message);
+  } on FormatException catch (error) {
+    _die(error.message);
+  } on StateError catch (error) {
+    _die(error.message, 1);
   }
 }
 
@@ -253,38 +325,6 @@ void _report(Map<String, String> flags) {
   exit(accepted ? 0 : 1);
 }
 
-Future<void> _bench(Map<String, String> flags, EngineIdentity identity) async {
-  final counts = [
-    for (final part in (flags['workers'] ?? '1,4,6,8,10').split(','))
-      int.parse(part.trim()),
-  ];
-  final first = int.parse(flags['first'] ?? '1');
-  final last = int.parse(flags['last'] ?? '100000');
-  final count = int.parse(flags['levels'] ?? '240');
-  // Evenly spread, so easy and hard levels are both represented.
-  final stride = math.max(1, (last - first + 1) ~/ count);
-  final levels = [
-    for (var i = 0; i < count && first + i * stride <= last; i++)
-      first + i * stride,
-  ];
-  stdout.writeln('Throughput on ${levels.length} levels from $first to $last');
-  stdout.writeln('Engine $identity');
-  stdout.writeln('workers   levels/s   speed-up   per worker');
-  double? base;
-  for (final workers in counts) {
-    final rate = await benchmarkWorkers(workers: workers, levels: levels);
-    base ??= rate;
-    stdout.writeln(
-      '${workers.toString().padLeft(7)}   ${rate.toStringAsFixed(1).padLeft(8)}   '
-      '${(rate / base).toStringAsFixed(2).padLeft(8)}x   '
-      '${(rate / workers).toStringAsFixed(2).padLeft(10)}',
-    );
-  }
-  stdout.writeln(
-    'A 100,000-level run takes about 100000 / rate seconds at each rate.',
-  );
-}
-
 void _modes(Map<String, String> flags) {
   final problems = validateModes(
     days: int.parse(flags['daily'] ?? '120'),
@@ -299,43 +339,4 @@ void _modes(Map<String, String> flags) {
         : '${problems.length} problems.',
   );
   exit(problems.isEmpty ? 0 : 1);
-}
-
-void _emitSalts(Map<String, String> flags) {
-  final store = RunStore(Directory(flags['dir'] ?? _die('--dir is required')));
-  if (!store.exists) _die('No run in ${store.directory.path}');
-  final repeated = repeatedLevels(store.load().records);
-  final salts = {...levelSalts};
-  for (final level in repeated) {
-    salts[level] = (salts[level] ?? 0) + 1;
-  }
-  final entries = salts.keys.toList()..sort();
-  final out = StringBuffer()
-    ..writeln(
-      '/// Campaign levels whose board repeated another level\'s, as found by',
-    )
-    ..writeln(
-      '/// `tool/validate_catalogue.dart`, mapped to the salt that gives them a',
-    )
-    ..writeln('/// different board. Everything else is generated with no salt.')
-    ..writeln('///')
-    ..writeln('/// This table is data, not a rule. Regenerate it with')
-    ..writeln(
-      '/// `validate_catalogue emit-salts` whenever the engine changes, then check',
-    )
-    ..writeln(
-      '/// the whole catalogue again. Levels beyond the validated range never need',
-    )
-    ..writeln('/// an entry: they are generated directly from their number.')
-    ..writeln('const levelSalts = <int, int>{');
-  for (final level in entries) {
-    out.writeln('  $level: ${salts[level]},');
-  }
-  out.writeln('};');
-  final path = flags['out'] ?? 'lib/logic/engine/level_salts.dart';
-  File(path).writeAsStringSync(out.toString());
-  stdout.writeln(
-    '${repeated.length} repeated levels: wrote ${entries.length} salts to $path.\n'
-    'Salts change the engine sources, so validate the whole catalogue again.',
-  );
 }

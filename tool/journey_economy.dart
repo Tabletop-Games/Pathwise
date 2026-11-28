@@ -1,6 +1,6 @@
-import '../lib/model/economy.dart';
-import '../lib/model/game_state.dart';
-import '../lib/model/journey.dart';
+import 'package:pathwise/model/economy.dart';
+import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/model/journey.dart';
 
 void main() {
   final base = economy.clearReward(PlayMode.levels);

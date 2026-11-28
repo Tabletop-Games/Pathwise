@@ -1,14 +1,14 @@
 import 'dart:io';
 import 'dart:math';
 
-import '../lib/logic/star_rating.dart';
-import '../lib/model/economy.dart';
-import '../lib/model/fortune.dart';
-import '../lib/model/game_state.dart';
-import '../lib/model/journey.dart';
-import '../lib/model/product_catalog.dart';
-import '../lib/model/progression.dart';
-import '../lib/model/user_preferences.dart';
+import 'package:pathwise/logic/star_rating.dart';
+import 'package:pathwise/model/economy.dart';
+import 'package:pathwise/model/fortune.dart';
+import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/model/journey.dart';
+import 'package:pathwise/model/product_catalog.dart';
+import 'package:pathwise/model/progression.dart';
+import 'package:pathwise/model/user_preferences.dart';
 
 typedef Profile = ({
   String name,

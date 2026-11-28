@@ -34,7 +34,7 @@ final class PuzzleSpec {
     this.gate = false,
     this.portal = false,
     this.style = CheckpointStyle.standard,
-    this.salt = 0,
+    this.candidate = 0,
   });
 
   /// The stable puzzle identity, such as `campaign/37`.
@@ -49,14 +49,16 @@ final class PuzzleSpec {
   final bool portal;
   final CheckpointStyle style;
 
-  /// Changes the seed of one catalogue level whose board repeats another's.
-  /// See `levelSalts`. Zero for every other board.
-  final int salt;
+  /// Which production candidate this is. Zero for every board the app builds
+  /// at run time. The catalogue tool raises it to try another seed when a
+  /// candidate for a level is rejected; the accepted index is stored with the
+  /// board, so the board can be reproduced.
+  final int candidate;
 
   int get seed => puzzleSeed(
-    salt == 0
+    candidate == 0
         ? 'pathwise-engine-$generationVersion/$id'
-        : 'pathwise-engine-$generationVersion/$id#$salt',
+        : 'pathwise-engine-$generationVersion/$id#$candidate',
   );
 
   int get mechanicCount =>
@@ -66,7 +68,7 @@ final class PuzzleSpec {
   String get key =>
       '$generationVersion/$id/$size/${band.name}/${archetype.name}/'
       '${walls ? 'w' : ''}${ice ? 'i' : ''}${gate ? 'g' : ''}'
-      '${portal ? 'p' : ''}/${style.name}${salt == 0 ? '' : '#$salt'}';
+      '${portal ? 'p' : ''}/${style.name}${candidate == 0 ? '' : '#$candidate'}';
 
   @override
   bool operator ==(Object other) => other is PuzzleSpec && other.key == key;

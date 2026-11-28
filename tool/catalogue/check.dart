@@ -1,12 +1,13 @@
-import '../../lib/logic/engine/deduction.dart';
-import '../../lib/logic/engine/difficulty.dart';
-import '../../lib/logic/engine/fingerprint.dart';
-import '../../lib/logic/engine/schedule.dart';
-import '../../lib/logic/game_controller.dart';
-import '../../lib/logic/puzzle.dart';
-import '../../lib/logic/puzzle_generator.dart';
-import '../../lib/logic/puzzle_profile.dart';
-import '../../lib/logic/puzzle_solver.dart';
+import 'package:pathwise/logic/engine/deduction.dart';
+import 'package:pathwise/logic/engine/difficulty.dart';
+import 'package:pathwise/logic/engine/fingerprint.dart';
+import 'package:pathwise/logic/engine/schedule.dart';
+import 'package:pathwise/logic/game_controller.dart';
+import 'package:pathwise/logic/puzzle.dart';
+import 'package:pathwise/logic/puzzle_generator.dart';
+import 'package:pathwise/logic/puzzle_profile.dart';
+import 'package:pathwise/logic/puzzle_solver.dart';
+
 import 'identity.dart';
 
 int mechanicMask({

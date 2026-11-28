@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import '../lib/logic/engine/render.dart';
-import '../lib/logic/engine/schedule.dart';
-import '../lib/logic/puzzle.dart';
-import '../lib/logic/puzzle_generator.dart';
-import '../lib/logic/puzzle_profile.dart';
+import 'package:pathwise/logic/engine/render.dart';
+import 'package:pathwise/logic/engine/schedule.dart';
+import 'package:pathwise/logic/puzzle.dart';
+import 'package:pathwise/logic/puzzle_generator.dart';
+import 'package:pathwise/logic/puzzle_profile.dart';
 
 /// Generates boards and prints them with their measurements.
 ///

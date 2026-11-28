@@ -1,4 +1,5 @@
-import '../../lib/logic/engine/schedule.dart';
+import 'package:pathwise/logic/engine/schedule.dart';
+
 import 'check.dart';
 
 /// Checks Daily Challenge and Time Attack boards in this process. Returns the

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import '../puzzle_profile.dart';
 import '../puzzle_random.dart';
-import 'level_salts.dart';
 import 'spec.dart';
 
 /// The first campaign level of each mechanic. The mechanic appears alone
@@ -161,7 +160,6 @@ PuzzleSpec campaignSpec(int level) {
               : block == 9
               ? CheckpointStyle.sparse
               : CheckpointStyle.standard),
-      salt: levelSalts[level] ?? 0,
     );
   }
 

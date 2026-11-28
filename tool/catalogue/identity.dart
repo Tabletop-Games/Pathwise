@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../../lib/logic/engine/spec.dart';
+import 'package:pathwise/logic/engine/spec.dart';
 
 /// Format of the files a validation run writes. Bump when they change.
 const storageFormat = 1;
@@ -35,8 +35,8 @@ final class EngineIdentity {
   /// The git commit the engine was built from, or `unknown`.
   final String commit;
 
-  /// Hash of every source file under `lib/logic`, so uncommitted edits change
-  /// it. It decides compatibility.
+  /// Hash of the engine sources under `lib/logic`, so uncommitted edits to
+  /// them change it. It decides compatibility.
   final String sourceHash;
 
   /// Whether the engine sources differed from the commit when this was built.
@@ -98,13 +98,31 @@ EngineIdentity engineIdentity() {
   );
 }
 
-/// Hash of the paths and contents of every Dart file under [root].
+/// The sources under `lib/logic` that decide which board a spec produces and
+/// whether it is certified. Other files there (ads, billing, sound) do not,
+/// so editing them leaves the engine identity unchanged.
+bool isEngineSource(String path) {
+  final normal = path.replaceAll('\\', '/');
+  if (!normal.endsWith('.dart')) return false;
+  if (normal.contains('/engine/')) return true;
+  const names = {
+    'puzzle.dart',
+    'puzzle_solver.dart',
+    'puzzle_profile.dart',
+    'puzzle_random.dart',
+    'puzzle_generator.dart',
+    'game_controller.dart',
+  };
+  return names.contains(normal.substring(normal.lastIndexOf('/') + 1));
+}
+
+/// Hash of the paths and contents of the engine sources under [root].
 String sourceTreeHash(Directory root) {
   final files =
       root
           .listSync(recursive: true)
           .whereType<File>()
-          .where((file) => file.path.endsWith('.dart'))
+          .where((file) => isEngineSource(file.path))
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
   var hash = 0xcbf29ce484222325;

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import '../lib/logic/puzzle_generator.dart';
-import '../lib/logic/puzzle_profile.dart';
+import 'package:pathwise/logic/puzzle_generator.dart';
+import 'package:pathwise/logic/puzzle_profile.dart';
 
 /// Measures generation latency by band and board size on this machine.
 ///

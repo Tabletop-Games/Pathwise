@@ -42,36 +42,9 @@ jobs:
           echo "=====TEST-BEGIN====="
           flutter test --no-pub --reporter failures-only 2>&1 | tail -150
           echo "=====TEST-END====="
-      - name: Flow test repeat
+      - name: Fixture pipeline
         continue-on-error: true
         run: |
-          echo "=====FLOW-BEGIN"
-          for i in 1 2 3; do flutter test --no-pub test/widgets/app_flows_test.dart --plain-name "fast drag" --reporter failures-only 2>&1 | tail -25; done
-          echo "=====FLOW-END"
-      - name: Contact sheets
-        continue-on-error: true
-        run: |
-          PATHWISE_CAPTURE_DIR="$RUNNER_TEMP/sheets" flutter test --no-pub test/widgets/puzzle_contact_sheet_test.dart 2>&1 | tail -30
-      - name: Print sheets
-        continue-on-error: true
-        run: |
-          for f in "$RUNNER_TEMP"/sheets/*.png; do
-            echo "=====PNG $(basename "$f")"
-            base64 -w0 "$f"
-            echo
-            echo "=====ENDPNG"
-          done
-      - name: Upload sheets
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sheets
-          path: ${{ runner.temp }}/sheets
-          if-no-files-found: ignore
-          retention-days: 3
-      - name: Lab
-        continue-on-error: true
-        run: |
-          echo "=====LAB-BEGIN====="
-          dart run tool/puzzle_lab.dart levels 170,175,426,428,440,465,771,794,1287,1685,1710,1782,1947,2047,2382,2704,2834,2849,2877,3102,3207,3315,3610,4012,4104,4206,4208,4410,4470,4513,4548,4572,4705,4875,4903,5127,5372,5618,5672,5678,5850,5920,6130,6225,6330,6345,6447,6470,6607,6681,6720,6782,6857,6876,6880,6930,6940,7125,7150,7181,7590,7600,7690,7890,8040,8073,8075,8110,8168,8233,8405,8425,8477,8489,8566,8695,9018,9177,9280,9350,9355,9390,9423,9690,9694,9713,9740,9830,9852,9894 2>&1 | grep -E '^###|^rejections|^phase|FAILED' | cut -c1-200
-          echo "=====LAB-END====="
+          echo "=====PIPELINE-BEGIN====="
+          dart run tool/validate_catalogue.dart bench --workers 1,2,4 --levels 24 --first 1 --last 100000 2>&1 | tail -12
+          echo "=====PIPELINE-END====="

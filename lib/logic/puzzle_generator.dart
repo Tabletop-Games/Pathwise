@@ -89,7 +89,7 @@ PuzzleSpec _with(
   gate: spec.gate,
   portal: spec.portal,
   style: style ?? spec.style,
-  salt: spec.salt,
+  candidate: spec.candidate,
 );
 
 VerifiedPuzzle? _search(
@@ -137,7 +137,7 @@ PuzzleSpec _relax(PuzzleSpec spec, int level) => switch (level) {
     gate: spec.gate,
     portal: spec.portal,
     style: CheckpointStyle.guided,
-    salt: spec.salt,
+    candidate: spec.candidate,
   ),
   2 => PuzzleSpec(
     id: spec.id,
@@ -150,7 +150,7 @@ PuzzleSpec _relax(PuzzleSpec spec, int level) => switch (level) {
     gate: spec.gate,
     portal: spec.portal,
     style: CheckpointStyle.guided,
-    salt: spec.salt,
+    candidate: spec.candidate,
   ),
   _ => PuzzleSpec(
     id: spec.id,
@@ -164,7 +164,7 @@ PuzzleSpec _relax(PuzzleSpec spec, int level) => switch (level) {
     },
     archetype: Archetype.openOrder,
     style: CheckpointStyle.guided,
-    salt: spec.salt,
+    candidate: spec.candidate,
   ),
 };
 
