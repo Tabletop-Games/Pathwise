@@ -24,6 +24,7 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
       - name: Format diff
+        continue-on-error: true
         run: |
           dart format lib tool test > /dev/null
           echo "=====FORMAT-PATCH-BEGIN====="

@@ -88,22 +88,22 @@ void main() {
       final good = jsonDecode(
         utf8.decode(FixtureCatalogue.build().manifestBytes),
       ) as Map<String, Object?>;
-      Uint8List with(String key, Object? value) =>
+      Uint8List patch(String key, Object? value) =>
           Uint8List.fromList(utf8.encode(jsonEncode({...good, key: value})));
       expect(
-        () => Manifest.parse(with('channel', 'beta')),
+        () => Manifest.parse(patch('channel', 'beta')),
         throwsA(isA<CatalogueFormatException>()),
       );
       expect(
-        () => Manifest.parse(with('format', catalogueFormatVersion + 1)),
+        () => Manifest.parse(patch('format', catalogueFormatVersion + 1)),
         throwsA(isA<UnsupportedCatalogueException>()),
       );
       expect(
-        () => Manifest.parse(with('rulesVersion', gameplayRulesVersion + 1)),
+        () => Manifest.parse(patch('rulesVersion', gameplayRulesVersion + 1)),
         throwsA(isA<UnsupportedCatalogueException>()),
       );
       expect(
-        () => Manifest.parse(with('totalLevels', 5)),
+        () => Manifest.parse(patch('totalLevels', 5)),
         throwsA(isA<CatalogueFormatException>()),
       );
       expect(
