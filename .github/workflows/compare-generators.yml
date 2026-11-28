@@ -1,0 +1,70 @@
+name: Compare generators (temporary)
+on:
+  push:
+    branches: [feature/puzzle-engine-2]
+    paths: ['.github/workflows/compare-generators.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: new
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: old
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/flutter
+            ~/.pub-cache
+          key: flutter-${{ runner.os }}-3.50.1-${{ hashFiles('new/pubspec.lock') }}
+      - name: Install Flutter
+        run: |
+          if [ ! -x "$RUNNER_TEMP/flutter/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          fi
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Export boards from the previous generator
+        working-directory: old
+        run: |
+          flutter pub get --enforce-lockfile
+          cat > tool/export_boards.dart <<'DART'
+          import 'dart:convert';
+          import '../lib/logic/puzzle_generator.dart';
+          import '../lib/model/game_state.dart';
+
+          void main() {
+            for (var level = 1; level <= 1000; level += 5) {
+              final id = PuzzleId.level(level);
+              final watch = Stopwatch()..start();
+              final board = generatePuzzle(id.generation, level: level);
+              watch.stop();
+              final p = board.puzzle;
+              print(jsonEncode({
+                'level': level,
+                'size': p.size,
+                'checkpoints': p.checkpoints,
+                'walls': [for (final w in p.walls) [w.$1, w.$2]],
+                'ice': p.iceTiles.toList(),
+                'gate': p.gate == null ? null : [p.gate!.$1, p.gate!.$2],
+                'portal': p.portal == null ? null : [p.portal!.$1, p.portal!.$2],
+                'solution': board.solution,
+                'ms': watch.elapsedMilliseconds,
+              }));
+            }
+          }
+          DART
+          dart run tool/export_boards.dart > "$RUNNER_TEMP/old-boards.jsonl"
+          wc -l "$RUNNER_TEMP/old-boards.jsonl"
+      - name: Compare
+        working-directory: new
+        run: |
+          flutter pub get --enforce-lockfile
+          echo "=====COMPARE-BEGIN"
+          dart run tool/compare_generators.dart "$RUNNER_TEMP/old-boards.jsonl"
+          echo "=====COMPARE-END"
