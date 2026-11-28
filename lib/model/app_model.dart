@@ -1777,8 +1777,15 @@ class AppModel extends ChangeNotifier
       _puzzles.retain([spec, if (following != null) following.spec]);
       final board = await (_loader?.call(spec) ?? _puzzles.load(spec));
       if (_disposed || request != _request) return;
-      if (_loader == null && following != null)
+      final ready = preparing == null ? null : _bootTime();
+      if (preparing != null && ready != null && ready.boot == preparing.boot) {
+        // Time spent preparing a board belongs to neither the run nor the solve.
+        attack?.credit(ready.milliseconds - preparing.milliseconds);
+        refreshAttackClock();
+      }
+      if (_loader == null && following != null) {
         _puzzles.prefetch(following.spec);
+      }
       final game = GameController(board);
       _game = game;
       if (id.mode != PlayMode.attack) {
