@@ -298,7 +298,10 @@ void check(
   }
 
   final signature = canonicalBoard(puzzle);
-  if (emit) stdout.writeln('FP $id ${puzzleSeed(signature)} ${profile.band.name} ${profile.archetype.name} ${puzzle.size} ${puzzle.checkpoints.length} ${puzzle.walls.length} ${puzzle.iceTiles.length} ${puzzle.gate != null ? 1 : 0} ${puzzle.portal != null ? 1 : 0} ${profile.difficulty.toStringAsFixed(1)} ${profile.fallback} ${watch.elapsedMilliseconds}');
+  if (emit)
+    stdout.writeln(
+      'FP $id ${puzzleSeed(signature)} ${profile.band.name} ${profile.archetype.name} ${puzzle.size} ${puzzle.checkpoints.length} ${puzzle.walls.length} ${puzzle.iceTiles.length} ${puzzle.gate != null ? 1 : 0} ${puzzle.portal != null ? 1 : 0} ${profile.difficulty.toStringAsFixed(1)} ${profile.fallback} ${watch.elapsedMilliseconds}',
+    );
   final earlier = report.canonical[signature];
   if (earlier != null) {
     report.duplicates.add('$earlier / $id');

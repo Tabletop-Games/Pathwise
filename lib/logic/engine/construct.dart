@@ -830,7 +830,8 @@ bool _insertMechanics(
       if (result.status == SolveStatus.multiple) {
         final alt = _same(result.first, b.route) ? result.second : result.first;
         final before = {...b.ice};
-        final applied = alt != null &&
+        final applied =
+            alt != null &&
             (kind == 'gate'
                 ? _gateFromAlternative(b, alt, rng)
                 : _iceFromAlternative(b, alt, rng, spec.band));

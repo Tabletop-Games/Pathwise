@@ -54,6 +54,7 @@ final class AttackRun {
           0,
           Duration(minutes: minutes).inMilliseconds,
         );
+
   /// Gives back [milliseconds] the player spent waiting for a board to be
   /// prepared, so preparation never counts against the run or a solve time.
   void credit(int milliseconds) {

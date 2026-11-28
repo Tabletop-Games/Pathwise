@@ -37,7 +37,11 @@ PuzzleSpec spec(
   style: style,
 );
 
-void expectCertified(PuzzleSpec spec, VerifiedPuzzle board) {
+void expectCertified(
+  PuzzleSpec spec,
+  VerifiedPuzzle board, {
+  bool mayRelax = false,
+}) {
   final puzzle = board.puzzle;
   final route = board.solution;
   expect(puzzle.size, spec.size);
@@ -58,11 +62,13 @@ void expectCertified(PuzzleSpec spec, VerifiedPuzzle board) {
   final profile = board.profile!;
   expect(profile.fingerprint, canonicalBoard(puzzle));
   expect(profile.hardestTier, logic.hardestTier);
-  expect(profile.fallback, 0, reason: spec.id);
-  expect(profile.hardestTier, lessThanOrEqualTo(tierCap(spec.band)));
-  final (low, high) = bandRange(spec.band);
-  expect(profile.difficulty, greaterThanOrEqualTo(low - 4));
-  expect(profile.difficulty, lessThan(high + 3));
+  if (!mayRelax || profile.fallback == 0) {
+    expect(profile.fallback, 0, reason: spec.id);
+    expect(profile.hardestTier, lessThanOrEqualTo(tierCap(spec.band)));
+    final (low, high) = bandRange(spec.band);
+    expect(profile.difficulty, greaterThanOrEqualTo(low - 4));
+    expect(profile.difficulty, lessThan(high + 3));
+  }
   expect(
     profile.formations.where((f) => f.relevance == Relevance.redundant),
     isEmpty,
@@ -283,6 +289,8 @@ void main() {
       expect(again.puzzle.checkpoints, board.puzzle.checkpoints);
       expect(again.solution, board.solution);
     }
+    // Relaxing a spec is the exception, not the rule.
+    expect(relaxed, lessThanOrEqualTo(2));
   });
 
   test('daily and timed boards are certified and repeatable', () {

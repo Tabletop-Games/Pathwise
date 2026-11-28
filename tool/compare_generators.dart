@@ -31,10 +31,7 @@ void main(List<String> args) {
     final puzzle = Puzzle(
       size,
       ints(data['checkpoints']),
-      walls: [
-        for (final w in data['walls'] as List)
-          (ints(w)[0], ints(w)[1]),
-      ],
+      walls: [for (final w in data['walls'] as List) (ints(w)[0], ints(w)[1])],
       iceTiles: ints(data['ice']),
       gate: gate == null ? null : (gate[0] as int, gate[1] as int),
       portal: portal == null ? null : (portal[0] as int, portal[1] as int),
@@ -111,8 +108,9 @@ String _pct(num part, num whole) =>
 
 String _mean(Iterable<num> values) => values.isEmpty
     ? '-'
-    : (values.fold<double>(0, (a, b) => a + b) / values.length)
-          .toStringAsFixed(1);
+    : (values.fold<double>(0, (a, b) => a + b) / values.length).toStringAsFixed(
+        1,
+      );
 
 void _summarise(String label, List<_Entry> group) {
   if (group.isEmpty) return;
@@ -212,7 +210,11 @@ void _summarise(String label, List<_Entry> group) {
     final flags =
         '${p.walls.isNotEmpty ? 'w' : ''}${p.iceTiles.isNotEmpty ? 'i' : ''}'
         '${p.gate != null ? 'g' : ''}${p.portal != null ? 'p' : ''}';
-    mechanics.update(flags.isEmpty ? 'plain' : flags, (v) => v + 1, ifAbsent: () => 1);
+    mechanics.update(
+      flags.isEmpty ? 'plain' : flags,
+      (v) => v + 1,
+      ifAbsent: () => 1,
+    );
     shapes.add('${p.size}/$flags/${parts.length}/${p.checkpoints.length ~/ 3}');
     final key = canonicalBoard(p);
     if (fingerprints.containsKey(key)) duplicates++;
@@ -225,19 +227,41 @@ void _summarise(String label, List<_Entry> group) {
   final n = group.length;
   stdout
     ..writeln('--- $label: $n boards')
-    ..writeln('sizes ${(sizes.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => '${e.key}:${e.value}').join(' ')}')
+    ..writeln(
+      'sizes ${(sizes.entries.toList()..sort((a, b) => a.key.compareTo(b.key))).map((e) => '${e.key}:${e.value}').join(' ')}',
+    )
     ..writeln('mechanics $mechanics')
-    ..writeln('unique under current rules ${_pct(unique, n)}   logic-solvable (no guessing) ${_pct(guessFree, n)}')
+    ..writeln(
+      'unique under current rules ${_pct(unique, n)}   logic-solvable (no guessing) ${_pct(guessFree, n)}',
+    )
     ..writeln('hardest tier needed $tiers   (0 = logic cannot finish)')
-    ..writeln('logic difficulty mean ${_mean(difficulty)}  p90 ${(difficulty.toList()..sort())[(n * 0.9).floor().clamp(0, n - 1)].toStringAsFixed(1)}')
-    ..writeln('forced-move share mean ${_mean(forced.map((v) => v * 100))}%   wrong options per board ${_mean(traps)}  deepest ${_mean(depth)}')
-    ..writeln('model solve time mean ${_mean(expected)} s, star multiplier mean ${_mean(multipliers)}')
-    ..writeln('checkpoints mean ${_mean(clues)}   wall edges mean ${_mean(wallEdges)}')
-    ..writeln('boards with walls ${_pct(withWalls, n)}; of those: formations per board ${_mean(components.where((c) => c > 0))}, largest formation ${_mean(biggest)} edges, boards with a barrier of 5+ edges ${_pct(longBarrier, withWalls)}, boards with a formation that changes nothing ${_pct(redundantBoards, wallBoardsChecked)}')
-    ..writeln('distinct (size, mechanics, formations, clue band) shapes: ${shapes.length}')
-    ..writeln('exact/symmetric duplicates $duplicates; near-duplicates of the previous 8 boards ${_pct(near, n)}')
-    ..writeln('generation ms median ${times[n ~/ 2]} p95 ${times[(n * 0.95).floor().clamp(0, n - 1)]} max ${times.last}   solver nodes mean ${_mean(nodes)}');
-  stdout.writeln('size-only check: correlation of difficulty with size ${_correlation(group.map((e) => e.board.puzzle.size.toDouble()).toList(), difficulty).toStringAsFixed(2)}');
+    ..writeln(
+      'logic difficulty mean ${_mean(difficulty)}  p90 ${(difficulty.toList()..sort())[(n * 0.9).floor().clamp(0, n - 1)].toStringAsFixed(1)}',
+    )
+    ..writeln(
+      'forced-move share mean ${_mean(forced.map((v) => v * 100))}%   wrong options per board ${_mean(traps)}  deepest ${_mean(depth)}',
+    )
+    ..writeln(
+      'model solve time mean ${_mean(expected)} s, star multiplier mean ${_mean(multipliers)}',
+    )
+    ..writeln(
+      'checkpoints mean ${_mean(clues)}   wall edges mean ${_mean(wallEdges)}',
+    )
+    ..writeln(
+      'boards with walls ${_pct(withWalls, n)}; of those: formations per board ${_mean(components.where((c) => c > 0))}, largest formation ${_mean(biggest)} edges, boards with a barrier of 5+ edges ${_pct(longBarrier, withWalls)}, boards with a formation that changes nothing ${_pct(redundantBoards, wallBoardsChecked)}',
+    )
+    ..writeln(
+      'distinct (size, mechanics, formations, clue band) shapes: ${shapes.length}',
+    )
+    ..writeln(
+      'exact/symmetric duplicates $duplicates; near-duplicates of the previous 8 boards ${_pct(near, n)}',
+    )
+    ..writeln(
+      'generation ms median ${times[n ~/ 2]} p95 ${times[(n * 0.95).floor().clamp(0, n - 1)]} max ${times.last}   solver nodes mean ${_mean(nodes)}',
+    );
+  stdout.writeln(
+    'size-only check: correlation of difficulty with size ${_correlation(group.map((e) => e.board.puzzle.size.toDouble()).toList(), difficulty).toStringAsFixed(2)}',
+  );
 }
 
 List<Set<(int, int)>> _groupEdges(List<(int, int)> walls, int n) {
