@@ -111,7 +111,8 @@ String _pct(num part, num whole) =>
 
 String _mean(Iterable<num> values) => values.isEmpty
     ? '-'
-    : (values.reduce((a, b) => a + b) / values.length).toStringAsFixed(1);
+    : (values.fold<double>(0, (a, b) => a + b) / values.length)
+          .toStringAsFixed(1);
 
 void _summarise(String label, List<_Entry> group) {
   if (group.isEmpty) return;
