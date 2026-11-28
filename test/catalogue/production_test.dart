@@ -499,7 +499,7 @@ void main() {
         state.close();
         final unresolved = UnresolvedLog(dir.unresolved).read();
         expect(unresolved.keys, [first + 1]);
-        expect(unresolved[first + 1]!.candidates, 3);
+        expect(unresolved[first + 1]!.candidates, greaterThanOrEqualTo(3));
         expect(unresolved[first + 1]!.reasons.keys, contains('near_duplicate'));
       },
     );

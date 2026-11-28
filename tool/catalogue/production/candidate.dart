@@ -98,6 +98,7 @@ final class CandidateOutcome {
     required this.rejections,
     this.record,
     this.canonical = 0,
+    this.cheap = false,
   });
 
   final int level;
@@ -115,6 +116,11 @@ final class CandidateOutcome {
   /// 64-bit hash of the board's canonical text.
   final int canonical;
 
+  /// True when the attempt failed before the exact solver ran: walls with no
+  /// route, a skeleton with too many dead ends. Such a candidate costs
+  /// almost nothing, so it does not use up the level's budget.
+  final bool cheap;
+
   bool get valid => reasons.isEmpty && record != null;
 
   /// The reason counted for a rejected candidate.
@@ -128,6 +134,7 @@ final class CandidateOutcome {
     rejections,
     record,
     canonical,
+    cheap,
   ];
 
   factory CandidateOutcome.fromMessage(List<Object?> m) => CandidateOutcome(
@@ -138,6 +145,7 @@ final class CandidateOutcome {
     rejections: Map<String, int>.from(m[4]! as Map),
     record: m[5] as Uint8List?,
     canonical: m[6]! as int,
+    cheap: m[7]! as bool,
   );
 }
 
@@ -216,6 +224,7 @@ CandidateOutcome generateCandidate(
     rejections: stats.rejections,
     record: record,
     canonical: canonical,
+    cheap: record == null && stats.solverCalls == 0,
   );
 }
 

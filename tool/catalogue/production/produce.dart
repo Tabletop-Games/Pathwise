@@ -142,17 +142,23 @@ final class _Held {
 }
 
 final class _Level {
-  _Level(this.level, this.next, this.end, this.reasons);
+  _Level(this.level, this.next, this.end, this.budget, this.reasons);
 
   final int level;
   int next;
+
+  /// The highest candidate number that may be tried, exclusive.
   final int end;
+
+  /// How many candidates that did real work may be spent.
+  final int budget;
+  int spent = 0;
   final Map<String, int> reasons;
   int outstanding = 0;
   _Held? held;
   bool done = false;
 
-  bool get exhausted => next >= end;
+  bool get exhausted => next >= end || spent >= budget;
 }
 
 /// Produces the certified catalogue levels in [levels].
@@ -280,10 +286,13 @@ final class _Producer {
     final level = _todo[index];
     final prior = previous[level];
     final start = prior?.candidates ?? 0;
+    // Candidates that fail before the solver runs cost almost nothing and do
+    // not use the budget; the total is still bounded.
     return _Level(
       level,
       start,
-      (start + budget).clamp(0, maxCandidate + 1),
+      (start + budget * 8).clamp(0, maxCandidate + 1),
+      budget,
       Map.of(prior?.reasons ?? const {}),
     );
   });
@@ -317,6 +326,7 @@ final class _Producer {
       ..candidates += 1
       ..candidateMilliseconds += outcome.milliseconds;
     _stats.bump(_stats.candidatesByBand, campaignSpec(s.level).band.name);
+    if (!outcome.cheap) s.spent++;
     if (outcome.valid) {
       try {
         final puzzle = decodeLevel(outcome.record!).board.puzzle;
