@@ -10,7 +10,8 @@ Pathwise is a pre-release, Android-only, local-first Flutter route-puzzle game b
 - **Offline-capable.** Campaign, Daily Challenge, Time Attack, tutorials and every coin purchase work without a network. Only ads, Google Play Billing and Play Games (sign-in and cloud save) need connectivity, and they fail gracefully. `ConnectivityService` is the only place that decides whether the device is online; screens never probe the network. Gameplay never waits for a network feature.
 - **No hosted backend.** Do not add Cloud Run, Firestore, custom APIs or backend-issued identities. Progress syncs through Google Play Games Saved Games ([docs/cloud-saves.md](docs/cloud-saves.md)). The client is not tamper-proof and the docs say so.
 - **Pre-release: no historical compatibility.** There are no existing players. Do not write or keep migrations, legacy readers, old identifiers, old generation versions or compensation for earlier development builds. Keep one current save schema and one current cloud envelope. Current-format validation, corruption detection, transaction integrity and real purchase restoration stay.
-- **Current product facts live in [docs/](docs/)**: [gameplay](docs/gameplay.md), [economy](docs/economy.md), [design system](docs/design-system.md), [architecture](docs/architecture.md), [monetization](docs/monetization.md), [cloud saves](docs/cloud-saves.md), [security](docs/security.md), [Play Games](docs/play-games.md), [development](docs/development.md), [release](docs/release.md), [Play Console setup](docs/play-console-setup.md). Read the one you are changing before changing it. Do not infer product rules from an old test.
+- **Current product facts live in [docs/](docs/)**: [gameplay](docs/gameplay.md), [puzzle engine](docs/puzzle-engine.md), [economy](docs/economy.md), [design system](docs/design-system.md), [architecture](docs/architecture.md), [monetization](docs/monetization.md), [cloud saves](docs/cloud-saves.md), [security](docs/security.md), [Play Games](docs/play-games.md), [development](docs/development.md), [release](docs/release.md), [Play Console setup](docs/play-console-setup.md). Read the one you are changing before changing it. Do not infer product rules from an old test.
+- **Puzzle quality is logical structure, not counts.** A board is accepted only when it has one solution, logic can solve it without guessing, and every wall formation, ice cell and gate changes how it is solved. Never raise difficulty by adding walls, mechanics or cells, or by removing checkpoints. Change the generator only together with `docs/puzzle-engine.md`, the tests in `test/domain/`, and `generationVersion` if boards change. See [puzzle engine](docs/puzzle-engine.md).
 - Do not invent economic rates or gameplay rules. Economy values live in `lib/model/economy.dart` and `lib/model/progression.dart`; star thresholds live in `lib/logic/star_rating.dart`.
 
 ## Design work
@@ -22,7 +23,7 @@ Before any substantial UI, UX, theme, artwork, animation or screen work, load th
 - Dependency direction: views → ViewModels and `AppModel` → pure domain; services and storage sit beside `AppModel`. `lib/logic`, `lib/cloud` and `lib/model` (except `app_model.dart` and `app_themes.dart`) must not import `lib/views`, `lib/ui` or `AppModel`. `test/architecture/architecture_boundaries_test.dart` enforces this.
 - Pure rules live in `lib/logic`, `lib/model` and `lib/cloud` and are unit-tested. Presentation coordination lives in `lib/viewmodels` (no `BuildContext`, no widgets). `AppModel` owns shared player state and persistence. Widgets stay declarative.
 - A reward, spend or purchase uses a stable ledger ID, mutates state and persists in one `flush()`, and rolls back if the write fails. Never grant before the save succeeds.
-- Keep puzzle seeds, checkpoint order and route semantics deterministic. Use named, seeded fixtures and fake clocks in tests.
+- Keep puzzle seeds, checkpoint order and route semantics deterministic. Generation never reads the clock, and movement rules live only in `lib/logic/puzzle.dart`. Use named, seeded fixtures and fake clocks in tests.
 - Keep pointer-only rendering inside the board's pointer layer.
 - Keep monetization flags off by default. Use the Play internal track and AdMob test units before live services. Never commit signing keys, service-account credentials or purchase tokens.
 - Preserve R8 optimisation. Add a keep rule only for a diagnosed problem, scoped to the class or member.
@@ -38,7 +39,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --no-pub
 flutter test --no-pub
 dart run tool/economy_simulation.dart
-dart run tool/validate_catalogue.dart   # slow; CI runs it
+dart run tool/validate_catalogue.dart   # slow; CI runs it (extended runs: .github/workflows/validate-extended.yml)
 ```
 
 Release-affecting changes also need the Android debug APK, the minified release APK and AAB, and the R8 checks in [docs/release.md](docs/release.md). Analyzer infos fail CI. Do not use `continue-on-error` for a correctness check. Do not claim a build, test or emulator run that did not happen.

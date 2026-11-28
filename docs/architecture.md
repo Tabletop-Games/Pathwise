@@ -13,7 +13,7 @@ Pathwise is organized into five strict layers:
 1. **Views (`lib/views/`, `lib/ui/`)**: Declarative Flutter widgets, `CustomPainter`s, gesture collection, animations, accessibility, and palette application. Views delegate user intentions to ViewModels and observe state via `Provider` (`context.select`, `ValueListenableBuilder`, scoped tickers).
 2. **ViewModels (`lib/viewmodels/`)**: Widget-free, `BuildContext`-free coordinators for the screens that need orchestration beyond `AppModel` calls: `HomeViewModel` (opening and leaving puzzles), `StreakViewModel` (freeze purchases), `CrateViewModel` (crate claims) and `StatisticsViewModel` (statistics and achievement summaries). Other screens call `AppModel` and the infrastructure services directly. Add a ViewModel when a view starts to accumulate service orchestration; do not add one that no view uses.
 3. **Application State & Persistence Coordinator (`lib/model/app_model.dart`)**: Single coherent source of truth for shared player state (`Wallet`, `Progression`, `PlayStreak`, `UserPreferences`, `AchievementLedger`, results, unlocks, cosmetics, entitlements) and atomic snapshot persistence (`flush()`).
-4. **Domain & Pure Logic (`lib/model/`, `lib/logic/puzzle*.dart`, `lib/logic/game_controller.dart`, `lib/logic/star_rating.dart`, `lib/logic/mechanic_tutorials.dart`, `lib/logic/ad_frequency.dart`, `lib/cloud/cloud_save_format.dart`)**: Pure Dart rules for puzzle generation/solving, route validation, Economy 2.0 payouts, star ratings, and cloud sync planning.
+4. **Domain & Pure Logic (`lib/model/`, `lib/logic/puzzle*.dart`, `lib/logic/engine/`, `lib/logic/game_controller.dart`, `lib/logic/star_rating.dart`, `lib/logic/mechanic_tutorials.dart`, `lib/logic/ad_frequency.dart`, `lib/cloud/cloud_save_format.dart`)**: Pure Dart rules for puzzle generation/solving, route validation, Economy 2.0 payouts, star ratings, and cloud sync planning.
 5. **Repositories & Infrastructure Services (`lib/logic/game_state_storage.dart`, `lib/cloud/`, `lib/logic/ad_service.dart`, `lib/logic/billing_service.dart`, `lib/logic/connectivity_service.dart`, `lib/logic/achievement_sync.dart`, `lib/logic/attack_clock.dart`, `lib/logic/play_games.dart`, `lib/logic/update_service.dart`)**: Local storage, Play Games Saved Games, AdMob, Google Play Billing, connectivity probing, native elapsed clock, and Play In-App Updates.
 
 ```mermaid
@@ -64,7 +64,7 @@ flowchart LR
 
 ## 4. Gameplay Completion & Reward Flow
 
-`Puzzle` defines grid topology and movement rules; `GameController` owns route edits, undo history, and hint highlights; `puzzle_solver.dart` certifies uniqueness in an isolate (`compute`). `PuzzleBoard` separates rendering into `board-layer`, `pointer-layer` (`_TipPainter` driven by `TipTracker` without `rejection` repaints), and `rejection-layer`.
+`Puzzle` defines grid topology and movement rules; `GameController` owns route edits, undo history, and hint highlights; `puzzle_solver.dart` certifies uniqueness; `PuzzleService` builds boards in isolates and caches them (see [puzzle-engine.md](puzzle-engine.md)). `PuzzleBoard` separates rendering into `board-layer`, `pointer-layer` (`_TipPainter` driven by `TipTracker` without `rejection` repaints), and `rejection-layer`.
 
 ```mermaid
 sequenceDiagram

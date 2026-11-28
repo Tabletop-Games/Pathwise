@@ -65,7 +65,7 @@ Tests live under `test/`, one folder per responsibility, and import the library 
 
 | Folder | What it covers |
 | --- | --- |
-| `domain/` | Pure rules: puzzles, solver, generator, game controller, move rejection, tutorials, star thresholds, tip tracking, economy, Fortune Wheel odds, streaks |
+| `domain/` | Pure rules: puzzle rules, exact solver against an independent reference, logic engine, generation and scheduling, puzzle service, game controller, move rejection, tutorials, star thresholds, tip tracking, economy, Fortune Wheel odds, streaks |
 | `model/` | `AppModel` behaviour and persistence: save round trips, rewards and purchases, hints and boosts, Journey and mystery rewards, stars, statistics, Time Attack, transactions and rollback, developer tools, theme contrast |
 | `cloud/` | Cloud envelope, sync planning, the sync service and provider selection |
 | `services/` | Ads and frequency, billing, connectivity, notifications, audio and haptics, sharing, native achievements |
@@ -81,8 +81,10 @@ Use named, seeded fixtures, fake clocks and fake services. Do not make real netw
 | --- | --- |
 | `tool/economy_simulation.dart` | Seeded economy scenarios (run in CI) |
 | `tool/journey_economy.dart` | Campaign reward estimate |
-| `tool/validate_catalogue.dart` | Generates, certifies and plays the first 1,000 levels and checks for duplicate boards |
-| `tool/benchmark_puzzles.dart` | Generator timing on the host |
+| `tool/validate_catalogue.dart` | Generates, certifies, logic-solves and plays boards, and checks for duplicates (first 1,000 levels by default; options for 10,000+, sampled high levels, Daily and Time Attack) |
+| `tool/benchmark_puzzles.dart` | Generation latency by band and size on the host |
+| `tool/puzzle_lab.dart` | Prints generated boards with their measurements; `grid` mode sweeps band, size and archetype |
+| `tool/compare_generators.dart` | Judges two generators' boards with the same tools |
 | `tool/export_play_games_achievements.dart` | Writes the Play Games achievement import files |
 | `tool/prepare_play_bundle.py` | Builds the slim Play upload bundle and signs it with the upload key |
 | `tool/verify_android_artifacts.py` | Checks the slim bundle matches the release APK's native libraries |
