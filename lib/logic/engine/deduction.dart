@@ -731,11 +731,16 @@ String _techniqueFor(String kind) => switch (kind) {
 /// clues, walls and mechanics. A board is [DeductionResult.solved] when logic
 /// up to [maxTier] decides every edge. Otherwise [DeductionResult.unknownEdges]
 /// lists what a player would still have to guess.
+///
+/// A [prefix] is a route the player has already drawn. Its edges are taken as
+/// given, and so is the fact that every cell it has left is complete. Steps
+/// that follow are then what the player can work out from the current board.
 DeductionResult deduce(
   Puzzle puzzle, {
   int maxTier = 3,
   int deepBudget = 3000,
   bool trace = true,
+  List<int> prefix = const [],
 }) {
   final engine = _Engine(puzzle);
   final t = engine.t;
@@ -770,6 +775,15 @@ DeductionResult deduce(
   if (link != null) {
     state.assign(link, 1);
     emit(_Step('portal_link', link, 1, -1), 0);
+  }
+  for (var i = 1; i < prefix.length && !inconsistent; i++) {
+    final e = t.index[prefix[i - 1] * 64 + prefix[i]];
+    if (e == null || !state.assign(e, 1)) inconsistent = true;
+  }
+  for (var i = 0; i + 1 < prefix.length && !inconsistent; i++) {
+    for (final e in t.incident[prefix[i]]) {
+      if (state.edge[e] == 0 && !state.assign(e, 2)) inconsistent = true;
+    }
   }
 
   // Applies a lookahead result, then the propagation it unlocks.
@@ -808,7 +822,7 @@ DeductionResult deduce(
     return any;
   }
 
-  while (true) {
+  while (!inconsistent) {
     raw.clear();
     final broken = engine.propagate(state, raw);
     if (raw.isNotEmpty) {

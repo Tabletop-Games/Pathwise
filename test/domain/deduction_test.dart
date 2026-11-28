@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pathwise/logic/engine/deduction.dart';
+import 'package:pathwise/logic/engine/hint_explainer.dart';
 import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/logic/puzzle_random.dart';
 import 'package:pathwise/logic/puzzle_solver.dart';
@@ -8,6 +9,7 @@ import '../support/boards.dart';
 import '../support/reference.dart';
 
 void main() {
+  hintTests();
   test('every technique has a tier, a name and a plain explanation', () {
     expect(techniqueTiers.keys.toSet(), techniqueText.keys.toSet());
     for (final entry in techniqueTiers.entries) {
@@ -156,5 +158,43 @@ void main() {
       ],
     );
     expect(a.depth, b.depth);
+  });
+}
+
+void hintTests() {
+  test('every move of a certified board can be explained from the board', () {
+    for (final level in [3, 40, 70]) {
+      final board = levelBoard(level);
+      final puzzle = board.puzzle;
+      var explained = 0;
+      var total = 0;
+      for (var length = 1; length < board.solution.length; length++) {
+        final route = board.solution.take(length).toList();
+        // Moves inside an ice slide or a portal jump are forced by the rules.
+        if (length > 1 &&
+            puzzle.forcedNext(route[length - 2], route.last) != null) {
+          continue;
+        }
+        total++;
+        final hint = explainNextMove(puzzle, board.solution, route);
+        if (hint == null) continue;
+        explained++;
+        expect(hint.from, route.last);
+        expect(hint.to, board.solution[length]);
+        expect(techniqueText, contains(hint.technique));
+        expect(hint.text, techniqueText[hint.technique]);
+      }
+      expect(explained, total, reason: 'level $level');
+    }
+  });
+
+  test('a route that left the solution gets no explanation', () {
+    final board = levelBoard(3);
+    final wrong = [...board.solution.take(2).toList().reversed];
+    expect(explainNextMove(board.puzzle, board.solution, wrong), isNull);
+    expect(
+      explainNextMove(board.puzzle, board.solution, board.solution),
+      isNull,
+    );
   });
 }
