@@ -122,7 +122,8 @@ PuzzleSpec campaignSpec(int level) {
       for (final option in sizesFor(chosen, archetype))
         if (option <= _sizeCap(level)) option,
     ];
-    var cells = size ?? rng.pick(options.isEmpty ? [4] : options);
+    final List<int> pool = options.isEmpty ? const [4] : options;
+    int cells = size ?? rng.pick<int>(pool);
     if (gate || portal || ice) cells = math.max(cells, 5);
     return PuzzleSpec(
       id: id,
