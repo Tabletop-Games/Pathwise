@@ -17,6 +17,29 @@ AppModel app(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('time spent preparing a board is not charged to the run', () async {
+    var time = 1000;
+    final model = AppModel(
+      storage: MemoryStorage(),
+      snapshot: const {},
+      loader: (_) async {
+        time += 8000;
+        return fixture();
+      },
+      bootTime: () => (boot: 5, milliseconds: time),
+    )..setHaptics(false);
+    expect(await model.openAttack(), isTrue);
+    final run = model.attack!;
+    expect(run.deadline, 1000 + 3 * 60 * 1000 + 8000);
+    expect(run.puzzleStarted, 9000);
+    expect(model.attackRemaining.value, const Duration(minutes: 3));
+    time += 4000;
+    complete(model);
+    await Future<void>.delayed(Duration.zero);
+    expect(run.clears.first, 4000);
+    model.dispose();
+  });
+
   test('Time Attack automatically advances, survives opening again, then pays once', () async {
     var time = 1000;
     final store = MemoryStorage();

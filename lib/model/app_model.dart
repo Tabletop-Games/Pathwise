@@ -1770,6 +1770,7 @@ class AppModel extends ChangeNotifier
     loading = true;
     notifyListeners();
 
+    final preparing = id.mode == PlayMode.attack ? _bootTime() : null;
     try {
       final spec = id.spec;
       final following = id.following;
