@@ -475,7 +475,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Statistics'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Milestones'), 200);
+    await tester.scrollUntilVisible(find.text('Achievements'), 200);
     check();
     await tester.pageBack();
     await tester.pumpAndSettle();

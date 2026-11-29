@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pathwise/model/app_model.dart';
-import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/viewmodels/statistics_viewmodel.dart';
 
 import '../support/fixtures.dart';
@@ -14,8 +13,6 @@ void main() {
       final emptySummary = StatisticsSummary.fromModel(empty);
       expect(emptySummary.totalSolved, 0);
       expect(emptySummary.totalStars, 0);
-      expect(emptySummary.unlockedAchievements, 0);
-      expect(emptySummary.achievements.length, Achievement.values.length);
       empty.dispose();
 
       // Replay updates best stars without duplicating level count.

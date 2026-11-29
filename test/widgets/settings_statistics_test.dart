@@ -119,13 +119,13 @@ void main() {
           );
           await tester.pump();
           expect(find.byType(ExpansionTile), findsNothing);
-          expect(find.text('Campaign stars'), findsOneWidget);
+          expect(find.text('Campaign'), findsOneWidget);
           await tester.scrollUntilVisible(
-            find.text('Milestones'),
+            find.text('Achievements'),
             300,
             scrollable: find.byType(Scrollable).first,
           );
-          expect(find.text('Milestones'), findsOneWidget);
+          expect(find.text('Achievements'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
 

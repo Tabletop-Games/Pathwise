@@ -8,26 +8,6 @@ import '../model/native_achievements.dart';
 import '../model/time_attack.dart';
 import '../model/user_preferences.dart';
 
-final class AchievementProgressItem {
-  const AchievementProgressItem({
-    required this.achievement,
-    required this.earned,
-    required this.current,
-    required this.target,
-    required this.unitLabel,
-  });
-
-  final Achievement achievement;
-  final bool earned;
-  final int current;
-  final int target;
-  final String unitLabel;
-
-  bool get inProgress => !earned && current > 0;
-  double get fraction => target <= 0 ? 1.0 : (current / target).clamp(0.0, 1.0);
-  String get progressText => '$current of $target $unitLabel';
-}
-
 /// Pure presentation-model snapshot for [StatisticsView].
 /// Aggregates player metrics and achievement progress without widget coupling.
 final class StatisticsSummary {
@@ -65,8 +45,6 @@ final class StatisticsSummary {
     required this.totalThemes,
     required this.ownedTips,
     required this.totalTips,
-    required this.achievements,
-    required this.unlockedAchievements,
     required this.achievementsEarned,
     required this.achievementsTotal,
     required this.achievementsToClaim,
@@ -80,10 +58,6 @@ final class StatisticsSummary {
       chapterSize,
     );
     final stars = model.campaignStarStats;
-    final achievements = [
-      for (final item in Achievement.values) _buildAchievement(model, item),
-    ];
-
     final counters = model.achievementCounters;
     final visibleNative = nativeAchievements
         .where((item) => !item.hidden || item.earned(counters))
@@ -126,8 +100,6 @@ final class StatisticsSummary {
       totalThemes: PathwiseTheme.values.length,
       ownedTips: model.ownedTipsCount,
       totalTips: PathTip.values.length,
-      achievements: achievements,
-      unlockedAchievements: achievements.where((a) => a.earned).length,
       achievementsEarned: earnedNative.length,
       achievementsTotal: visibleNative.length,
       achievementsToClaim: earnedNative
@@ -174,46 +146,8 @@ final class StatisticsSummary {
   final int ownedTips;
   final int totalTips;
 
-  final List<AchievementProgressItem> achievements;
-  final int unlockedAchievements;
-
-  /// Achievements-screen (Play Games) counts, kept apart from the Pathwise
-  /// milestone list in [achievements].
+  /// Achievements-screen (Play Games) counts for the one summary card.
   final int achievementsEarned;
   final int achievementsTotal;
   final int achievementsToClaim;
-
-  static AchievementProgressItem _buildAchievement(
-    AppModel model,
-    Achievement item,
-  ) {
-    final earned = model.hasAchievement(item);
-    final (int raw, int target, String unit) = switch (item) {
-      Achievement.trailhead => (model.levelsSolved, 1, 'level'),
-      Achievement.trailblazer => (model.levelsSolved, 12, 'levels'),
-      Achievement.pathfinder => (model.levelsSolved, 50, 'levels'),
-      Achievement.twentyFive => (model.levelsSolved, 25, 'levels'),
-      Achievement.hundred => (model.levelsSolved, 100, 'levels'),
-      Achievement.fiveHundred => (model.levelsSolved, 500, 'levels'),
-      Achievement.thousand => (model.levelsSolved, 1000, 'levels'),
-      Achievement.dailyHabit => (model.streak.longest, 3, 'days'),
-      Achievement.weeklyRitual => (model.streak.longest, 7, 'days'),
-      Achievement.unaided => (model.unassisted, 10, 'puzzles'),
-      Achievement.collector => (model.ownedThemes, 6, 'themes'),
-      Achievement.timeTrial => (model.attackHighest, 3, 'clears'),
-      Achievement.researcher => (model.researchRankCount, 10, 'ranks'),
-      Achievement.legendaryCrate => (
-        model.progression.legendary > 0 ? 1 : 0,
-        1,
-        'crate',
-      ),
-    };
-    return AchievementProgressItem(
-      achievement: item,
-      earned: earned,
-      current: earned ? target : raw.clamp(0, target),
-      target: target,
-      unitLabel: unit,
-    );
-  }
 }

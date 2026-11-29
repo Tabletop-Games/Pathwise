@@ -9,7 +9,6 @@ import '../logic/social_sharing.dart';
 import '../logic/update_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
-import '../model/economy.dart';
 import '../model/game_state.dart';
 import '../model/native_achievements.dart';
 import '../model/user_preferences.dart';
@@ -280,6 +279,11 @@ class StatisticsView extends StatelessWidget {
     final highContrast =
         palette == BoardPalette.palettes[PathwiseTheme.signal] ||
         palette == BoardPalette.palettes[PathwiseTheme.amoledCarbon];
+    String days(int count) => count == 1 ? '1 day' : '$count days';
+    String score(int value) => value > 0 ? '$value' : 'Not played';
+    final milestone = SharePromptPolicy.lastLevelMilestone(
+      model.highestUnlocked - 1,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -298,49 +302,122 @@ class StatisticsView extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                 children: [
-                  _ChapterProgressHeader(
+                  _ChapterSummary(
                     summary: summary,
                     palette: palette,
                     theme: model.theme,
                   ),
-                  const SizedBox(height: 10),
-                  _KeyStatsGrid(summary: summary, palette: palette),
-                  const SizedBox(height: 10),
-                  _CampaignPerformanceCard(
-                    summary: summary,
-                    palette: palette,
-                    highContrast: highContrast,
+                  const SizedBox(height: GameTokens.gap),
+                  StatGroupCard(
+                    items: [
+                      StatItem(
+                        value: '${summary.totalSolved}',
+                        label: 'Puzzles solved',
+                      ),
+                      StatItem(
+                        value: '${summary.hintFree}',
+                        label: 'Hint-free solves',
+                      ),
+                      StatItem(
+                        value: formatTime(summary.playTime),
+                        label: 'Play time',
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  _DailyPerformanceCard(summary: summary, palette: palette),
-                  const SizedBox(height: 10),
-                  _TimeAttackCard(summary: summary, palette: palette),
-                  const SizedBox(height: 10),
-                  _LifetimeActivityCard(
-                    summary: summary,
+                  const SizedBox(height: GameTokens.gap),
+                  _StatsSection(
+                    art: ArtKind.levels,
+                    title: 'Campaign',
                     palette: palette,
-                    model: model,
+                    rows: [
+                      ('Levels completed', '${summary.levelsSolved}'),
+                      (
+                        'Stars',
+                        '${summary.totalStars} of ${summary.possibleStars}',
+                      ),
+                      if (summary.bestLevelTime case final best?)
+                        ('Fastest clear', formatTime(best)),
+                    ],
+                    footer: _StarDistribution(
+                      summary: summary,
+                      palette: palette,
+                      highContrast: highContrast,
+                    ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: GameTokens.gap),
+                  _StatsSection(
+                    art: ArtKind.calendar,
+                    title: 'Daily',
+                    palette: palette,
+                    rows: [
+                      ('Completed', '${summary.dailySolved}'),
+                      ('Current streak', days(summary.dayStreak)),
+                      ('Best streak', days(summary.longestPlayStreak)),
+                      (
+                        'Best completion time',
+                        summary.bestDailyTime == null
+                            ? 'Not played'
+                            : formatTime(summary.bestDailyTime!),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: GameTokens.gap),
+                  _StatsSection(
+                    art: ArtKind.timer,
+                    title: 'Time Attack',
+                    palette: palette,
+                    rows: [
+                      ('1 minute', score(summary.attackBest1m)),
+                      ('3 minutes', score(summary.attackBest3m)),
+                      ('5 minutes', score(summary.attackBest5m)),
+                      (
+                        'Most puzzles in one run',
+                        summary.attackHighestClears > 0
+                            ? '${summary.attackHighestClears}'
+                            : 'Not played',
+                      ),
+                    ],
+                    footer: summary.recentAttackRuns.isEmpty
+                        ? null
+                        : Column(
+                            children: [
+                              for (final run in summary.recentAttackRuns)
+                                _Stat(
+                                  '${run.minutes}-minute run · ${run.clears.length} solved',
+                                  '${run.score} points',
+                                ),
+                            ],
+                          ),
+                  ),
+                  const SizedBox(height: GameTokens.gap),
+                  _StatsSection(
+                    art: ArtKind.brush,
+                    title: 'Collection',
+                    palette: palette,
+                    rows: [
+                      (
+                        'Themes',
+                        '${summary.ownedThemes} of ${summary.totalThemes}',
+                      ),
+                      (
+                        'Path tips',
+                        '${summary.ownedTips} of ${summary.totalTips}',
+                      ),
+                    ],
+                    footer:
+                        milestone != null &&
+                            model.result(PuzzleId.level(milestone)) != null
+                        ? ShareResultButton(
+                            result: ShareResult.level(
+                              level: milestone,
+                              total: model.levelsSolved,
+                            ),
+                            label: 'Share Level Milestone',
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: GameTokens.gap),
                   _AchievementsSummaryCard(summary: summary, palette: palette),
-                  const SizedBox(height: 16),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Milestones',
-                      style: GameText.heading(palette),
-                    ),
-                  ),
-                  Text(
-                    '${summary.unlockedAchievements} of ${summary.achievements.length} reached',
-                    style: GameText.caption(palette),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final item in summary.achievements)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _AchievementCard(item: item, palette: palette),
-                    ),
                 ],
               ),
             ),
@@ -351,8 +428,9 @@ class StatisticsView extends StatelessWidget {
   }
 }
 
-class _ChapterProgressHeader extends StatelessWidget {
-  const _ChapterProgressHeader({
+/// "Chapter 1 · First Light", "4 of 25 puzzles complete" and the next level.
+class _ChapterSummary extends StatelessWidget {
+  const _ChapterSummary({
     required this.summary,
     required this.palette,
     required this.theme,
@@ -364,7 +442,6 @@ class _ChapterProgressHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return GameCard(
       padding: EdgeInsets.zero,
       child: ClipRRect(
@@ -382,9 +459,9 @@ class _ChapterProgressHeader extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
@@ -396,34 +473,23 @@ class _ChapterProgressHeader extends StatelessWidget {
                           children: [
                             Text(
                               'Chapter ${summary.chapter + 1} · ${summary.chapterTitle}',
-                              style: text.titleMedium?.copyWith(
-                                color: palette.ink,
-                                fontWeight: FontWeight.w800,
-                              ),
+                              style: GameText.heading(palette),
                             ),
                             Text(
-                              'Level ${summary.currentLevel} · ${summary.chapterCompleted}/${summary.chapterTotal} in chapter',
-                              style: TextStyle(
-                                color: palette.mutedInk,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
+                              '${summary.chapterCompleted} of ${summary.chapterTotal} puzzles complete',
+                              style: GameText.numeric(GameText.body(palette)),
                             ),
                           ],
                         ),
                       ),
+                      Text(
+                        'Next: Level ${summary.currentLevel}',
+                        style: GameText.numeric(GameText.label(palette)),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: summary.chapterProgress,
-                      minHeight: 7,
-                      backgroundColor: palette.track,
-                      valueColor: AlwaysStoppedAnimation(palette.route),
-                    ),
-                  ),
+                  GameBar(value: summary.chapterProgress, height: 7),
                 ],
               ),
             ),
@@ -434,89 +500,66 @@ class _ChapterProgressHeader extends StatelessWidget {
   }
 }
 
-class _KeyStatsGrid extends StatelessWidget {
-  const _KeyStatsGrid({required this.summary, required this.palette});
+/// One statistics section: a title and label/value rows, each on one line
+/// with the value never truncated, plus an optional footer.
+class _StatsSection extends StatelessWidget {
+  const _StatsSection({
+    required this.art,
+    required this.title,
+    required this.palette,
+    required this.rows,
+    this.footer,
+  });
 
-  final StatisticsSummary summary;
+  final ArtKind art;
+  final String title;
   final BoardPalette palette;
+  final List<(String, String)> rows;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
-    final metrics = [
-      ('${summary.totalSolved}', 'Puzzles solved'),
-      ('${summary.hintFree}', 'Solved without hints'),
-      ('${summary.totalStars}', 'Campaign stars'),
-      ('${summary.dayStreak}', 'Day streak'),
-      ('${summary.longestPlayStreak}', 'Best day streak'),
-      (formatTime(summary.playTime), 'Play time'),
-    ];
     return GameCard(
       padding: const EdgeInsets.all(12),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 540 ? 3 : 2;
-          final cellWidth =
-              (constraints.maxWidth - (columns - 1) * 10) / columns;
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final (value, label) in metrics)
-                SizedBox(
-                  width: cellWidth,
-                  child: Semantics(
-                    label: '$label: $value',
-                    excludeSemantics: true,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.quiet,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              value,
-                              style: TextStyle(
-                                color: palette.ink,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 26,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            label,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: palette.mutedInk,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionTitle(art: art, title: title, palette: palette),
+          const SizedBox(height: 6),
+          for (final (label, value) in rows)
+            Semantics(
+              label: '$label: $value',
+              excludeSemantics: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Expanded(child: Text(label, style: GameText.body(palette))),
+                    const SizedBox(width: 8),
+                    Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      style: GameText.numeric(
+                        GameText.heading(palette).copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-            ],
-          );
-        },
+              ),
+            ),
+          if (footer != null) ...[const SizedBox(height: 6), footer!],
+        ],
       ),
     );
   }
 }
 
-class _CampaignPerformanceCard extends StatelessWidget {
-  const _CampaignPerformanceCard({
+class _StarDistribution extends StatelessWidget {
+  const _StarDistribution({
     required this.summary,
     required this.palette,
     required this.highContrast,
@@ -534,281 +577,51 @@ class _CampaignPerformanceCard extends StatelessWidget {
       (1, summary.oneStar),
       (0, summary.zeroStar),
     ];
-    return GameCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionTitle(
-            art: ArtKind.levels,
-            title: 'Campaign stars',
-            trailing: '${summary.levelsSolved} completed',
-            palette: palette,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _CompactMetric(
-                  label: 'Stars earned',
-                  value: summary.possibleStars > 0
-                      ? '${summary.totalStars} / ${summary.possibleStars}'
-                      : '0',
-                  palette: palette,
+    return Row(
+      children: [
+        for (var i = 0; i < counts.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Semantics(
+              label: '${counts[i].$1} star levels: ${counts[i].$2}',
+              excludeSemantics: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                decoration: BoxDecoration(
+                  color: palette.quiet,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-              ),
-              if (summary.bestLevelTime case final best?)
-                Expanded(
-                  child: _CompactMetric(
-                    label: 'Best level time',
-                    value: formatTime(best),
-                    palette: palette,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (var i = 0; i < counts.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.quiet,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${counts[i].$1}',
-                              style: TextStyle(
-                                color: palette.mutedInk,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            RatingStar(
-                              earned: counts[i].$1 > 0,
-                              size: 13,
-                              highContrast: highContrast,
-                              palette: palette,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
                         Text(
-                          '${counts[i].$2}',
-                          style: TextStyle(
-                            color: palette.ink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
+                          '${counts[i].$1}',
+                          style: GameText.numeric(GameText.caption(palette)),
+                        ),
+                        const SizedBox(width: 2),
+                        RatingStar(
+                          earned: counts[i].$1 > 0,
+                          size: 13,
+                          highContrast: highContrast,
+                          palette: palette,
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DailyPerformanceCard extends StatelessWidget {
-  const _DailyPerformanceCard({required this.summary, required this.palette});
-
-  final StatisticsSummary summary;
-  final BoardPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    return GameCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionTitle(
-            art: ArtKind.calendar,
-            title: 'Daily challenge',
-            trailing: '${summary.dailySolved} solved',
-            palette: palette,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _CompactMetric(
-                  label: 'Consecutive Dailies',
-                  value: '${summary.dailyStreak}',
-                  palette: palette,
+                    const SizedBox(height: 2),
+                    Text(
+                      '${counts[i].$2}',
+                      style: GameText.numeric(GameText.label(palette)),
+                    ),
+                  ],
                 ),
               ),
-              Expanded(
-                child: _CompactMetric(
-                  label: 'Most in a row',
-                  value: '${summary.longestStreak}',
-                  palette: palette,
-                ),
-              ),
-              if (summary.bestDailyTime case final best?)
-                Expanded(
-                  child: _CompactMetric(
-                    label: 'Best time',
-                    value: formatTime(best),
-                    palette: palette,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String _score(int score) => score > 0 ? '$score' : 'No record yet';
-
-class _TimeAttackCard extends StatelessWidget {
-  const _TimeAttackCard({required this.summary, required this.palette});
-
-  final StatisticsSummary summary;
-  final BoardPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    return GameCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionTitle(
-            art: ArtKind.timer,
-            title: 'Time Attack',
-            trailing: summary.attackBestScore > 0
-                ? 'Best ${summary.attackBestScore} pts'
-                : 'No record yet',
-            palette: palette,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _CompactMetric(
-                  label: '1 min best',
-                  value: _score(summary.attackBest1m),
-                  palette: palette,
-                ),
-              ),
-              Expanded(
-                child: _CompactMetric(
-                  label: '3 min best',
-                  value: _score(summary.attackBest3m),
-                  palette: palette,
-                ),
-              ),
-              Expanded(
-                child: _CompactMetric(
-                  label: '5 min best',
-                  value: _score(summary.attackBest5m),
-                  palette: palette,
-                ),
-              ),
-              Expanded(
-                child: _CompactMetric(
-                  label: 'Most solved in a run',
-                  value: '${summary.attackHighestClears}',
-                  palette: palette,
-                ),
-              ),
-            ],
-          ),
-          if (summary.recentAttackRuns.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Divider(height: 1, color: palette.cardEdge),
-            const SizedBox(height: 6),
-            for (final run in summary.recentAttackRuns)
-              _Stat(
-                '${run.minutes}m run · ${run.clears.length} solved',
-                '${run.score} pts',
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _LifetimeActivityCard extends StatelessWidget {
-  const _LifetimeActivityCard({
-    required this.summary,
-    required this.palette,
-    required this.model,
-  });
-
-  final StatisticsSummary summary;
-  final BoardPalette palette;
-  final AppModel model;
-
-  @override
-  Widget build(BuildContext context) {
-    final milestone = SharePromptPolicy.lastLevelMilestone(
-      model.highestUnlocked - 1,
-    );
-    return GameCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionTitle(
-            art: ArtKind.brush,
-            title: 'Collection',
-            palette: palette,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _CompactMetric(
-                  label: 'Themes owned',
-                  value: '${summary.ownedThemes}/${summary.totalThemes}',
-                  palette: palette,
-                ),
-              ),
-              Expanded(
-                child: _CompactMetric(
-                  label: 'Path tips owned',
-                  value: '${summary.ownedTips}/${summary.totalTips}',
-                  palette: palette,
-                ),
-              ),
-            ],
-          ),
-          if (milestone != null &&
-              model.result(PuzzleId.level(milestone)) != null) ...[
-            const SizedBox(height: 10),
-            ShareResultButton(
-              result: ShareResult.level(
-                level: milestone,
-                total: model.levelsSolved,
-              ),
-              label: 'Share Level Milestone',
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -900,189 +713,6 @@ class _SectionTitle extends StatelessWidget {
         ),
     ],
   );
-}
-
-class _CompactMetric extends StatelessWidget {
-  const _CompactMetric({
-    required this.label,
-    required this.value,
-    required this.palette,
-  });
-
-  final String label;
-  final String value;
-  final BoardPalette palette;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: '$label: $value',
-    excludeSemantics: true,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            color: palette.ink,
-            fontWeight: FontWeight.w800,
-            fontSize: 16,
-          ),
-        ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: palette.mutedInk,
-            fontWeight: FontWeight.w600,
-            fontSize: 12,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _AchievementCard extends StatelessWidget {
-  const _AchievementCard({required this.item, required this.palette});
-
-  final AchievementProgressItem item;
-  final BoardPalette palette;
-
-  Achievement get achievement => item.achievement;
-  bool get earned => item.earned;
-
-  String get _asset => switch (achievement) {
-    Achievement.trailhead ||
-    Achievement.trailblazer ||
-    Achievement.pathfinder => 'assets/art/ui/compass.webp',
-    Achievement.dailyHabit ||
-    Achievement.weeklyRitual => 'assets/art/ui/flame.webp',
-    Achievement.unaided => 'assets/art/resources/hint.webp',
-    Achievement.collector => 'assets/art/tips/crystal.webp',
-    Achievement.timeTrial => 'assets/art/ui/timer.webp',
-    Achievement.researcher => 'assets/art/ui/research.webp',
-    Achievement.legendaryCrate => 'assets/art/resources/crate.webp',
-    Achievement.twentyFive ||
-    Achievement.hundred => 'assets/art/ui/achievement.webp',
-    Achievement.fiveHundred ||
-    Achievement.thousand => 'assets/art/ui/trophy.webp',
-  };
-
-  Widget _achievementIcon() {
-    final img = Image.asset(
-      _asset,
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => GameArt(ArtKind.trophy, size: 42),
-    );
-    if (earned || item.inProgress) return img;
-    return ColorFiltered(
-      colorFilter: const ColorFilter.matrix(<double>[
-        0.2126,
-        0.7152,
-        0.0722,
-        0,
-        0,
-        0.2126,
-        0.7152,
-        0.0722,
-        0,
-        0,
-        0.2126,
-        0.7152,
-        0.0722,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]),
-      child: img,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GameCard(
-      padding: const EdgeInsets.all(12),
-      selected: earned,
-      child: Row(
-        children: [
-          SizedBox.square(dimension: 42, child: _achievementIcon()),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  achievement.title,
-                  style: TextStyle(
-                    color: (earned || item.inProgress)
-                        ? palette.ink
-                        : palette.mutedInk,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-                Text(
-                  achievement.description,
-                  style: TextStyle(color: palette.mutedInk, fontSize: 12),
-                ),
-                if (!earned && item.target > 1) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            value: item.fraction,
-                            minHeight: 5,
-                            backgroundColor: palette.track,
-                            valueColor: AlwaysStoppedAnimation(
-                              item.inProgress
-                                  ? palette.route
-                                  : palette.mutedInk,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        item.progressText,
-                        style: TextStyle(
-                          color: palette.mutedInk,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (earned)
-            IconButton(
-              tooltip: 'Share Achievement',
-              icon: const Icon(Icons.share_outlined),
-              onPressed: () => const ShareDestinationService().open(
-                ShareResult.achievement(
-                  achievement.title,
-                  achievement.description,
-                ),
-                ShareDestination.android,
-              ),
-            )
-          else
-            RewardAmount(achievement.coins, size: 18),
-        ],
-      ),
-    );
-  }
 }
 
 class _Stat extends StatelessWidget {
