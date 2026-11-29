@@ -81,7 +81,7 @@ void main() {
       expect(find.text('Research'), findsOneWidget);
       expect(find.text('Boosts'), findsOneWidget);
       // All 3 research branches appear as scrolling sections without nested tabs.
-      expect(find.text('Research lab'), findsOneWidget);
+      expect(find.text('Research Lab'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       model.dispose();

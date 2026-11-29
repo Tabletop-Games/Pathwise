@@ -472,6 +472,57 @@ class GameProgressBar extends StatelessWidget {
   }
 }
 
+/// Progress as [total] equal segments, [filled] of them lit. Falls back to a
+/// continuous [GameBar] above [maxSegments] so large ranks stay readable.
+class SegmentIndicator extends StatelessWidget {
+  const SegmentIndicator({
+    required this.filled,
+    required this.total,
+    this.height = 6,
+    this.maxSegments = 12,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final int filled;
+  final int total;
+  final double height;
+  final int maxSegments;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final lit = filled.clamp(0, total);
+    final Widget body;
+    if (total > maxSegments || total <= 0) {
+      body = GameBar(value: total <= 0 ? 0 : lit / total, height: height);
+    } else {
+      body = Row(
+        children: [
+          for (var i = 0; i < total; i++) ...[
+            if (i > 0) const SizedBox(width: 3),
+            Expanded(
+              child: Container(
+                height: height,
+                decoration: BoxDecoration(
+                  color: i < lit ? p.route : p.track,
+                  borderRadius: BorderRadius.circular(height),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+    return Semantics(
+      label: semanticLabel ?? '$lit of $total',
+      excludeSemantics: true,
+      child: body,
+    );
+  }
+}
+
 /// One value in a [StatGroupCard].
 class StatItem {
   const StatItem({

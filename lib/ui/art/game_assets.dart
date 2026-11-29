@@ -120,6 +120,23 @@ enum SemanticAsset {
   achievementSupply('assets/art/resources/crate.webp'),
   achievementTrophy('assets/art/ui/trophy.webp'),
 
+  // Native achievement groups and tiers (see
+  // [semanticAssetForNativeAchievement]). No dedicated art yet.
+  achievementCampaign(transparentPlaceholderPath),
+  achievementStarTier1(transparentPlaceholderPath),
+  achievementStarTier2(transparentPlaceholderPath),
+  achievementStarTier3(transparentPlaceholderPath),
+  achievementHintFree(transparentPlaceholderPath),
+  achievementPrecision(transparentPlaceholderPath),
+  achievementDaily(transparentPlaceholderPath),
+  achievementTimeAttackFirst(transparentPlaceholderPath),
+  achievementTimeAttackTier1(transparentPlaceholderPath),
+  achievementTimeAttackTier2(transparentPlaceholderPath),
+  achievementTimeAttackTier3(transparentPlaceholderPath),
+  achievementThemes(transparentPlaceholderPath),
+  achievementPathTips(transparentPlaceholderPath),
+  achievementCrates(transparentPlaceholderPath),
+
   // One ID per research item (see [semanticAssetForResearch]).
   researchMagnet('assets/art/resources/coin.webp'),
   researchGolden('assets/art/ui/check.webp'),
@@ -141,6 +158,7 @@ enum SemanticAsset {
   boostPowerSurge('assets/art/ui/boost_3x.webp'),
   boostRoyalRush('assets/art/ui/boost_4x.webp'),
   boostGeneric('assets/art/ui/boost.webp'),
+  boostsNavigation(transparentPlaceholderPath),
 
   // Store. One ID per coin pack, in ascending size.
   coinPackStarter('assets/art/resources/coin_stack_1.webp'),
@@ -151,6 +169,9 @@ enum SemanticAsset {
   premium('assets/art/ui/premium.webp'),
   themesForever('assets/art/ui/themes_forever.webp'),
   removeAds('assets/art/ui/remove_ads.webp'),
+  pathTipsForever(transparentPlaceholderPath),
+  completeCosmetics(transparentPlaceholderPath),
+  completePremium(transparentPlaceholderPath),
   store('assets/art/ui/store.webp'),
 
   // Board mechanic emblems (see [semanticAssetForMechanic]). No dedicated art
@@ -259,20 +280,65 @@ AchievementCategory achievementCategory(Achievement achievement) =>
 SemanticAsset semanticAssetForAchievement(Achievement achievement) =>
     achievementCategory(achievement).asset;
 
-/// Category art for a Play Games achievement, chosen by what it counts.
-SemanticAsset semanticAssetForAchievementMetric(AchievementMetric metric) =>
+/// Display groups for the native achievements. Only groups that contain a
+/// visible achievement are offered as filters.
+enum AchievementGroup {
+  campaign('Campaign'),
+  stars('Stars'),
+  hintFree('Hint-free'),
+  precision('Precision'),
+  daily('Daily'),
+  timeAttack('Time Attack'),
+  research('Research'),
+  collection('Collection'),
+  supplies('Supplies');
+
+  const AchievementGroup(this.label);
+  final String label;
+}
+
+AchievementGroup achievementGroupFor(AchievementMetric metric) =>
     switch (metric) {
-      AchievementMetric.solves => SemanticAsset.achievementProgress,
-      AchievementMetric.threeStar => SemanticAsset.achievementTrophy,
-      AchievementMetric.hintFree ||
-      AchievementMetric.precision => SemanticAsset.achievementSkill,
-      AchievementMetric.daily => SemanticAsset.achievementStreak,
+      AchievementMetric.solves => AchievementGroup.campaign,
+      AchievementMetric.threeStar => AchievementGroup.stars,
+      AchievementMetric.hintFree => AchievementGroup.hintFree,
+      AchievementMetric.precision => AchievementGroup.precision,
+      AchievementMetric.daily => AchievementGroup.daily,
       AchievementMetric.attackFinished ||
-      AchievementMetric.attackScore => SemanticAsset.achievementTime,
-      AchievementMetric.research => SemanticAsset.achievementResearch,
+      AchievementMetric.attackScore => AchievementGroup.timeAttack,
+      AchievementMetric.research => AchievementGroup.research,
       AchievementMetric.themes ||
-      AchievementMetric.tips => SemanticAsset.achievementCollection,
-      AchievementMetric.crates => SemanticAsset.achievementSupply,
+      AchievementMetric.tips => AchievementGroup.collection,
+      AchievementMetric.crates => AchievementGroup.supplies,
+    };
+
+/// Art for a native achievement: one ID per group, with distinct tiers for
+/// star mastery (by target) and Time Attack (first run and each score tier).
+SemanticAsset semanticAssetForNativeAchievement(NativeAchievement item) =>
+    switch (item.metric) {
+      AchievementMetric.solves => SemanticAsset.achievementCampaign,
+      AchievementMetric.threeStar =>
+        item.target <= 20
+            ? SemanticAsset.achievementStarTier1
+            : item.target <= 1000
+            ? SemanticAsset.achievementStarTier2
+            : SemanticAsset.achievementStarTier3,
+      AchievementMetric.hintFree => SemanticAsset.achievementHintFree,
+      AchievementMetric.precision => SemanticAsset.achievementPrecision,
+      AchievementMetric.daily => item.target >= 30
+          ? SemanticAsset.achievementStreak
+          : SemanticAsset.achievementDaily,
+      AchievementMetric.attackFinished => SemanticAsset.achievementTimeAttackFirst,
+      AchievementMetric.attackScore =>
+        item.target <= 300
+            ? SemanticAsset.achievementTimeAttackTier1
+            : item.target <= 600
+            ? SemanticAsset.achievementTimeAttackTier2
+            : SemanticAsset.achievementTimeAttackTier3,
+      AchievementMetric.research => SemanticAsset.achievementResearch,
+      AchievementMetric.themes => SemanticAsset.achievementThemes,
+      AchievementMetric.tips => SemanticAsset.achievementPathTips,
+      AchievementMetric.crates => SemanticAsset.achievementCrates,
     };
 
 /// Normalized visible vertical bounds `(top, bottom)` inside each 192x192 tip

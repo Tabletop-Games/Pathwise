@@ -536,7 +536,11 @@ class _MainMenuViewState extends State<MainMenuView>
                             : owned > 0
                             ? '$owned ready to use'
                             : '2×–4× multipliers',
-                        icon: GameArt(ArtKind.bolt, size: 30),
+                        icon: const SemanticAssetImage(
+                          SemanticAsset.boostsNavigation,
+                          size: 30,
+                          fallback: Icon(Icons.bolt_rounded, size: 28),
+                        ),
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
                             builder: (_) => const ProgressionView(boosts: true),

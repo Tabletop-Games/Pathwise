@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlayGamesView), findsOneWidget);
     expect(find.text('First Steps'), findsOneWidget);
-    final claim = find.text('Claim 10 coins').first;
+    final claim = find.text('Claim').first;
     await tester.ensureVisible(claim);
     await tester.tap(claim);
     await tester.pumpAndSettle();
@@ -418,11 +418,11 @@ void main() {
         await tester.tap(find.text('Research'));
         await tester.pumpAndSettle();
         expect(find.text('Research'), findsOneWidget);
-        final upgrade = find.byType(PricePill);
+        final upgrade = find.widgetWithText(GameButton, 'Upgrade');
         expect(upgrade, findsWidgets);
         await tester.tap(upgrade.first);
         await tester.pumpAndSettle();
-        expect(find.textContaining('Rank 1 /'), findsOneWidget);
+        expect(find.textContaining('Rank 1/'), findsOneWidget);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         await tester.pageBack();

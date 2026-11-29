@@ -13,6 +13,7 @@ import '../model/economy_activity.dart';
 import '../model/progression.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/economy_navigation.dart';
 import 'store_view.dart';
@@ -24,6 +25,8 @@ enum _ProgressionTab {
   const _ProgressionTab(this.label);
   final String label;
 }
+
+enum _BoostPage { inventory, shop }
 
 enum _ResearchBranch {
   income(
@@ -88,35 +91,31 @@ String _compactDuration(int ms) {
   return '${seconds}s';
 }
 
-/// What one research item does, matching how the model applies it.
-String _researchDescription(Research item) => switch (item) {
-  Research.magnet => 'Adds coins to every first campaign clear.',
-  Research.golden =>
-    'Adds coins to a first clear, campaign or Daily, finished without hints.',
-  Research.fortune => 'Adds coins to every first Daily Challenge clear.',
-  Research.mastery => 'Adds coins to every Pathwise milestone reward.',
-  Research.momentum => 'Adds coins to every fifth first campaign clear.',
-  Research.specialist =>
-    'Adds coins when your Daily streak reaches a multiple of 7 days.',
-  Research.hunter => 'Shortens the wait between falling supply crates.',
-  Research.collector => 'Keeps a falling supply crate on screen longer.',
-  Research.scout =>
-    'Shortens the wait between falling supply crates, on top of Treasure Hunter.',
-  Research.efficiency => 'Makes every boost last longer.',
-  Research.savings => 'Lowers the coin price of boosts.',
-  Research.tuning =>
-    'Makes every boost last longer, on top of Boost Efficiency.',
-  Research.procurement =>
-    'Lowers the coin price of boosts, on top of Smart Savings.',
+/// A short benefit line for one research item.
+String _researchBenefit(Research item) => switch (item) {
+  Research.magnet => 'Bonus coins on first campaign clears',
+  Research.golden => 'Bonus coins on hint-free first clears',
+  Research.fortune => 'Bonus coins on first Daily clears',
+  Research.mastery => 'Bonus coins on milestone rewards',
+  Research.momentum => 'Bonus coins on every fifth first clear',
+  Research.specialist => 'Bonus coins on every 7-day streak',
+  Research.hunter => 'Supply crates arrive sooner',
+  Research.collector => 'Supply crates stay on screen longer',
+  Research.scout => 'Supply crates arrive even sooner',
+  Research.efficiency => 'Boosts last longer',
+  Research.savings => 'Boosts cost fewer coins',
+  Research.tuning => 'Boosts last even longer',
+  Research.procurement => 'Boosts cost even fewer coins',
 };
 
+/// The cumulative effect at a rank. Singular and plural are handled here.
 String _formatEffect(Research item, int value) => switch (item) {
   Research.magnet ||
   Research.golden ||
   Research.fortune ||
   Research.mastery ||
   Research.momentum ||
-  Research.specialist => '+$value coins',
+  Research.specialist => '+$value ${value == 1 ? 'coin' : 'coins'}',
   Research.hunter || Research.scout => '-${value}s crate wait',
   Research.collector => '+${value}s crate time',
   Research.efficiency || Research.tuning => '+$value% boost time',
@@ -139,6 +138,7 @@ class ProgressionView extends StatefulWidget {
 
 class _ProgressionViewState extends State<ProgressionView> {
   late _ProgressionTab _tab;
+  var _boostPage = _BoostPage.inventory;
   var _recordedResearchActivity = false;
   final _researchScroll = ScrollController();
   final _boostsScroll = ScrollController();
@@ -292,13 +292,13 @@ class _ProgressionViewState extends State<ProgressionView> {
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 8),
           child: _researchHeader(model, palette),
         ),
         for (final branch in _ResearchBranch.values) ...[
           _researchSectionHeader(branch.title, branch.summary, palette),
           for (final item in branch.items) _research(model, item),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
         ],
       ],
     );
@@ -309,29 +309,15 @@ class _ProgressionViewState extends State<ProgressionView> {
     String summary,
     BoardPalette palette,
   ) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+    padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
-          child: Text(
-            title.toUpperCase(),
-            style: TextStyle(
-              color: palette.ink,
-              fontWeight: FontWeight.w800,
-              fontSize: 12.5,
-              letterSpacing: 0.7,
-            ),
-          ),
+          child: Text(title, style: GameText.heading(palette)),
         ),
-        const SizedBox(height: 2),
-        Text(
-          summary,
-          style: TextStyle(color: palette.mutedInk, fontSize: 12.5),
-        ),
-        const SizedBox(height: 6),
-        Container(height: 1, color: palette.cardEdge),
+        Text(summary, style: GameText.caption(palette)),
       ],
     ),
   );
@@ -352,6 +338,10 @@ class _ProgressionViewState extends State<ProgressionView> {
       final owned = Boost.values
           .where((boost) => (progress.inventory[boost.name] ?? 0) > 0)
           .toList();
+      final ownedCount = owned.fold<int>(
+        0,
+        (sum, boost) => sum + (progress.inventory[boost.name] ?? 0),
+      );
       final adsEnabled = context.watch<AdService>().enabled;
 
       return ListView(
@@ -361,73 +351,41 @@ class _ProgressionViewState extends State<ProgressionView> {
         children: [
           if (currentActive.isNotEmpty)
             _activeBoostStrip(model, palette, currentActive, currentNow),
-          _boostSectionHeader('Your inventory', palette),
-          if (owned.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'No boosts in your inventory',
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Buy one below. Each boost multiplies the coins from puzzle clears while it runs.',
-                    style: TextStyle(color: palette.mutedInk, fontSize: 12.5),
-                  ),
-                ],
-              ),
-            ),
-          for (final boost in owned)
-            _boostRow(
-              key: ValueKey('boost-inventory-${boost.name}'),
-              boost: boost,
-              palette: palette,
-              details: _boostDetails(progress, boost),
-              quantity: progress.inventory[boost.name],
-              note: progress.canActivate(boost, currentNow)
-                  ? null
-                  : 'Another boost is running. Only one can be active at a time.',
-              actions: [
-                ActionPill(
-                  label: 'Activate',
-                  semanticLabel: 'Activate ${boost.title}',
-                  tone: ActionTone.primary,
-                  onTap:
-                      !model.storageError &&
-                          progress.canActivate(boost, currentNow)
-                      ? () => model.activateBoost(boost)
-                      : null,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GameSegmented<_BoostPage>(
+              selected: _boostPage,
+              onChanged: (page) => setState(() => _boostPage = page),
+              segments: [
+                (
+                  value: _BoostPage.inventory,
+                  label: 'Inventory ($ownedCount)',
                 ),
+                (value: _BoostPage.shop, label: 'Boost Shop'),
               ],
             ),
-          const SizedBox(height: 10),
-          _boostSectionHeader('Boost Shop', palette),
-          for (final boost in Boost.values)
-            _boostRow(
-              key: ValueKey('boost-shop-${boost.name}'),
-              boost: boost,
-              palette: palette,
-              details: _boostDetails(progress, boost),
-              note: _boostShopNote(
+          ),
+          if (_boostPage == _BoostPage.inventory) ...[
+            if (owned.isEmpty)
+              GameStatePanel.empty(
+                title: 'Your inventory is empty',
+                message:
+                    'Collect boosts and activate them when you’re ready to play.',
+                asset: SemanticAsset.boostsNavigation,
+                actionLabel: 'Browse boosts',
+                onAction: () => setState(() => _boostPage = _BoostPage.shop),
+              ),
+            for (final boost in owned)
+              _inventoryCard(model, boost, palette, currentNow),
+          ] else
+            for (final boost in Boost.values)
+              _shopCard(
                 model,
                 boost,
+                palette,
                 adsEnabled: adsEnabled,
                 now: currentNow,
               ),
-              actions: [
-                if (adsEnabled &&
-                    (boost == Boost.doubleTen || boost == Boost.tripleFifteen))
-                  _boostVideoAction(model, boost),
-                _boostPurchaseAction(model, boost),
-              ],
-            ),
         ],
       );
     }
@@ -435,21 +393,6 @@ class _ProgressionViewState extends State<ProgressionView> {
     if (active.isEmpty) return buildList(context);
     return _ActiveBoostTicker(builder: buildList);
   }
-
-  Widget _boostSectionHeader(String title, BoardPalette palette) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-    child: Semantics(
-      header: true,
-      child: Text(
-        title,
-        style: TextStyle(
-          color: palette.ink,
-          fontWeight: FontWeight.w800,
-          fontSize: 17,
-        ),
-      ),
-    ),
-  );
 
   Widget _activeBoostStrip(
     AppModel model,
@@ -556,69 +499,56 @@ class _ProgressionViewState extends State<ProgressionView> {
       }
     }
     return GameCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
+      padding: const EdgeInsets.all(10),
+      semanticLabel:
+          'Research Lab. $earnedRanks of $totalRanks ranks purchased. Permanent upgrades',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: palette.quiet,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: palette.cardEdge),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: SizedBox.square(
-                dimension: 42,
-                child: SemanticAssetImage(
-                  SemanticAsset.achievementResearch,
-                  size: 42,
-                  fallback: GameArt(ArtKind.research, size: 42),
-                ),
+          Row(
+            children: [
+              SemanticAssetImage(
+                SemanticAsset.achievementResearch,
+                size: 36,
+                fallback: GameArt(ArtKind.research, size: 36),
               ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Research lab',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
-                    InfoChip(
-                      icon: GameArt(ArtKind.trophy, size: 14),
-                      label: '$earnedRanks of $totalRanks ranks',
+                    Text('Research Lab', style: GameText.heading(palette)),
+                    Text(
+                      'Permanent upgrades',
+                      style: GameText.caption(palette),
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  'Permanent upgrades. Each rank is bought once with coins and never expires.',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: palette.mutedInk, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          if (masteredItem != null)
-            IconButton(
-              icon: Icon(Icons.share_outlined, color: palette.mutedInk),
-              tooltip: 'Share ${masteredItem.title} milestone',
-              onPressed: () => const ShareDestinationService().open(
-                ShareResult.research(masteredItem!.title, masteredItem.limit),
-                ShareDestination.android,
               ),
-            ),
+              Text(
+                '$earnedRanks / $totalRanks',
+                style: GameText.numeric(GameText.label(palette)),
+              ),
+              if (masteredItem != null)
+                IconButton(
+                  icon: Icon(Icons.share_outlined, color: palette.mutedInk),
+                  tooltip: 'Share ${masteredItem.title} milestone',
+                  onPressed: () => const ShareDestinationService().open(
+                    ShareResult.research(
+                      masteredItem!.title,
+                      masteredItem.limit,
+                    ),
+                    ShareDestination.android,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          GameBar(
+            value: totalRanks == 0 ? 0 : earnedRanks / totalRanks,
+            height: 6,
+          ),
         ],
       ),
     );
@@ -714,58 +644,33 @@ class _ProgressionViewState extends State<ProgressionView> {
     final shortfall = price - model.coinBalance;
     final palette = BoardPalette.palettes[model.theme]!;
     final prerequisite = item.prerequisite;
-    final Widget action;
-    if (mastered) {
-      action = const ActionPill(label: 'Max rank', tone: ActionTone.selected);
-    } else if (!unlocked) {
-      action = Semantics(
-        label: 'Locked. Reach rank 3 in ${prerequisite!.title} to unlock',
-        excludeSemantics: true,
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: palette.quiet,
-            borderRadius: BorderRadius.circular(GameTokens.pillRadius),
-            border: Border.all(color: palette.cardEdge),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GameArt(ArtKind.lock, size: 15),
-              const SizedBox(width: 5),
-              Text(
-                'Locked',
-                style: TextStyle(
-                  color: palette.mutedInk,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    } else {
-      action = PricePill(
-        price: price,
-        affordable: shortfall <= 0,
-        semanticLabel: 'Upgrade ${item.title} to rank ${rank + 1} for $price coins',
-        onTap: model.storageError ? null : () => _buyResearch(model, item, price),
-      );
-    }
-    final current = rank == 0
-        ? 'Not researched yet'
-        : _formatEffect(item, item.effectAt(rank));
-    final next = mastered ? null : _formatEffect(item, item.effectAt(rank + 1));
-    final rankLabel = mastered ? 'Max rank' : 'Rank $rank / ${item.limit}';
+    final Widget? action = mastered
+        ? null
+        : !unlocked
+        ? null
+        : GameButton(
+            label: 'Upgrade',
+            compact: true,
+            expand: false,
+            variant: GameButtonVariant.purchase,
+            price: price,
+            affordable: shortfall <= 0,
+            semanticLabel: shortfall > 0
+                ? 'Upgrade ${item.title} to rank ${rank + 1} for $price coins. $shortfall more coins needed'
+                : 'Upgrade ${item.title} to rank ${rank + 1} for $price coins',
+            onPressed: model.storageError
+                ? null
+                : () => _buyResearch(model, item, price),
+          );
+    final effect = rank == 0 ? null : _formatEffect(item, item.effectAt(rank));
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: GameCard(
         key: ValueKey('research-${item.name}'),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -775,96 +680,80 @@ class _ProgressionViewState extends State<ProgressionView> {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         item.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: unlocked ? palette.ink : palette.mutedInk,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+                        style: GameText.heading(
+                          palette,
+                        ).copyWith(color: unlocked ? palette.ink : palette.mutedInk),
                       ),
-                      const SizedBox(height: 2),
                       Text(
-                        _researchDescription(item),
-                        style: TextStyle(color: palette.mutedInk, fontSize: 12.5),
+                        _researchBenefit(item),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GameText.caption(palette),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                action,
+                if (action != null) ...[const SizedBox(width: 8), action],
               ],
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 14,
-              runSpacing: 2,
-              children: [
-                Text(
-                  'Now: $current',
-                  style: TextStyle(
-                    color: unlocked ? palette.ink : palette.mutedInk,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
-                  ),
-                ),
-                if (next != null)
-                  Text(
-                    'Next: $next',
-                    style: TextStyle(
-                      color: unlocked ? palette.route : palette.mutedInk,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
-                    ),
-                  ),
-              ],
-            ),
-            if (!unlocked && prerequisite != null) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  GameArt(ArtKind.lock, size: 13),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      'Reach rank 3 in ${prerequisite.title} to unlock. '
-                      'It is rank ${progress.rank(prerequisite)} of ${prerequisite.limit} now.',
-                      style: TextStyle(
-                        color: palette.mutedInk,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
+            if (!unlocked && prerequisite != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    GameArt(ArtKind.lock, size: 14),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        'Requires ${prerequisite.title} · Rank 3',
+                        style: GameText.caption(palette),
                       ),
                     ),
+                  ],
+                ),
+              )
+            else ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Semantics(
+                    label: mastered
+                        ? 'Max rank, $rank of ${item.limit}'
+                        : 'Rank $rank of ${item.limit}',
+                    excludeSemantics: true,
+                    child: Text(
+                      mastered ? 'Max rank' : 'Rank $rank/${item.limit}',
+                      style: GameText.numeric(GameText.caption(palette)),
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SegmentIndicator(
+                      filled: rank,
+                      total: item.limit,
+                      semanticLabel: 'Rank $rank of ${item.limit}',
+                    ),
+                  ),
+                  if (effect != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      effect,
+                      style: GameText.numeric(
+                        GameText.label(palette).copyWith(
+                          color: mastered ? palette.route : palette.ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: GameBar(value: rank / item.limit, height: 7)),
-                const SizedBox(width: 8),
-                Semantics(
-                  label: mastered
-                      ? 'Max rank, $rank of ${item.limit}'
-                      : 'Rank $rank of ${item.limit}',
-                  excludeSemantics: true,
-                  child: Text(
-                    rankLabel,
-                    style: GameText.numeric(
-                      TextStyle(
-                        color: palette.mutedInk,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
       ),
@@ -872,142 +761,93 @@ class _ProgressionViewState extends State<ProgressionView> {
   }
 
   /// Effective values: duration includes the research bonus.
-  String _boostDetails(Progression progress, Boost boost) {
-    final duration = _compactDuration(progress.boostDurationMs(boost));
-    final bonus = progress.durationBonus;
-    final base = '${boost.multiplier}× coins for $duration';
-    return bonus > 0 ? '$base (+$bonus% from research)' : base;
-  }
+  String _boostDuration(Progression progress, Boost boost) =>
+      _compactDuration(progress.boostDurationMs(boost));
 
-  /// One line under a shop row: why a video or purchase may be unavailable,
-  /// the discounted price, or that the last boost ran out.
-  String? _boostShopNote(
-    AppModel model,
-    Boost boost, {
-    required bool adsEnabled,
-    required int now,
-  }) {
+  /// Notes under a shop card about price reductions or an ended boost.
+  String? _boostShopNote(AppModel model, Boost boost, {required int now}) {
     final progress = model.progression;
     final notes = <String>[];
     final price = progress.discount(boost.price);
     if (price < boost.price) {
       notes.add('Price ${boost.price} reduced to $price by research.');
     }
+    final bonus = progress.durationBonus;
+    if (bonus > 0) notes.add('Duration +$bonus% from research.');
     if ((progress.active[boost.name] ?? 0) > 0 &&
         progress.remaining(boost, now) == 0) {
       notes.add('Your last ${boost.title} has ended.');
     }
-    final hasVideo = boost == Boost.doubleTen || boost == Boost.tripleFifteen;
-    if (hasVideo) {
-      if (model.storageError) {
-        notes.add('Videos are paused because saving is unavailable.');
-      } else if (!adsEnabled) {
-        notes.add('Videos are unavailable on this build.');
-      } else if (boost == Boost.tripleFifteen &&
-          model.boostAdsToday(boost) > 0) {
-        notes.add('Daily video limit reached. Back tomorrow.');
-      } else if (boost == Boost.tripleFifteen &&
-          model.adsToday < economy.coinAdMilestone) {
-        notes.add(
-          'Watch ${economy.coinAdMilestone} coin videos today to unlock a video here (${model.adsToday} of ${economy.coinAdMilestone}).',
-        );
-      }
-    }
     return notes.isEmpty ? null : notes.join(' ');
   }
 
-  Widget _boostRow({
-    required Key key,
-    required Boost boost,
-    required BoardPalette palette,
-    required String details,
-    required List<Widget> actions,
-    int? quantity,
-    String? note,
-  }) {
+  Widget _boostMultiplier(Boost boost, BoardPalette palette) => Text(
+    '${boost.multiplier}×',
+    style: GameText.numeric(
+      GameText.display(palette).copyWith(
+        fontSize: 28,
+        color: boost.multiplier >= 3 ? palette.accent : palette.ink,
+      ),
+    ),
+  );
+
+  Widget _inventoryCard(
+    AppModel model,
+    Boost boost,
+    BoardPalette palette,
+    int now,
+  ) {
+    final progress = model.progression;
+    final quantity = progress.inventory[boost.name] ?? 0;
+    final canActivate = progress.canActivate(boost, now);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: GameCard(
-        key: key,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        key: ValueKey('boost-inventory-${boost.name}'),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final stacked =
-                  constraints.maxWidth < (actions.length == 2 ? 300 : 245) ||
-                  MediaQuery.textScalerOf(context).scale(14) > 18;
-              final description = Row(
-                children: [
-                  _boostArtworkBadge(boost, palette, size: 42),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          boost.title,
-                          style: TextStyle(
-                            color: palette.ink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          details,
-                          style: TextStyle(
-                            color: palette.mutedInk,
-                            fontSize: 12.5,
-                          ),
-                        ),
-                        if (quantity != null)
-                          Text(
-                            '$quantity owned',
-                            style: TextStyle(
-                              color: palette.ink,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
-                          ),
-                      ],
-                    ),
+            Row(
+              children: [
+                _boostArtworkBadge(boost, palette, size: 48),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(boost.title, style: GameText.heading(palette)),
+                      Text(
+                        '${boost.multiplier}× coins · ${_boostDuration(progress, boost)}',
+                        style: GameText.numeric(GameText.caption(palette)),
+                      ),
+                      Text(
+                        '×$quantity',
+                        semanticsLabel: '$quantity owned',
+                        style: GameText.numeric(GameText.label(palette)),
+                      ),
+                    ],
                   ),
-                ],
-              );
-              final actionGroup = Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 6,
-                runSpacing: 4,
-                children: actions,
-              );
-              if (stacked) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [description, actionGroup],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: description),
-                  const SizedBox(width: 8),
-                  actionGroup,
-                ],
-              );
-            },
-          ),
+                ),
+                GameButton(
+                  label: 'Activate',
+                  compact: true,
+                  expand: false,
+                  semanticLabel: 'Activate ${boost.title}',
+                  onPressed: !model.storageError && canActivate
+                      ? () => model.activateBoost(boost)
+                      : null,
+                ),
+              ],
             ),
-            if (note != null)
+            if (!canActivate)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  note,
-                  style: TextStyle(color: palette.mutedInk, fontSize: 12),
+                  'Another boost is running. Only one can be active at a time.',
+                  style: GameText.caption(palette),
                 ),
               ),
           ],
@@ -1016,13 +856,149 @@ class _ProgressionViewState extends State<ProgressionView> {
     );
   }
 
-  Widget _boostPurchaseAction(AppModel model, Boost boost) {
-    final price = model.progression.discount(boost.price);
-    return PricePill(
+  Widget _shopCard(
+    AppModel model,
+    Boost boost,
+    BoardPalette palette, {
+    required bool adsEnabled,
+    required int now,
+  }) {
+    final progress = model.progression;
+    final price = progress.discount(boost.price);
+    final hasVideo =
+        boost == Boost.doubleTen || boost == Boost.tripleFifteen;
+    final surge = boost == Boost.tripleFifteen;
+    final note = _boostShopNote(model, boost, now: now);
+    final videoNote = hasVideo ? _boostVideoNote(model, boost, adsEnabled) : null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GameCard(
+        key: ValueKey('boost-shop-${boost.name}'),
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                _boostArtworkBadge(boost, palette, size: 52),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(boost.title, style: GameText.heading(palette)),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          _boostMultiplier(boost, palette),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'coins · ${_boostDuration(progress, boost)}',
+                              style: GameText.numeric(GameText.caption(palette)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _boostPurchaseAction(model, boost, price),
+                    if (adsEnabled && hasVideo)
+                      _boostVideoAction(model, boost),
+                  ],
+                ),
+              ],
+            ),
+            if (surge && adsEnabled && !model.storageError) ...[
+              const SizedBox(height: 8),
+              _powerSurgeUnlock(model, palette),
+            ],
+            if (videoNote != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(videoNote, style: GameText.caption(palette)),
+              ),
+            if (note != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(note, style: GameText.caption(palette)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The Power Surge video prerequisite: the day's coin videos. It reads
+  /// `0/4` and is drawn as four steps. A paid purchase never depends on it.
+  Widget _powerSurgeUnlock(AppModel model, BoardPalette palette) {
+    final needed = economy.coinAdMilestone;
+    final done = model.adsToday.clamp(0, needed);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Free boost unlock',
+                style: GameText.label(palette),
+              ),
+            ),
+            Text(
+              '$done/$needed',
+              style: GameText.numeric(GameText.label(palette)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        SegmentIndicator(
+          filled: done,
+          total: needed,
+          semanticLabel: 'Free boost unlock, $done of $needed coin videos',
+        ),
+      ],
+    );
+  }
+
+  /// Distinguishes the four video states for a boost: videos paused, ads
+  /// unavailable, prerequisite not met, daily limit reached. Null when ready.
+  String? _boostVideoNote(AppModel model, Boost boost, bool adsEnabled) {
+    if (model.storageError) {
+      return 'Videos are paused because saving is unavailable.';
+    }
+    if (!adsEnabled) return 'Videos are unavailable on this build.';
+    if (boost == Boost.tripleFifteen) {
+      if (model.boostAdsToday(boost) > 0) {
+        return 'Daily video limit reached. Back tomorrow.';
+      }
+      if (model.adsToday < economy.coinAdMilestone) {
+        return 'Watch ${economy.coinAdMilestone} coin videos today to unlock a free Power Surge.';
+      }
+    }
+    return null;
+  }
+
+  Widget _boostPurchaseAction(AppModel model, Boost boost, int price) {
+    return GameButton(
+      label: 'Buy',
+      compact: true,
+      expand: false,
+      variant: GameButtonVariant.purchase,
       price: price,
       affordable: model.coinBalance >= price,
       semanticLabel: 'Buy ${boost.title} for $price coins',
-      onTap: model.storageError
+      onPressed: model.storageError
           ? null
           : () {
               if (model.coinBalance < price) {
@@ -1046,39 +1022,36 @@ class _ProgressionViewState extends State<ProgressionView> {
     final milestoneLocked =
         boost == Boost.tripleFifteen &&
         model.adsToday < economy.coinAdMilestone;
-    return ActionPill(
-      label: used
-          ? 'Daily limit'
-          : milestoneLocked
-          ? 'Video locked'
-          : 'Watch',
-      icon: used
-          ? Icons.schedule_rounded
-          : milestoneLocked
-          ? Icons.lock_outline_rounded
-          : Icons.play_arrow_rounded,
-      semanticLabel: used
-          ? 'Daily video limit reached for ${boost.title}'
-          : milestoneLocked
-          ? 'Watch ${economy.coinAdMilestone} coin videos today to unlock a video for ${boost.title}'
-          : 'Watch a video for one ${boost.title}',
-      onTap: model.canEarnBoostAd(boost)
-          ? () async {
-              final ads = context.read<AdService>();
-              bool current() =>
-                  mounted && ModalRoute.isCurrentOf(context) == true;
-              if (!ads.readyFor(RewardPlacement.boost)) {
-                await ads.prepare(canPresent: current);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: GameButton(
+        label: used ? 'Daily limit' : 'Watch ad',
+        compact: true,
+        expand: false,
+        variant: GameButtonVariant.rewarded,
+        semanticLabel: used
+            ? 'Daily video limit reached for ${boost.title}'
+            : milestoneLocked
+            ? 'Watch ${economy.coinAdMilestone} coin videos today to unlock a video for ${boost.title}'
+            : 'Watch a video for one ${boost.title}',
+        onPressed: model.canEarnBoostAd(boost)
+            ? () async {
+                final ads = context.read<AdService>();
+                bool current() =>
+                    mounted && ModalRoute.isCurrentOf(context) == true;
+                if (!ads.readyFor(RewardPlacement.boost)) {
+                  await ads.prepare(canPresent: current);
+                }
+                if (!current()) return;
+                final shown = await ads.watchVideo(
+                  (event) => model.grantBoostAd(boost, event),
+                  placement: RewardPlacement.boost,
+                  canPresent: () => current() && model.canEarnBoostAd(boost),
+                );
+                if (!shown && current()) _feedback('Video unavailable');
               }
-              if (!current()) return;
-              final shown = await ads.watchVideo(
-                (event) => model.grantBoostAd(boost, event),
-                placement: RewardPlacement.boost,
-                canPresent: () => current() && model.canEarnBoostAd(boost),
-              );
-              if (!shown && current()) _feedback('Video unavailable');
-            }
-          : null,
+            : null,
+      ),
     );
   }
 }

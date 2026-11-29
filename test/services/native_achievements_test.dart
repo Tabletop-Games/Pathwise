@@ -99,6 +99,9 @@ void main() {
         },
       });
       final sync = AchievementSync(app, enabled: false);
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -113,8 +116,8 @@ void main() {
           .map((text) => text.data)
           .toList();
       expect(
-        items.indexOf('Ready to claim'),
-        lessThan(items.indexOf('In progress')),
+        items.indexOf('First Steps'),
+        lessThan(items.indexOf('Puzzle Apprentice')),
       );
       expect(
         items.indexOf('Puzzle Apprentice'),
@@ -145,7 +148,7 @@ void main() {
       findsNothing,
     );
     await tester.tap(
-      find.descendant(of: card, matching: find.text('Claim 10 coins')),
+      find.descendant(of: card, matching: find.text('Claim')),
     );
     await tester.pump();
     expect(

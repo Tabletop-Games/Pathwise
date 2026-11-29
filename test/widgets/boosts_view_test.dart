@@ -5,7 +5,7 @@ import 'package:pathwise/logic/connectivity_service.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/progression.dart';
-import 'package:pathwise/ui/game_ui.dart';
+import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/views/progression_view.dart';
 import 'package:provider/provider.dart';
 
@@ -66,7 +66,12 @@ Finder _inventory(Boost boost) =>
     find.byKey(ValueKey('boost-inventory-${boost.name}'));
 
 Finder _action(Finder row, String label) =>
-    find.descendant(of: row, matching: find.widgetWithText(ActionPill, label));
+    find.descendant(of: row, matching: find.widgetWithText(GameButton, label));
+
+Future<void> _page(WidgetTester tester, String label) async {
+  await tester.tap(find.textContaining(label).first);
+  await tester.pumpAndSettle();
+}
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder.hitTestable(), 140);
@@ -95,37 +100,32 @@ void main() {
     await connectivity.retry();
     expect(model.onlineReady, isFalse);
     await _openBoosts(tester, model, ads);
-    expect(find.text('No boosts in your inventory'), findsOneWidget);
-    expect(find.text('Boost Shop'), findsOneWidget);
+    expect(find.text('Your inventory is empty'), findsOneWidget);
     expect(find.text('Active boosts'), findsNothing);
+    await tester.tap(find.text('Browse boosts'));
+    await tester.pumpAndSettle();
 
     final quickCharge = _shop(Boost.doubleTen);
     expect(
-      find.descendant(of: quickCharge, matching: find.text('2× coins for 5m 36s (+12% from research)')),
+      find.descendant(of: quickCharge, matching: find.text('2×')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: quickCharge, matching: find.byType(ActionPill)),
-      findsNothing,
+      find.descendant(of: quickCharge, matching: find.text('coins · 5m 36s')),
+      findsOneWidget,
     );
-    final price = find.descendant(
-      of: quickCharge,
-      matching: find.byType(PricePill),
-    );
+    expect(_action(quickCharge, 'Watch ad'), findsNothing);
+    final buy = _action(quickCharge, 'Buy');
     expect(
-      tester.widget<PricePill>(price).semanticLabel,
+      tester.widget<GameButton>(buy).semanticLabel,
       'Buy Quick Charge for 57 coins',
     );
-    await _tapVisible(tester, price);
+    await _tapVisible(tester, buy);
     expect(find.text('29 short'), findsOneWidget);
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
     expect(model.coinBalance, 28);
     expect(_inventory(Boost.doubleTen), findsNothing);
-    await tester.scrollUntilVisible(
-      _shop(Boost.quadrupleTen).hitTestable(),
-      140,
-    );
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
     model.dispose();
@@ -154,16 +154,14 @@ void main() {
       await connectivity.retry();
       expect(model.onlineReady, isFalse);
       await _openBoosts(tester, model, ads);
-      final quickCharge = _inventory(Boost.doubleTen);
-      final price = find.descendant(
-        of: _shop(Boost.doubleTen),
-        matching: find.byType(PricePill),
-      );
-      await _tapVisible(tester, price);
+      expect(find.text('Inventory (1)'), findsOneWidget);
+      await _page(tester, 'Boost Shop');
+      await _tapVisible(tester, _action(_shop(Boost.doubleTen), 'Buy'));
       expect(model.coinBalance, 10);
-      await tester.scrollUntilVisible(quickCharge.hitTestable(), -150);
+      await _page(tester, 'Inventory (');
+      final quickCharge = _inventory(Boost.doubleTen);
       expect(
-        find.descendant(of: quickCharge, matching: find.text('2 owned')),
+        find.descendant(of: quickCharge, matching: find.text('×2')),
         findsOneWidget,
       );
 
@@ -172,16 +170,12 @@ void main() {
       expect(find.text('2× Quick Charge'), findsOneWidget);
       expect(find.text('5 min left'), findsOneWidget);
       expect(
-        find.descendant(of: quickCharge, matching: find.text('1 owned')),
+        find.descendant(of: quickCharge, matching: find.text('×1')),
         findsOneWidget,
       );
       expect(
-        tester.widget<ActionPill>(_action(quickCharge, 'Activate')).onTap,
+        tester.widget<GameButton>(_action(quickCharge, 'Activate')).onPressed,
         isNull,
-      );
-      await tester.scrollUntilVisible(
-        find.text('Active boosts').hitTestable(),
-        -150,
       );
       clock += const Duration(minutes: 1, seconds: 1).inMilliseconds;
       await tester.pump(const Duration(seconds: 1));
@@ -190,7 +184,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('2× Quick Charge'), findsNothing);
       expect(
-        tester.widget<ActionPill>(_action(quickCharge, 'Activate')).onTap,
+        tester.widget<GameButton>(_action(quickCharge, 'Activate')).onPressed,
         isNotNull,
       );
       await tester.pumpWidget(const SizedBox.shrink());
@@ -211,33 +205,39 @@ void main() {
       );
       final ads = _BoostAds();
       await _openBoosts(tester, model, ads);
+      await _page(tester, 'Boost Shop');
       final quick = _shop(Boost.doubleTen);
       final power = _shop(Boost.tripleFifteen);
+      await tester.scrollUntilVisible(power.hitTestable(), 140);
       expect(
-        tester.widget<ActionPill>(_action(power, 'Video locked')).onTap,
+        find.descendant(of: power, matching: find.text('Free boost unlock')),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: power, matching: find.text('0/4')), findsOneWidget);
+      expect(
+        tester.widget<GameButton>(_action(power, 'Watch ad')).onPressed,
         isNull,
       );
-      Finder watch(Finder row) => _action(row, 'Watch');
+      Finder watch(Finder row) => _action(row, 'Watch ad');
 
       await _tapVisible(tester, watch(quick));
       expect(find.text('Video unavailable'), findsOneWidget);
       expect(ads.requests, 1);
       expect(ads.presentations, 0);
-      expect(_inventory(Boost.doubleTen), findsNothing);
 
       ads.available = true;
       await _tapVisible(tester, watch(quick));
       expect(ads.presentations, 1);
-      expect(_inventory(Boost.doubleTen), findsNothing);
 
       ads.earnsReward = true;
       for (var video = 0; video < 4; video++) {
         await _tapVisible(tester, watch(quick));
       }
+      await _page(tester, 'Inventory (');
       expect(
         find.descendant(
           of: _inventory(Boost.doubleTen),
-          matching: find.text('4 owned'),
+          matching: find.text('×4'),
         ),
         findsOneWidget,
         reason: 'Quick Charge videos are not capped',
@@ -246,9 +246,10 @@ void main() {
         await model.grantAdBonus('coin-video-$i');
       }
       await tester.pumpAndSettle();
+      await _page(tester, 'Boost Shop');
       await _tapVisible(tester, watch(power));
       expect(
-        tester.widget<ActionPill>(_action(power, 'Daily limit')).onTap,
+        tester.widget<GameButton>(_action(power, 'Daily limit')).onPressed,
         isNull,
       );
 
