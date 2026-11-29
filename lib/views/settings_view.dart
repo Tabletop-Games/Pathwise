@@ -71,10 +71,7 @@ class SettingsView extends StatelessWidget {
       appBar: AppBar(
         toolbarHeight: 56,
         titleSpacing: 0,
-        title: const Text(
-          'Settings',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
-        ),
+        title: const Text('Settings'),
       ),
       body: AtmosphericBackdrop(
         child: SafeArea(
@@ -89,7 +86,9 @@ class SettingsView extends StatelessWidget {
                       secondary: const PathIcon(ControlGlyph.sound),
                       title: const Text('Sound effects'),
                       subtitle: Text(
-                        model.soundEnabled ? 'On' : 'Off. Volume is unavailable',
+                        model.soundEnabled
+                            ? 'On'
+                            : 'Off. Volume is unavailable',
                       ),
                       value: model.soundEnabled,
                       onChanged: model.setSoundEnabled,
@@ -289,10 +288,7 @@ class StatisticsView extends StatelessWidget {
       appBar: AppBar(
         toolbarHeight: 56,
         titleSpacing: 0,
-        title: const Text(
-          'Statistics',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
-        ),
+        title: const Text('Statistics'),
       ),
       body: AtmosphericBackdrop(
         child: SafeArea(
@@ -542,9 +538,8 @@ class _StatsSection extends StatelessWidget {
                       value,
                       textAlign: TextAlign.end,
                       style: GameText.numeric(
-                        GameText.heading(palette).copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                        GameText.heading(palette)
+                            .copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
                   ],
@@ -583,7 +578,8 @@ class _StarDistribution extends StatelessWidget {
           if (i > 0) const SizedBox(width: 6),
           Expanded(
             child: Semantics(
-              label: '${counts[i].$2} ${counts[i].$2 == 1 ? 'level' : 'levels'} with ${counts[i].$1} ${counts[i].$1 == 1 ? 'star' : 'stars'}',
+              label:
+                  '${counts[i].$2} ${counts[i].$2 == 1 ? 'level' : 'levels'} with ${counts[i].$1} ${counts[i].$1 == 1 ? 'star' : 'stars'}',
               excludeSemantics: true,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -642,9 +638,8 @@ class _AchievementsSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(GameTokens.spaceSm),
       semanticLabel:
           'Achievements, ${summary.achievementsEarned} of ${summary.achievementsTotal} earned. Open Achievements',
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => const PlayGamesView()),
-      ),
+      onTap: () => Navigator.of(context)
+          .push<void>(MaterialPageRoute(builder: (_) => const PlayGamesView())),
       child: Row(
         children: [
           const SemanticAssetImage(

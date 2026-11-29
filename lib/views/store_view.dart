@@ -22,15 +22,7 @@ import 'components/puzzle_board.dart';
 import 'components/tip_art.dart';
 import 'share_view.dart';
 
-enum StoreSection {
-  themes,
-  tips,
-  coins,
-  premium,
-  upgrades,
-  coinPacks,
-  earnCoins,
-}
+enum StoreSection { themes, tips, coins, premium }
 
 /// Coin packs in display order. Art comes from `semanticAssetForCoinPack`.
 const coinPackOrder = <String>[
@@ -66,10 +58,8 @@ class _StoreViewState extends State<StoreView> {
     _category = switch (widget.section) {
       StoreSection.themes => 0,
       StoreSection.tips => 1,
-      StoreSection.coins ||
-      StoreSection.coinPacks ||
-      StoreSection.earnCoins => 2,
-      StoreSection.upgrades || StoreSection.premium => 3,
+      StoreSection.coins => 2,
+      StoreSection.premium => 3,
       null => context.read<AppModel>().lastStoreCategory,
     };
     context.read<AppModel>().lastStoreCategory = _category;
@@ -150,15 +140,12 @@ class _StoreViewState extends State<StoreView> {
                       ),
                     ),
                     Expanded(
-                      child: IndexedStack(
-                        index: _category,
-                        children: [
-                          _themesGrid(model),
-                          _tipsGrid(model, palette),
-                          _coinsTab(model, billing, ads, palette),
-                          _upgradesTab(model, billing),
-                        ],
-                      ),
+                      child: switch (_category) {
+                        1 => _tipsGrid(model, palette),
+                        2 => _coinsTab(model, billing, ads, palette),
+                        3 => _upgradesTab(model, billing),
+                        _ => _themesGrid(model),
+                      },
                     ),
                   ],
                 ),
@@ -293,7 +280,9 @@ class _StoreViewState extends State<StoreView> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(8),
-        child: Center(child: TipArtwork(tip: tip, palette: palette)),
+        child: Center(
+          child: TipArtwork(tip: tip, palette: palette),
+        ),
       ),
     );
     if (size != null) return SizedBox.square(dimension: size, child: box);
@@ -526,26 +515,23 @@ class _StoreViewState extends State<StoreView> {
         if (!_canPresentVideo() || !model.canEarnAdBonus) return;
         setState(() => _preparingVideo = false);
       }
-      final shown = await ads.watchVideo(
-        (id) async {
-          final milestone = model.nextCoinVideoEarnsMilestone;
-          final saved = await model.grantAdBonus(id);
-          if (saved && messenger.mounted) {
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(
-                  milestone
-                      ? '+${_coinsText(economy.rewardedAdCoins + economy.coinAdMilestoneBonus)}'
-                      : '+${_coinsText(economy.rewardedAdCoins)}',
-                ),
-                duration: const Duration(seconds: 2),
+      final shown = await ads.watchVideo((id) async {
+        final milestone = model.nextCoinVideoEarnsMilestone;
+        final saved = await model.grantAdBonus(id);
+        if (saved && messenger.mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                milestone
+                    ? '+${_coinsText(economy.rewardedAdCoins + economy.coinAdMilestoneBonus)}'
+                    : '+${_coinsText(economy.rewardedAdCoins)}',
               ),
-            );
-          }
-          return saved;
-        },
-        canPresent: () => _canPresentVideo() && model.canEarnAdBonus,
-      );
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+        return saved;
+      }, canPresent: () => _canPresentVideo() && model.canEarnAdBonus);
       if (!shown && mounted) setState(() => _videoFailed = true);
     } finally {
       if (mounted) {
@@ -607,21 +593,17 @@ class _StoreViewState extends State<StoreView> {
   Widget _upgradesTab(AppModel model, BillingService billing) {
     final owned = model.ownedProducts;
     final buyable = billing.enabled && !billing.buying && !model.storageError;
-    // When Google Play gave no catalogue at all, one shared line explains it
-    // and every price button is a disabled dash.
-    final catalogUnavailable = !billing.enabled || billing.products.isEmpty;
-    _Offer offer(String id) {
-      final bonusPending = id == premiumProduct && model.premiumBonusUnclaimed;
-      return _Offer(
-        status: productStatus(id, owned, bonusUnclaimed: bonusPending),
-        note: bonusPending ? premiumOverlapNote(owned) : overlapNote(id, owned),
-        pending: billing.isPending(id),
-        details: billing.products.where((p) => p.id == id).firstOrNull,
-        enabled: buyable,
-        catalogUnavailable: catalogUnavailable,
-        onBuy: billing.buy,
-      );
-    }
+    _Offer offer(String id) => _Offer(
+      status: productStatus(id, owned),
+      note: overlapNote(id, owned),
+      pending: billing.isPending(id),
+      details: billing.products
+          .where((product) => product.id == id)
+          .firstOrNull,
+      showMissingPrice: billing.products.isNotEmpty,
+      enabled: buyable,
+      onBuy: billing.buy,
+    );
 
     Widget group(String label, List<String> ids) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -653,18 +635,19 @@ class _StoreViewState extends State<StoreView> {
       children: [
         _BillingStatus(billing: billing),
         _PremiumHero(
-          key: const ValueKey('upgrade-$completePremiumProduct'),
-          info: _productInfos[completePremiumProduct]!,
-          offer: offer(completePremiumProduct),
+          key: const ValueKey('upgrade-$premiumProduct'),
+          info: _productInfos[premiumProduct]!,
+          offer: offer(premiumProduct),
+        ),
+        const SizedBox(height: GameTokens.spaceSm),
+        _PremiumHero(
+          key: const ValueKey('upgrade-$cosmeticsProduct'),
+          info: _productInfos[cosmeticsProduct]!,
+          offer: offer(cosmeticsProduct),
+          featured: false,
         ),
         const SizedBox(height: GameTokens.spaceMd),
-        const _SectionLabel('What’s included'),
-        const SizedBox(height: 6),
-        const _IncludedMatrix(),
-        const SizedBox(height: GameTokens.spaceMd),
-        group('Bundles', const [premiumProduct, cosmeticsProduct]),
-        const SizedBox(height: GameTokens.spaceMd),
-        group('Single upgrades', const [
+        group('Individual upgrades', const [
           removeAdsProduct,
           themePassProduct,
           pathTipsProduct,
@@ -712,8 +695,6 @@ class _StoreViewState extends State<StoreView> {
             'One-time purchases, not subscriptions.',
             'Remove Ads removes banner and exit ads. Optional reward videos remain available.',
             'Themes Forever unlocks every current and future theme. Path Tips Forever unlocks every current and future path tip.',
-            'Complete Cosmetics includes both. Complete Premium adds Remove Ads and has no coin bonus.',
-            'Premium includes Themes Forever and Remove Ads, plus a one-time ${_formatCoins(economy.premiumBonus)}-coin bonus that is never granted again on restore. It does not include path tips.',
             'Things you bought with coins stay yours. Use Restore purchases to recover permanent upgrades on a new device.',
           ])
             Padding(
@@ -808,7 +789,8 @@ class _StoreViewState extends State<StoreView> {
                       price: price,
                       affordable: model.coinBalance >= price,
                       expand: false,
-                      semanticLabel: 'Buy and equip ${theme.label} for $price coins',
+                      semanticLabel:
+                          'Buy and equip ${theme.label} for $price coins',
                       onPressed: () {
                         Navigator.pop(dialog);
                         _buyTheme(model, theme);
@@ -889,7 +871,8 @@ class _StoreViewState extends State<StoreView> {
                 price: tip.price,
                 affordable: model.coinBalance >= tip.price,
                 expand: false,
-                semanticLabel: 'Buy and equip ${tip.label} for ${tip.price} coins',
+                semanticLabel:
+                    'Buy and equip ${tip.label} for ${tip.price} coins',
                 onPressed: () {
                   Navigator.pop(dialog);
                   _buyTip(model, tip);
@@ -1020,9 +1003,8 @@ class _SectionLabel extends StatelessWidget {
     header: true,
     child: Text(
       text,
-      style: GameText.caption(
-        context.palette,
-      ).copyWith(fontWeight: FontWeight.w800, letterSpacing: .4),
+      style: GameText.caption(context.palette)
+          .copyWith(fontWeight: FontWeight.w800, letterSpacing: .4),
     ),
   );
 }
@@ -1315,12 +1297,7 @@ class _PackTile extends StatelessWidget {
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    art,
-                    const SizedBox(height: 6),
-                    amount,
-                    unit,
-                  ],
+                  children: [art, const SizedBox(height: 6), amount, unit],
                 ),
               ),
             ),
@@ -1378,21 +1355,12 @@ typedef _ProductInfo = ({
   IconData icon,
 });
 
-/// Names and one-line descriptions of the six permanent products. The matrix,
-/// the hero and the list read from here so the wording exists once.
-final _productInfos = <String, _ProductInfo>{
-  completePremiumProduct: (
-    title: 'Complete Premium',
-    description: 'All cosmetics and no banner or exit ads.',
-    asset: SemanticAsset.completePremium,
-    icon: Icons.workspace_premium_rounded,
-  ),
+const _productInfos = <String, _ProductInfo>{
   premiumProduct: (
     title: 'Premium',
-    description:
-        'Every theme, no banner or exit ads, and ${_coinsText(economy.premiumBonus)} once.',
+    description: 'All current and future themes and path tips, with banner and exit ads removed.',
     asset: SemanticAsset.premium,
-    icon: Icons.workspace_premium_outlined,
+    icon: Icons.workspace_premium_rounded,
   ),
   cosmeticsProduct: (
     title: 'Complete Cosmetics',
@@ -1429,20 +1397,20 @@ class _Offer {
     required this.note,
     required this.pending,
     required this.details,
+    required this.showMissingPrice,
     required this.enabled,
-    required this.catalogUnavailable,
     required this.onBuy,
   });
 
   final ProductStatus status;
   final String? note;
-  final bool pending, enabled, catalogUnavailable;
+  final bool pending, enabled;
+  final bool showMissingPrice;
   final ProductDetails? details;
   final void Function(ProductDetails) onBuy;
 }
 
-/// The purchase button, or the state that replaces it. A missing catalogue
-/// shows a disabled dash; the shared status line says why.
+/// A localized price when Play provides one, otherwise a readable status.
 class _PurchaseControl extends StatelessWidget {
   const _PurchaseControl({
     required this.title,
@@ -1465,8 +1433,8 @@ class _PurchaseControl extends StatelessWidget {
       ProductStatus.available =>
         offer.pending
             ? 'Pending'
-            : details == null && !offer.catalogUnavailable
-            ? 'Unavailable'
+            : details == null && offer.showMissingPrice
+            ? 'Price unavailable'
             : null,
     };
     if (badge != null) {
@@ -1476,16 +1444,7 @@ class _PurchaseControl extends StatelessWidget {
         wide: prominent,
       );
     }
-    if (details == null) {
-      return GameButton(
-        label: '—',
-        compact: !prominent,
-        expand: prominent,
-        variant: GameButtonVariant.secondary,
-        onPressed: null,
-        semanticLabel: '$title, price unavailable',
-      );
-    }
+    if (details == null) return const SizedBox.shrink();
     return GameButton(
       label: details.price,
       compact: !prominent,
@@ -1542,9 +1501,8 @@ class _StateBadge extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: GameText.caption(
-                p,
-              ).copyWith(color: settled ? p.route : p.mutedInk),
+              style: GameText.caption(p)
+                  .copyWith(color: settled ? p.route : p.mutedInk),
             ),
           ),
         ],
@@ -1554,23 +1512,29 @@ class _StateBadge extends StatelessWidget {
   }
 }
 
-/// Complete Premium, the permanent product that includes everything.
 class _PremiumHero extends StatelessWidget {
-  const _PremiumHero({required this.info, required this.offer, super.key});
+  const _PremiumHero({
+    required this.info,
+    required this.offer,
+    this.featured = true,
+    super.key,
+  });
 
   final _ProductInfo info;
   final _Offer offer;
+  final bool featured;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final highContrast = _isSignalPalette(p);
+    final useGradient = featured && !highContrast;
     final note = offer.status == ProductStatus.available ? offer.note : null;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(GameTokens.cardRadius),
-        color: highContrast ? p.cardTop : null,
-        gradient: highContrast
+        color: useGradient ? null : p.cardTop,
+        gradient: !useGradient
             ? null
             : LinearGradient(
                 begin: Alignment.topLeft,
@@ -1581,10 +1545,12 @@ class _PremiumHero extends StatelessWidget {
                 ],
               ),
         border: Border.all(
-          color: highContrast
-              ? p.accent
-              : Color.lerp(p.cardEdge, p.accent, .6)!,
-          width: highContrast ? 2 : 1.5,
+          color: featured
+              ? (highContrast
+                    ? p.accent
+                    : Color.lerp(p.cardEdge, p.accent, .6)!)
+              : p.cardEdge,
+          width: featured ? 1.5 : 1,
         ),
       ),
       child: Padding(
@@ -1606,8 +1572,12 @@ class _PremiumHero extends StatelessWidget {
                     padding: const EdgeInsets.all(GameTokens.spaceXs),
                     child: SemanticAssetImage(
                       info.asset,
-                      size: 64,
-                      fallback: Icon(info.icon, size: 48, color: p.route),
+                      size: featured ? 64 : 36,
+                      fallback: Icon(
+                        info.icon,
+                        size: featured ? 48 : 28,
+                        color: p.route,
+                      ),
                     ),
                   ),
                 ),
@@ -1619,7 +1589,12 @@ class _PremiumHero extends StatelessWidget {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(info.title, style: GameText.title(p)),
+                        child: Text(
+                          info.title,
+                          style: featured
+                              ? GameText.title(p)
+                              : GameText.heading(p),
+                        ),
                       ),
                       const SizedBox(height: GameTokens.space2xs),
                       Text(info.description, style: GameText.body(p)),
@@ -1637,139 +1612,6 @@ class _PremiumHero extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _PurchaseControl(title: info.title, offer: offer, prominent: true),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Which capabilities each permanent product grants, drawn from
-/// `productCapabilities` so it can never disagree with the entitlements.
-class _IncludedMatrix extends StatelessWidget {
-  const _IncludedMatrix();
-
-  static const _rows = [
-    completePremiumProduct,
-    premiumProduct,
-    cosmeticsProduct,
-    removeAdsProduct,
-    themePassProduct,
-    pathTipsProduct,
-  ];
-  static const _columns = [
-    (
-      capability: Capability.allThemes,
-      label: 'Themes',
-      icon: Icons.palette_outlined,
-    ),
-    (
-      capability: Capability.allPathTips,
-      label: 'Path tips',
-      icon: Icons.route_outlined,
-    ),
-    (
-      capability: Capability.removeBannerAndExitAds,
-      label: 'No ads',
-      icon: Icons.block_rounded,
-    ),
-  ];
-  static const _cell = 56.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return GameCard(
-      padding: const EdgeInsets.fromLTRB(
-        GameTokens.spaceSm,
-        GameTokens.spaceXs,
-        GameTokens.spaceSm,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ExcludeSemantics(
-            child: Row(
-              children: [
-                const Expanded(child: SizedBox.shrink()),
-                for (final column in _columns)
-                  SizedBox(
-                    width: _cell,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(column.icon, size: 18, color: p.route),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(column.label, style: GameText.caption(p)),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          for (final id in _rows) ...[const _Hairline(), _row(p, id)],
-        ],
-      ),
-    );
-  }
-
-  Widget _row(BoardPalette p, String id) {
-    final granted = productCapabilities[id] ?? const <Capability>{};
-    final title = _productInfos[id]!.title;
-    final footnote = id == premiumProduct
-        ? '+${_coinsText(economy.premiumBonus)} once'
-        : null;
-    final spoken = StringBuffer('$title. ');
-    for (final column in _columns) {
-      spoken.write(
-        '${column.label} ${granted.contains(column.capability) ? 'included' : 'not included'}. ',
-      );
-    }
-    if (footnote != null) spoken.write('Plus $footnote.');
-    return Semantics(
-      container: true,
-      label: spoken.toString().trim(),
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
-        child: Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title, style: GameText.label(p)),
-                    if (footnote != null)
-                      Text(footnote, style: GameText.caption(p)),
-                  ],
-                ),
-              ),
-            ),
-            for (final column in _columns)
-              SizedBox(
-                width: _cell,
-                child: Center(
-                  child: granted.contains(column.capability)
-                      ? Icon(
-                          Icons.check_circle_rounded,
-                          size: 20,
-                          color: p.route,
-                        )
-                      : Icon(
-                          Icons.remove_rounded,
-                          size: 18,
-                          color: p.mutedInk,
-                        ),
-                ),
-              ),
           ],
         ),
       ),
@@ -1818,17 +1660,10 @@ class _ProductRow extends StatelessWidget {
                     header: true,
                     child: Text(
                       info.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: GameText.label(p).copyWith(fontSize: 15),
                     ),
                   ),
-                  Text(
-                    info.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GameText.caption(p),
-                  ),
+                  Text(info.description, style: GameText.caption(p)),
                   if (note != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),

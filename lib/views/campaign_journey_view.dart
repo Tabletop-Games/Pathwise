@@ -32,6 +32,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
 
   ScrollController? _scroll;
   int? _lastFocusedLevel;
+  int? _prefetchedChapter;
   double _extent = 72;
 
   // Keep subpixel precision in the scroll offset, including at large text sizes.
@@ -44,7 +45,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
       math.max(0.0, (slot + 0.5) * _extent - viewportHeight * 0.34);
 
   void _focusLevel(int level) {
-    unawaited(GameAssetCache.instance.preloadJourneyChapter(chapterFor(level)));
+    _warmScenery(chapterFor(level));
     final scroll = _scroll;
     if (scroll == null || !scroll.hasClients) return;
     final viewportHeight = scroll.position.viewportDimension;
@@ -68,6 +69,12 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
     final scroll = _scroll;
     if (scroll == null || !scroll.hasClients) return;
     final chapter = (scroll.offset / _extent / _slotsPerChapter).floor();
+    _warmScenery(math.max(0, chapter));
+  }
+
+  void _warmScenery(int chapter) {
+    if (_prefetchedChapter == chapter) return;
+    _prefetchedChapter = chapter;
     unawaited(GameAssetCache.instance.preloadJourneyChapter(chapter));
   }
 
@@ -150,26 +157,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(
-          button: true,
-          label: 'Journey, jump to level ${model.highestUnlocked}',
-          excludeSemantics: true,
-          onTap: () {
-            playUiFeedback(context);
-            _focusLevel(model.highestUnlocked);
-          },
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () {
-              playUiFeedback(context);
-              _focusLevel(model.highestUnlocked);
-            },
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Text('Journey'),
-            ),
-          ),
-        ),
+        title: const Text('Journey'),
         actions: [
           IconButton(
             tooltip: 'Recenter on current level',
@@ -259,9 +247,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                             ),
                             constraints.maxHeight,
                           ),
-                        );
-                        _scroll!.removeListener(_prefetchScenery);
-                        _scroll!.addListener(_prefetchScenery);
+                        )..addListener(_prefetchScenery);
                         if (refocus ||
                             (previousOffset != null && oldExtent != _extent)) {
                           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -949,6 +935,12 @@ AnimationStyle? _journeyAnimationStyle(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ? AnimationStyle.noAnimation : null;
 
 Future<void> showChapterTreasures(BuildContext context) async {
+  final pending = context.read<AppModel>().pendingChapterChests;
+  if (pending.isEmpty) return;
+  if (pending.length == 1) {
+    await showChapterReward(context, pending.single);
+    return;
+  }
   final chapter = await showModalBottomSheet<int>(
     context: context,
     sheetAnimationStyle: _journeyAnimationStyle(context),
@@ -989,12 +981,7 @@ Future<void> showChapterTreasures(BuildContext context) async {
                             style: GameText.heading(palette),
                           ),
                         ),
-                        ActionPill(
-                          label: 'Open',
-                          tone: ActionTone.primary,
-                          onTap: () =>
-                              Navigator.pop(context, pending[index - 1]),
-                        ),
+                        const Icon(Icons.chevron_right_rounded),
                       ],
                     ),
                   ),

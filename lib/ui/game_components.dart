@@ -224,10 +224,13 @@ class GameButton extends StatelessWidget {
     final p = context.palette;
     final enabled = onPressed != null && !loading;
     final fontSize = compact ? 14.0 : 16.0;
-    final purchaseBlocked = variant == GameButtonVariant.purchase && !affordable;
+    final largeText = MediaQuery.textScalerOf(context).scale(fontSize) > 20;
+    final purchaseBlocked =
+        variant == GameButtonVariant.purchase && !affordable;
     final (Color fill, Color ink, Color? border) = switch (variant) {
-      GameButtonVariant.primary || GameButtonVariant.purchase when enabled &&
-          !purchaseBlocked => (p.route, p.onRoute, null),
+      GameButtonVariant.primary || GameButtonVariant.purchase
+          when enabled && !purchaseBlocked =>
+        (p.route, p.onRoute, null),
       GameButtonVariant.rewarded when enabled => (p.accent, p.onAccent, null),
       GameButtonVariant.tertiary => (
         Colors.transparent,
@@ -265,17 +268,17 @@ class GameButton extends StatelessWidget {
         if (label.isNotEmpty)
           Flexible(
             child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: ink,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w800,
-              height: 1.1,
+              label,
+              maxLines: largeText ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: ink,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
             ),
           ),
-        ),
         if (variant == GameButtonVariant.purchase && price != null) ...[
           if (label.isNotEmpty) const SizedBox(width: GameTokens.spaceXs),
           CoinMark(size: compact ? 16 : 18),
@@ -294,7 +297,8 @@ class GameButton extends StatelessWidget {
         ],
       ],
     );
-    final spoken = semanticLabel ??
+    final spoken =
+        semanticLabel ??
         (variant == GameButtonVariant.purchase && price != null
             ? '$label, $price coins'
             : label);
@@ -329,9 +333,10 @@ class GameButton extends StatelessWidget {
                     widthFactor: 1,
                     heightFactor: 1,
                     child: Container(
-                      height: 40,
+                      constraints: const BoxConstraints(minHeight: 40),
                       padding: const EdgeInsets.symmetric(
                         horizontal: GameTokens.spaceSm,
+                        vertical: GameTokens.space2xs,
                       ),
                       decoration: BoxDecoration(
                         borderRadius: radius,
@@ -369,47 +374,49 @@ class GameButton extends StatelessWidget {
         child: _fillWidth(
           expand,
           Material(
-          color: filled ? Colors.transparent : fill,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: border == null ? BorderSide.none : BorderSide(color: border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Ink(
-            decoration: filled
-                ? BoxDecoration(
-                    borderRadius: radius,
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [p.buttonTop, p.buttonBottom],
-                    ),
-                  )
-                : null,
-            child: InkWell(
-              onTap: !enabled
-                  ? null
-                  : () {
-                      playUiFeedback(context);
-                      onPressed!();
-                    },
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: variant == GameButtonVariant.tertiary
-                      ? GameTokens.minTouch
-                      : GameTokens.buttonHeight,
-                  minWidth: GameTokens.minTouch,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: GameTokens.spaceMd,
-                    vertical: GameTokens.spaceXs,
+            color: filled ? Colors.transparent : fill,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: border == null
+                  ? BorderSide.none
+                  : BorderSide(color: border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Ink(
+              decoration: filled
+                  ? BoxDecoration(
+                      borderRadius: radius,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [p.buttonTop, p.buttonBottom],
+                      ),
+                    )
+                  : null,
+              child: InkWell(
+                onTap: !enabled
+                    ? null
+                    : () {
+                        playUiFeedback(context);
+                        onPressed!();
+                      },
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: variant == GameButtonVariant.tertiary
+                        ? GameTokens.minTouch
+                        : GameTokens.buttonHeight,
+                    minWidth: GameTokens.minTouch,
                   ),
-                  child: Center(widthFactor: 1, child: content),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: GameTokens.spaceMd,
+                      vertical: GameTokens.spaceXs,
+                    ),
+                    child: Center(widthFactor: 1, child: content),
+                  ),
                 ),
               ),
             ),
-          ),
           ),
         ),
       ),
@@ -454,15 +461,14 @@ class GameProgressBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (label != null || valueLabel != null) ...[
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: GameTokens.spaceXs,
+              runSpacing: GameTokens.space2xs,
               children: [
-                if (label != null)
-                  Expanded(child: Text(label!, style: GameText.caption(p))),
+                if (label != null) Text(label!, style: GameText.caption(p)),
                 if (valueLabel != null)
-                  Text(
-                    valueLabel!,
-                    style: GameText.numeric(GameText.label(p)),
-                  ),
+                  Text(valueLabel!, style: GameText.numeric(GameText.label(p))),
               ],
             ),
             const SizedBox(height: 6),
@@ -715,10 +721,7 @@ class AchievementBanner extends StatelessWidget {
               children: [
                 const CoinMark(size: 16),
                 const SizedBox(width: 4),
-                Text(
-                  '$coins',
-                  style: GameText.numeric(GameText.label(p)),
-                ),
+                Text('$coins', style: GameText.numeric(GameText.label(p))),
               ],
             ),
         ],
@@ -779,8 +782,8 @@ class ResultNavigation extends StatelessWidget {
 /// Layout for end-of-round screens (level complete, Daily, Time Attack).
 ///
 /// Composition: a celebratory group ([hero], [title], [subtitle]) and a
-/// results group ([summary], [rewards]) are spread evenly through the space
-/// above the pinned [navigation], so the screen reads as one balanced
+/// results group ([summary], [rewards]) stay together above the pinned
+/// [navigation], so the screen reads as one balanced
 /// moment instead of content stuck to the top and buttons stuck to the
 /// bottom. The content takes its height from its children and scrolls when
 /// it does not fit (small phones, large text, many achievements); the
@@ -833,11 +836,7 @@ class ResultsScaffold extends StatelessWidget {
         ),
         if (subtitle != null) ...[
           const SizedBox(height: GameTokens.space2xs),
-          Text(
-            subtitle!,
-            textAlign: TextAlign.center,
-            style: GameText.body(p),
-          ),
+          Text(subtitle!, textAlign: TextAlign.center, style: GameText.body(p)),
         ],
       ],
     );
@@ -869,9 +868,15 @@ class ResultsScaffold extends StatelessWidget {
                           : 0,
                     ),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [celebration, if (results != null) results],
+                      children: [
+                        celebration,
+                        if (results != null) ...[
+                          const SizedBox(height: GameTokens.spaceMd),
+                          results,
+                        ],
+                      ],
                     ),
                   ),
                 ),
@@ -1054,11 +1059,7 @@ class WeeklyCalendarCell extends StatelessWidget {
       WeeklyCellState.recovered => (p.quiet, p.ink, p.route),
       WeeklyCellState.today => (p.surface, p.ink, p.route),
       WeeklyCellState.missed => (p.quiet, p.mutedInk, p.cardEdge),
-      WeeklyCellState.upcoming => (
-        Colors.transparent,
-        p.mutedInk,
-        p.cardEdge,
-      ),
+      WeeklyCellState.upcoming => (Colors.transparent, p.mutedInk, p.cardEdge),
     };
     final status = switch (state) {
       WeeklyCellState.done => 'played',
@@ -1256,7 +1257,11 @@ class GameStatePanel extends StatelessWidget {
             : SemanticAssetImage(
                 asset!,
                 size: 72,
-                fallback: Icon(Icons.inbox_rounded, size: 48, color: p.mutedInk),
+                fallback: Icon(
+                  Icons.inbox_rounded,
+                  size: 48,
+                  color: p.mutedInk,
+                ),
               ),
     };
     return Center(

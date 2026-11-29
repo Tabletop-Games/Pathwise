@@ -41,9 +41,7 @@ void main() {
     model.dispose();
   });
 
-  testWidgets('Coins and Premium stay visible without billing', (
-    tester,
-  ) async {
+  testWidgets('Coins and Premium stay visible without billing', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final model = AppModel(storage: MemoryStorage(), snapshot: {});
@@ -66,10 +64,7 @@ void main() {
     await tester.tap(find.text('Coins'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('free-coins')), findsOneWidget);
-    expect(
-      find.text('Purchases aren’t available right now.'),
-      findsOneWidget,
-    );
+    expect(find.text('Purchases aren’t available right now.'), findsOneWidget);
     // The video loads inside the one Watch ad action.
     expect(find.text('Watch ad'), findsOneWidget);
     expect(find.text('Load video'), findsNothing);
@@ -83,17 +78,16 @@ void main() {
     await tester.tap(find.text('Premium'));
     await tester.pumpAndSettle();
     // One shared status line, no per-product Unavailable text.
+    expect(find.text('Purchases aren’t available right now.'), findsOneWidget);
+    expect(find.text('Unavailable'), findsNothing);
+    expect(find.text('Complete Premium'), findsNothing);
+    expect(find.text('What’s included'), findsNothing);
+    final upgrades = find.byKey(const PageStorageKey('store-upgrades'));
     expect(
-      find.text('Purchases aren’t available right now.'),
+      find.descendant(of: upgrades, matching: find.text('Premium')),
       findsOneWidget,
     );
-    expect(find.text('Unavailable'), findsNothing);
-    expect(find.text('Complete Premium'), findsWidgets);
-    // Each title is in the comparison matrix and in the product list.
-    final upgrades = find.byKey(const PageStorageKey('store-upgrades'));
     for (final title in [
-      'Complete Premium',
-      'Premium',
       'Complete Cosmetics',
       'Remove Ads',
       'Themes Forever',
@@ -104,10 +98,9 @@ void main() {
         upgrades,
         const Offset(0, -120),
       );
-      expect(find.text(title), findsWidgets, reason: title);
+      expect(find.text(title), findsOneWidget, reason: title);
     }
-    // Every price button is a disabled dash while billing is unavailable.
-    expect(find.text('—'), findsWidgets);
+    expect(find.text('—'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
     ads.dispose();

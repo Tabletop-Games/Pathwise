@@ -166,7 +166,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
         'Walls',
         'Walls block connections between tiles.',
         mechanicDemonstrated
-            ? 'Great! You routed around the wall. Now complete the puzzle.'
+            ? 'You found a way around. Finish the puzzle.'
             : rejected
             ? 'Go around the wall through the tiles below.'
             : 'Try to cross the wall to the right.',
@@ -175,14 +175,14 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
         'Ice',
         'Ice carries the path straight ahead until it reaches a normal tile.',
         mechanicDemonstrated
-            ? 'Great! Ice carries your path forward automatically. Now complete the puzzle.'
+            ? 'Your path slid across the ice. Finish the puzzle.'
             : 'Enter the ice tile to the right.',
       ),
       MechanicTutorial.gate => (
         'Keys and gates',
         'Collect the key before passing the locked gate.',
         mechanicDemonstrated
-            ? 'Great! You unlocked the gate with the key. Now complete the puzzle.'
+            ? 'You opened the gate. Finish the puzzle.'
             : rejected
             ? 'Collect the key below, then reach the gate.'
             : 'Try the locked gate to the right.',
@@ -191,7 +191,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
         'Portals',
         'Enter one portal to come out of the other.',
         mechanicDemonstrated
-            ? 'Great! Portals warp your path across the board. Now complete the puzzle.'
+            ? 'You made it through. Finish the puzzle.'
             : 'Enter the portal to the right.',
       ),
     };
@@ -230,7 +230,10 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
                           children: [
                             Semantics(
                               header: true,
-                              child: Text(title, style: GameText.title(palette)),
+                              child: Text(
+                                title,
+                                style: GameText.title(palette),
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(explanation, style: GameText.body(palette)),

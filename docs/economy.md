@@ -20,7 +20,7 @@ All coins live in one local ledger (`Wallet`). Every credit and debit has a stab
 | Fortune Wheel | 8, 15, 25, 40, 70 or 100 coins (30/25/20/15/8/2 %); one free spin per 24 h, plus video spins |
 | Daily streak | Each five completed Daily challenges raises the next Daily reward by 5 coins. Freeze days do not increase the count. Missed challenges completed during recovery pay no coins; only today’s challenge pays its reward once the streak is restored |
 | Achievements | 14 automatic achievements pay 20–500 coins each. Each local achievement offers a separate one-time claim. Rewards start at 10 coins per achievement type and rise by 10 coins for each higher milestone in that type. Tip collection counts owned tips other than the starter tip, including discoveries and purchases. |
-| Coin packs, Premium | Real-money purchases through Google Play ([monetization.md](monetization.md)); Premium also pays 1,000 coins once |
+| Coin packs | Real-money purchases through Google Play ([monetization.md](monetization.md)) |
 
 The boost multiplier applies to the 10-coin Daily base and the base and star part of a campaign clear. Streak tier coins are added separately. Research bonuses are added after and are not multiplied. Replays never repeat first-clear rewards.
 
@@ -84,7 +84,7 @@ Six equal wedges. The weighted prize is chosen locally with secure randomness, t
 
 | Format | Rule |
 | --- | --- |
-| Banner | Standard puzzle only, adaptive, hidden for Remove Ads and Premium |
+| Banner | Standard puzzle only, adaptive, hidden when Remove Ads or Premium is owned |
 | Interstitial | After 5 completed exits from a campaign or Daily puzzle, at least 3 minutes apart and 1 minute after a rewarded ad, never during play |
 | Rewarded | Hint, coins, boost, crate, wheel, completion multiplier, mystery reward |
 

@@ -399,8 +399,7 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
     final cloud = context.read<CloudSyncService?>();
     _billing = BillingService(
       canPurchase: connectivity == null ? null : () => connectivity.online,
-      persist: (grant) =>
-          _model.applyVerifiedProduct(grant.id, grant.product),
+      persist: (grant) => _model.applyVerifiedProduct(grant.id, grant.product),
       readyForConsumable: cloud == null
           ? null
           : () => cloud.prepareForPurchase(),

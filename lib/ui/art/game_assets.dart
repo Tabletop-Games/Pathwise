@@ -168,7 +168,6 @@ enum SemanticAsset {
   removeAds('assets/art/ui/remove_ads.webp'),
   pathTipsForever(transparentPlaceholderPath),
   completeCosmetics(transparentPlaceholderPath),
-  completePremium(transparentPlaceholderPath),
   store('assets/art/ui/store.webp'),
 
   // Board mechanic emblems (see [semanticAssetForMechanic]). No dedicated art
@@ -190,22 +189,21 @@ enum SemanticAsset {
   bool get isPlaceholder => path == transparentPlaceholderPath;
 }
 
-SemanticAsset semanticAssetForResearch(Research research) =>
-    switch (research) {
-      Research.magnet => SemanticAsset.researchMagnet,
-      Research.golden => SemanticAsset.researchGolden,
-      Research.fortune => SemanticAsset.researchFortune,
-      Research.mastery => SemanticAsset.researchMastery,
-      Research.hunter => SemanticAsset.researchHunter,
-      Research.collector => SemanticAsset.researchCollector,
-      Research.efficiency => SemanticAsset.researchEfficiency,
-      Research.savings => SemanticAsset.researchSavings,
-      Research.momentum => SemanticAsset.researchMomentum,
-      Research.specialist => SemanticAsset.researchSpecialist,
-      Research.tuning => SemanticAsset.researchTuning,
-      Research.procurement => SemanticAsset.researchProcurement,
-      Research.scout => SemanticAsset.researchScout,
-    };
+SemanticAsset semanticAssetForResearch(Research research) => switch (research) {
+  Research.magnet => SemanticAsset.researchMagnet,
+  Research.golden => SemanticAsset.researchGolden,
+  Research.fortune => SemanticAsset.researchFortune,
+  Research.mastery => SemanticAsset.researchMastery,
+  Research.hunter => SemanticAsset.researchHunter,
+  Research.collector => SemanticAsset.researchCollector,
+  Research.efficiency => SemanticAsset.researchEfficiency,
+  Research.savings => SemanticAsset.researchSavings,
+  Research.momentum => SemanticAsset.researchMomentum,
+  Research.specialist => SemanticAsset.researchSpecialist,
+  Research.tuning => SemanticAsset.researchTuning,
+  Research.procurement => SemanticAsset.researchProcurement,
+  Research.scout => SemanticAsset.researchScout,
+};
 
 SemanticAsset semanticAssetForBoost(Boost boost) => switch (boost) {
   Boost.doubleTen => SemanticAsset.boostQuickCharge,

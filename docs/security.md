@@ -6,7 +6,7 @@ Pathwise has no server. Everything runs on the device, with Google Play Games Se
 
 - **Secrets never ship in the app.** The repository holds no service-account keys, signing material, OAuth client secrets or receipt tokens. The Play Games project number and the Play licensing public key are public configuration and are read at build time. CI scans tracked files for private-key and token patterns.
 - **Play Billing verification** happens on the device: the purchase signature is checked against the licensing public key, the package name, product and token must match the purchase record, and pending or cancelled purchases are never granted.
-- **Purchase grants are durable and deduplicated.** A grant is keyed by a hash of the purchase token and is recorded before a consumable is consumed. Premium's bonus has a fixed ledger ID.
+- **Purchase grants are durable and deduplicated.** A grant is keyed by a hash of the purchase token and is recorded before a consumable is consumed. Permanent access is reconciled against Google Play ownership; Premium has no coin bonus.
 - **Permanent entitlements follow Google Play.** On each start the app queries the owned permanent products and sets the entitlements to match, so a refund removes them.
 - **Saved games are private to the player.** Saved Games are scoped to the player's own Google account and the Pathwise game project.
 - **Credentials stay out of backups.** Android backup is disabled (`allowBackup="false"`). The device save is a cache, and Saved Games is the recovery mechanism, so a backup cannot resurrect a stale copy.

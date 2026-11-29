@@ -98,7 +98,7 @@ class AppModel extends ChangeNotifier
         _dailyCheckpoints[entry.key] = (
           milliseconds: time,
           hints: hints,
-          unassisted: hints == 0,
+          unassisted: hints == 0 && data['unassisted'] == true,
         );
       }
     }
@@ -912,10 +912,9 @@ class AppModel extends ChangeNotifier
   static const _permanentKeys = <(String, String)>[
     ('themePass', themePassProduct),
     ('removeAds', removeAdsProduct),
-    ('premium', premiumProduct),
+    ('premiumAllAccess', premiumProduct),
     ('pathTipsPass', pathTipsProduct),
     ('cosmeticsPass', cosmeticsProduct),
-    ('completePremium', completePremiumProduct),
   ];
 
   /// The single resolution of what the player's purchases allow.
@@ -1449,8 +1448,7 @@ class AppModel extends ChangeNotifier
       _results.values.where((value) => value.unassisted).length;
   int get levelsSolved => _levelsSolved;
   int get highestUnlocked => _highestUnlocked;
-  /// Whether the one-time Premium bonus coins are still waiting to be claimed.
-  bool get premiumBonusUnclaimed => !_wallet.contains('premium/bonus');
+
   int get ownedTipsCount =>
       hasPathTipPass ? PathTip.values.length : _ownedTips.length;
   int get researchRankCount => Research.values.fold(
@@ -1563,11 +1561,22 @@ class AppModel extends ChangeNotifier
 
   ({String id, FortunePrize prize})? _pendingFortune;
   FortunePrize? get pendingFortune => _pendingFortune?.prize;
+  bool _settlingFortune = false;
 
   Future<bool> settleFortune(FortunePrize prize) async {
     final pending = _pendingFortune;
-    if (_disposed || pending == null || !identical(pending.prize, prize))
+    if (_disposed ||
+        _settlingFortune ||
+        pending == null ||
+        !identical(pending.prize, prize)) {
       return false;
+    }
+    _settlingFortune = true;
+    final walletBefore = _wallet.snapshot();
+    final activityBefore = [
+      for (final data in [activity.counts, activity.prizes, activity.balances])
+        (data, Map<String, int>.of(data)),
+    ];
     if (_wallet.add(
       pending.id,
       'Fortune Wheel · ${prize.label}',
@@ -1584,8 +1593,17 @@ class AppModel extends ChangeNotifier
     }
     _pendingFortune = null;
     final saved = await flush();
+    _settlingFortune = false;
     if (saved) {
       feedback(HapticEvent.wheelResult, SoundEvent.wheelResult);
+    } else {
+      _wallet.restore(walletBefore);
+      _pendingFortune = pending;
+      for (final (data, original) in activityBefore) {
+        data
+          ..clear()
+          ..addAll(original);
+      }
     }
     if (!_disposed) notifyListeners();
     return saved;
@@ -1604,7 +1622,8 @@ class AppModel extends ChangeNotifier
     if (!onlineReady) return null;
     final now = _bootTime();
     final id = 'wheel/video/$event';
-    if (_pendingFortune != null ||
+    if (_settlingFortune ||
+        _pendingFortune != null ||
         now == null ||
         !fortuneVideoAvailable ||
         _wallet.contains(id) ||
@@ -1630,18 +1649,24 @@ class AppModel extends ChangeNotifier
     final clock = _bootTime();
     if (_disposed ||
         storageError ||
+        _settlingFortune ||
         _pendingFortune != null ||
         clock == null ||
         freeFortuneWait(_lastFreeFortune, clock) != 0) {
       return null;
     }
     final prize = catalog.pick((random ?? Random.secure()).nextInt(100));
+    final previousSpin = _lastFreeFortune;
     _lastFreeFortune = clock;
     _pendingFortune = (
       id: 'wheel/free/${clock.boot}/${clock.milliseconds}',
       prize: prize,
     );
     final saved = await flush();
+    if (!saved) {
+      _pendingFortune = null;
+      _lastFreeFortune = previousSpin;
+    }
     if (!_disposed) notifyListeners();
     return saved ? prize : null;
   }
@@ -1738,7 +1763,6 @@ class AppModel extends ChangeNotifier
         bundle: product == premiumProduct,
         pathTips: product == pathTipsProduct,
         cosmetics: product == cosmeticsProduct,
-        completePremium: product == completePremiumProduct,
       );
 
   Future<bool> applyVerifiedPurchase(
@@ -1749,7 +1773,6 @@ class AppModel extends ChangeNotifier
     bool bundle = false,
     bool pathTips = false,
     bool cosmetics = false,
-    bool completePremium = false,
   }) async {
     if (_disposed ||
         storageError ||
@@ -1758,8 +1781,7 @@ class AppModel extends ChangeNotifier
             !removeAds &&
             !bundle &&
             !pathTips &&
-            !cosmetics &&
-            !completePremium)) {
+            !cosmetics)) {
       return false;
     }
     final prevPermanent = Set<String>.of(_permanent);
@@ -1768,18 +1790,8 @@ class AppModel extends ChangeNotifier
     if (removeAds) _permanent.add(removeAdsProduct);
     if (pathTips) _permanent.add(pathTipsProduct);
     if (cosmetics) _permanent.add(cosmeticsProduct);
-    if (completePremium) _permanent.add(completePremiumProduct);
     if (bundle) {
       _permanent.add(premiumProduct);
-      // The ledger ID makes the one-time bonus idempotent: a restore or a
-      // repeated verification never grants it again. Complete Premium has
-      // no coin grant.
-      _wallet.add(
-        'premium/bonus',
-        'Premium bonus',
-        economy.premiumBonus,
-        _today(),
-      );
     }
     if (coins > 0) {
       _wallet.add('purchase/$grant', 'Google Play coin pack', coins, _today());
@@ -2213,7 +2225,7 @@ class AppModel extends ChangeNotifier
           () => (
             milliseconds: elapsed.value.inMilliseconds,
             hints: hintsUsed,
-            unassisted: hintsUsed == 0,
+            unassisted: hintsUsed == 0 && !_usedClear,
           ),
         );
         _attempts.remove(id.key);
@@ -2278,8 +2290,13 @@ class AppModel extends ChangeNotifier
         }
       }
       if (previous == null) {
-        if (totalHints == 0 && !_usedClear && stages.isEmpty)
+        final precisionEligible =
+            id.mode != PlayMode.daily ||
+            (stages.length == dailyCheckpointCount - 1 &&
+                stages.every((stage) => stage.unassisted));
+        if (totalHints == 0 && !_usedClear && precisionEligible) {
           _achievements.precision++;
+        }
         if (id.mode == PlayMode.levels) {
           _levelsSolved++;
           _advanceJourney(id.level);
@@ -2686,6 +2703,7 @@ class AppModel extends ChangeNotifier
         entry.key: {
           'milliseconds': entry.value.milliseconds,
           'hints': entry.value.hints,
+          'unassisted': entry.value.unassisted,
         },
     },
     'fortune': {

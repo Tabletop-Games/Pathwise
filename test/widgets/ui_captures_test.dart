@@ -247,7 +247,11 @@ Future<void> _screens(
   }
 
   await screen('store-themes', () => const StoreView());
-  await screen('store-tips', () => const StoreView(), after: () => tab('Path tips'));
+  await screen(
+    'store-tips',
+    () => const StoreView(),
+    after: () => tab('Path tips'),
+  );
   await screen(
     'store-coins',
     () => const StoreView(),

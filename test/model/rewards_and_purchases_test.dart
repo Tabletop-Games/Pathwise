@@ -457,7 +457,7 @@ void main() {
   );
 
   test(
-    'verified Premium grants both permanent entitlements and one bonus',
+    'verified Premium grants all permanent entitlements without bonus coins',
     () async {
       final store = MemoryStorage();
       final model = app(store);
@@ -473,20 +473,26 @@ void main() {
         themes: false,
         bundle: true,
       );
-      expect(model.hasThemePass && model.adFree && model.premium, isTrue);
       expect(
-        model.coinBalance,
-        50 + economy.premiumBonus + Achievement.collector.coins,
+        model.hasThemePass &&
+            model.hasPathTipPass &&
+            model.adFree &&
+            model.premium,
+        isTrue,
       );
+      expect(model.coinBalance, 50 + Achievement.collector.coins);
       await model.flush();
       final restored = app(store, data: await store.load());
       expect(
-        restored.hasThemePass && restored.adFree && restored.premium,
+        restored.hasThemePass &&
+            restored.hasPathTipPass &&
+            restored.adFree &&
+            restored.premium,
         isTrue,
       );
       expect(
         restored.transactions.where((tx) => tx.id == 'premium/bonus'),
-        hasLength(1),
+        isEmpty,
       );
       await restored.open(const PuzzleId.level(1));
       for (var i = 0; i < 3; i++) {

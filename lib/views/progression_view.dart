@@ -325,8 +325,7 @@ class _ProgressionViewState extends State<ProgressionView> {
     );
   }
 
-  /// One slim row: title, ranks purchased, a thin bar and the share action
-  /// once something is maxed.
+  /// A compact progress marker for the permanent research trail.
   Widget _researchHeader(AppModel model) {
     final p = context.palette;
     final progress = model.progression;
@@ -350,9 +349,7 @@ class _ProgressionViewState extends State<ProgressionView> {
           Expanded(
             child: Semantics(
               container: true,
-              label:
-                  'Research Lab. $earnedRanks of $totalRanks ranks purchased. '
-                  'Permanent upgrades',
+              label: '$earnedRanks of $totalRanks research ranks completed',
               excludeSemantics: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -364,16 +361,15 @@ class _ProgressionViewState extends State<ProgressionView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Research Lab', style: GameText.heading(p)),
                             Text(
-                              'Permanent upgrades',
-                              style: GameText.caption(p),
+                              'Research progress',
+                              style: GameText.heading(p),
                             ),
                           ],
                         ),
                       ),
                       Text(
-                        '$earnedRanks / $totalRanks ranks',
+                        '$earnedRanks / $totalRanks',
                         style: GameText.numeric(GameText.label(p)),
                       ),
                     ],
@@ -451,9 +447,8 @@ class _ProgressionViewState extends State<ProgressionView> {
                 : () => _buyResearch(model, item, price),
           )
         : null;
-    final titleStyle = GameText.heading(
-      p,
-    ).copyWith(color: unlocked ? p.ink : p.mutedInk);
+    final titleStyle = GameText.heading(p)
+        .copyWith(color: unlocked ? p.ink : p.mutedInk);
     final art = SizedBox.square(
       dimension: 44,
       child: SemanticAssetImage(
@@ -697,10 +692,9 @@ class _ProgressionViewState extends State<ProgressionView> {
 
   Widget _boostMultiplier(Boost boost, {double size = 28}) {
     final p = context.palette;
-    final style = GameText.display(p).copyWith(
-      fontSize: size,
-      color: boost.multiplier >= 3 ? p.accent : p.ink,
-    );
+    final style = GameText.display(
+      p,
+    ).copyWith(fontSize: size, color: boost.multiplier >= 3 ? p.accent : p.ink);
     return Text('${boost.multiplier}×', style: GameText.numeric(style));
   }
 
@@ -909,7 +903,7 @@ class _ProgressionViewState extends State<ProgressionView> {
             children: [
               _boostMultiplier(boost),
               const SizedBox(width: GameTokens.space2xs),
-              Text('coins', style: GameText.caption(p)),
+              Text('coin multiplier', style: GameText.caption(p)),
             ],
           ),
           Text(

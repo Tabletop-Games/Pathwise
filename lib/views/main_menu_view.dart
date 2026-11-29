@@ -50,9 +50,7 @@ Future<void> openPuzzle(
     if (!started) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Time Attack could not start. Try again.',
-          ),
+          content: Text('Time Attack could not start. Try again.'),
         ),
       );
       return;
@@ -116,8 +114,9 @@ Future<void> _prepareJourney(BuildContext context) async {
 }
 
 Future<void> _openJourney(BuildContext context) async {
+  if (ModalRoute.isCurrentOf(context) != true) return;
   await _prepareJourney(context);
-  if (!context.mounted) return;
+  if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
   await Navigator.of(
     context,
   ).push<void>(MaterialPageRoute(builder: (_) => const CampaignJourneyView()));
@@ -233,6 +232,7 @@ class _MainMenuViewState extends State<MainMenuView>
         model.streak.count,
         model.hintsRemaining,
         model.dailyCurrent(model.daily.value as String).key,
+        model.dailyRecoveryDate,
         model.highestUnlocked,
         model.levelsSolved,
         model.pendingChapterChests.length,
@@ -305,9 +305,8 @@ class _MainMenuViewState extends State<MainMenuView>
                       child: Text(
                         'Pathwise',
                         maxLines: 1,
-                        style: GameText.display(
-                          palette,
-                        ).copyWith(letterSpacing: -0.8),
+                        style: GameText.display(palette)
+                            .copyWith(letterSpacing: -0.8),
                       ),
                     ),
                   ),
@@ -352,6 +351,21 @@ class _MainMenuViewState extends State<MainMenuView>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
+                  _CampaignHeroCard(
+                    palette: palette,
+                    theme: model.theme,
+                    equippedTip: model.equippedTip,
+                    chapterNameText: chapterName(chapter),
+                    chapterProgress: chapterProgress,
+                    playLabel: model.levelsSolved == 0
+                        ? 'Play level 1'
+                        : 'Continue · Level ${model.highestUnlocked}',
+                    onPlay: () => openPuzzle(
+                      context,
+                      PuzzleId.level(model.highestUnlocked),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       _CounterChip(
@@ -403,20 +417,6 @@ class _MainMenuViewState extends State<MainMenuView>
                     ),
                   ],
                   const SizedBox(height: 10),
-                  _CampaignHeroCard(
-                    palette: palette,
-                    theme: model.theme,
-                    equippedTip: model.equippedTip,
-                    chapterNameText: chapterName(chapter),
-                    chapterProgress: chapterProgress,
-                    playLabel: model.levelsSolved == 0
-                        ? 'Play level 1'
-                        : 'Continue · Level ${model.highestUnlocked}',
-                    onPlay: () => openPuzzle(
-                      context,
-                      PuzzleId.level(model.highestUnlocked),
-                    ),
-                  ),
                   if (model.pendingChapterChests.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     _PendingTreasureBanner(
@@ -467,7 +467,10 @@ class _MainMenuViewState extends State<MainMenuView>
                   const SizedBox(height: 24),
                   Semantics(
                     header: true,
-                    child: Text('Your progress', style: GameText.heading(palette)),
+                    child: Text(
+                      'Your progress',
+                      style: GameText.heading(palette),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   _ShortcutRow(
@@ -475,8 +478,7 @@ class _MainMenuViewState extends State<MainMenuView>
                       _ActivityTile(
                         palette: palette,
                         title: 'Journey',
-                        subtitle:
-                            'Level ${model.highestUnlocked} · ${model.levelsSolved} solved',
+                        subtitle: '${model.levelsSolved} solved',
                         icon: _UiArtIcon(
                           assetPath: 'assets/art/ui/compass.webp',
                           fallback: GameArt(ArtKind.levels, size: 32),
@@ -673,7 +675,8 @@ class _CampaignHeroCard extends StatelessWidget {
                           GameProgressBar(
                             value: chapterProgress / chapterSize,
                             label: 'Chapter progress',
-                            valueLabel: '$chapterProgress / $chapterSize puzzles',
+                            valueLabel:
+                                '$chapterProgress / $chapterSize puzzles',
                           ),
                         ],
                       ),
@@ -732,7 +735,8 @@ class _PendingTreasureBanner extends StatelessWidget {
             count == 1
                 ? 'Chapter treasure ready to claim'
                 : '$count chapter treasures ready to claim',
-            style: GameText.label(palette).copyWith(fontWeight: FontWeight.w800),
+            style: GameText.label(palette)
+                .copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         ActionPill(label: 'Claim', tone: ActionTone.primary, onTap: onTap),
@@ -1071,7 +1075,7 @@ class _DailyCard extends StatelessWidget {
         }
         return Row(
           children: [
-            GameArt(ArtKind.calendar, size: 36),
+            const SemanticAssetImage(SemanticAsset.dailyChallenge, size: 36),
             const SizedBox(width: 12),
             Expanded(child: info),
             const SizedBox(width: 8),
@@ -1143,10 +1147,7 @@ class _TimeAttackCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Time Attack',
-                style: GameText.heading(palette),
-              ),
+              Text('Time Attack', style: GameText.heading(palette)),
               const SizedBox(height: 2),
               Text(
                 running
@@ -1193,10 +1194,7 @@ class _StoreCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Store',
-                style: GameText.heading(palette),
-              ),
+              Text('Store', style: GameText.heading(palette)),
               const SizedBox(height: 2),
               Text(
                 'Themes, path tips & more',
@@ -1288,9 +1286,9 @@ class _WheelCardState extends State<_WheelCard> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _UiArtIcon(
-              assetPath: 'assets/art/ui/wheel_ticket.webp',
-              fallback: const GameArt(ArtKind.wheel, size: 30),
+            const SemanticAssetImage(
+              SemanticAsset.fortuneWheel,
+              fallback: Icon(Icons.local_activity_outlined, size: 24),
               size: 30,
             ),
             const SizedBox(width: 8),
@@ -1382,8 +1380,8 @@ class _AttackSetup extends StatelessWidget {
                                     const SizedBox(height: GameTokens.space2xs),
                                     Text(
                                       vm.running
-                                          ? 'A run is in progress. Finish or stop it to change the duration.'
-                                          : 'Solve as many puzzles as you can before time runs out. Each puzzle is worth 100 points.',
+                                          ? 'Resume your run where you left off.'
+                                          : 'Solve as many puzzles as you can before time runs out.',
                                       style: GameText.body(palette),
                                     ),
                                   ],
@@ -1393,13 +1391,14 @@ class _AttackSetup extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: GameTokens.spaceMd),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Choose a duration',
-                            style: GameText.heading(palette),
+                        if (!vm.running)
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Choose a duration',
+                              style: GameText.heading(palette),
+                            ),
                           ),
-                        ),
                         const SizedBox(height: GameTokens.spaceXs),
                         for (final option in vm.options)
                           Padding(
@@ -1416,7 +1415,7 @@ class _AttackSetup extends StatelessWidget {
                                 vertical: GameTokens.spaceSm,
                               ),
                               semanticLabel:
-                                  '${option.minutes} minutes. ${option.best == null ? 'No record yet' : 'Best ${option.best} points'}',
+                                  '${option.minutes} ${option.minutes == 1 ? 'minute' : 'minutes'}. ${option.best == null ? 'No record yet' : 'Best ${option.best} points'}',
                               child: Row(
                                 children: [
                                   Icon(
@@ -1446,9 +1445,8 @@ class _AttackSetup extends StatelessWidget {
                                         ? 'No record yet'
                                         : 'Best ${option.best}',
                                     style: GameText.numeric(
-                                      GameText.label(palette).copyWith(
-                                        color: palette.mutedInk,
-                                      ),
+                                      GameText.label(palette)
+                                          .copyWith(color: palette.mutedInk),
                                     ),
                                   ),
                                 ],

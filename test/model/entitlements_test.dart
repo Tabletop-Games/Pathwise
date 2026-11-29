@@ -9,9 +9,7 @@ import '../support/fixtures.dart';
 void main() {
   group('capabilities', () {
     test('each product grants its own combination', () {
-      expect(effectiveCapabilities([themePassProduct]), {
-        Capability.allThemes,
-      });
+      expect(effectiveCapabilities([themePassProduct]), {Capability.allThemes});
       expect(effectiveCapabilities([removeAdsProduct]), {
         Capability.removeBannerAndExitAds,
       });
@@ -24,12 +22,9 @@ void main() {
       });
       expect(effectiveCapabilities([premiumProduct]), {
         Capability.allThemes,
+        Capability.allPathTips,
         Capability.removeBannerAndExitAds,
       });
-      expect(
-        effectiveCapabilities([completePremiumProduct]),
-        Capability.values.toSet(),
-      );
       expect(effectiveCapabilities(['pathwise_coins_500']), isEmpty);
     });
 
@@ -47,11 +42,11 @@ void main() {
         ProductStatus.owned,
       );
       expect(
-        productStatus(completePremiumProduct, {themePassProduct}),
+        productStatus(premiumProduct, {themePassProduct}),
         ProductStatus.available,
       );
       expect(
-        overlapNote(completePremiumProduct, {themePassProduct}),
+        overlapNote(premiumProduct, {themePassProduct}),
         'Includes Themes Forever, which you already own.',
       );
       expect(overlapNote(themePassProduct, {}), isNull);
@@ -65,21 +60,27 @@ void main() {
     });
     tearDown(() => model.dispose());
 
-    test('Complete Premium unlocks everything and grants no coins', () async {
-      expect(
-        await model.applyVerifiedProduct('grant-cp', completePremiumProduct),
-        isTrue,
-      );
-      expect(model.adFree && model.hasThemePass && model.hasPathTipPass, isTrue);
-      expect(model.premium, isFalse);
-      for (final tip in PathTip.values) {
-        expect(model.ownsTip(tip), isTrue);
-      }
-      expect(
-        model.transactions.where((tx) => tx.id == 'premium/bonus'),
-        isEmpty,
-      );
-    });
+    test(
+      'Premium unlocks every permanent capability and grants no coins',
+      () async {
+        expect(
+          await model.applyVerifiedProduct('grant-premium', premiumProduct),
+          isTrue,
+        );
+        expect(
+          model.adFree && model.hasThemePass && model.hasPathTipPass,
+          isTrue,
+        );
+        expect(model.premium, isTrue);
+        for (final tip in PathTip.values) {
+          expect(model.ownsTip(tip), isTrue);
+        }
+        expect(
+          model.transactions.where((tx) => tx.id == 'premium/bonus'),
+          isEmpty,
+        );
+      },
+    );
 
     test('Path Tips Forever unlocks tips only', () async {
       await model.applyVerifiedProduct('grant-pt', pathTipsProduct);
@@ -106,11 +107,12 @@ void main() {
       expect(model.equippedTip, PathTip.classic);
     });
 
-    test('Premium bonus is never granted twice', () async {
+    test('restoring Premium does not grant coins', () async {
       await model.applyVerifiedProduct('g1', premiumProduct);
       final after = model.coinBalance;
       await model.applyVerifiedProduct('g1', premiumProduct);
       expect(model.coinBalance, after);
+      expect(after, 50 + Achievement.collector.coins);
     });
   });
 }

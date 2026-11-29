@@ -87,8 +87,7 @@ Planning compares digests, not a history, so no step is applied twice.
 
 - A coin pack needs a signed-in account and a successful pass before the store opens.
 - The verified grant is saved on the device first (`purchase/<token hash>`), then a pass is attempted, then the purchase is consumed. If the pass fails, consumption still happens, because the grant is durable locally and the next pass uploads it. The alternative, waiting for the cloud, risks Google's acknowledgement deadlines with no real protection, since the local copy is the only record either way.
-- Permanent products (Remove Ads, Themes Forever, Premium) are acknowledged and remain restorable through Google Play, not through the cloud save. On each start the app asks Google Play which permanent products the Play account owns and sets the entitlements to match. A refund therefore removes an entitlement even if the cloud save still lists it.
-- Premium's 1,000-coin bonus is stored under a fixed ledger ID, so re-verification never pays it twice.
+- Permanent products (Remove Ads, Themes Forever, Path Tips Forever, Complete Cosmetics and Premium) are acknowledged and remain restorable through Google Play, not through the cloud save. On each start the app asks Google Play which permanent products the Play account owns and sets the entitlements to match. A refund therefore removes an entitlement even if the cloud save still lists it.
 
 ## Guarantees and their limits
 

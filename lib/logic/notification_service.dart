@@ -306,7 +306,7 @@ final class AdaptiveNotificationScheduler {
           category: NotificationCategory.streak,
           channel: NotificationService.channelStreak,
           title: 'Keep your $currentStreak-day streak going',
-          body: 'Solve a quick puzzle today to keep your streak alive.',
+          body: 'Finish today’s Daily Challenge to keep your streak alive.',
           scheduledAt: todayCandidate,
         ),
       );
@@ -331,8 +331,8 @@ final class AdaptiveNotificationScheduler {
           id: NotificationService.dailyId,
           category: NotificationCategory.daily,
           channel: NotificationService.channelDaily,
-          title: 'Daily challenge ready',
-          body: "Today's puzzle is ready. Can you solve it?",
+          title: 'Daily Challenge ready',
+          body: 'Your next Daily Challenge is ready to play.',
           scheduledAt: at,
         ),
       );

@@ -78,10 +78,10 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
     final palette = BoardPalette.palettes[theme]!;
     final started = _game.length > 1;
     final instruction = complete
-        ? 'You covered every tile and reached the last number.'
+        ? 'Every tile covered!'
         : started
         ? 'Keep dragging to the outlined tile.'
-        : 'Touch 1 and drag down to the outlined tile.';
+        : 'Start at 1 and drag to the outlined tile.';
     return Scaffold(
       appBar: AppBar(
         title: const Text('How to play'),

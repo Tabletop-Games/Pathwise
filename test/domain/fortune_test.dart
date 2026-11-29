@@ -25,6 +25,31 @@ void main() {
     File('assets/data/fortune-prizes.json').readAsStringSync(),
   );
 
+  test(
+    'a failed prize save leaves the same prize available to retry',
+    () async {
+      final storage = MemoryStorage();
+      final app = AppModel(
+        storage: storage,
+        snapshot: {},
+        bootTime: () => (boot: 1, milliseconds: 100),
+      );
+      addTearDown(app.dispose);
+      final prize = (await app.spinFreeFortune(catalog, random: FixedRoll(0)))!;
+      final balance = app.coinBalance;
+
+      storage.fail = true;
+      expect(await app.settleFortune(prize), isFalse);
+      expect(app.coinBalance, balance);
+      expect(app.pendingFortune, same(prize));
+
+      storage.fail = false;
+      expect(await app.settleFortune(prize), isTrue);
+      expect(app.coinBalance, balance + prize.coins);
+      expect(await app.settleFortune(prize), isFalse);
+    },
+  );
+
   test('published weights describe every deterministic roll exactly', () {
     final found = <String, int>{};
     for (var roll = 0; roll < 100; roll++) {

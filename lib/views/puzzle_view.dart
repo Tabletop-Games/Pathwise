@@ -305,31 +305,27 @@ class PuzzleView extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 14),
                               ],
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _ControlButton(
-                                      icon: ControlGlyph.undo,
-                                      label: 'Undo',
-                                      onPressed: model.canUndo
-                                          ? model.undo
-                                          : null,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _ControlButton(
-                                      icon: ControlGlyph.clear,
-                                      label: 'Clear',
-                                      onPressed: model.canClear
-                                          ? model.clear
-                                          : null,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _HintAction(model: model),
-                                  ],
-                                ),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: GameTokens.spaceXs,
+                                runSpacing: GameTokens.space2xs,
+                                children: [
+                                  _ControlButton(
+                                    icon: ControlGlyph.undo,
+                                    label: 'Undo',
+                                    onPressed: model.canUndo
+                                        ? model.undo
+                                        : null,
+                                  ),
+                                  _ControlButton(
+                                    icon: ControlGlyph.clear,
+                                    label: 'Clear',
+                                    onPressed: model.canClear
+                                        ? model.clear
+                                        : null,
+                                  ),
+                                  _HintAction(model: model),
+                                ],
                               ),
                               const SizedBox(height: 12),
                               DecoratedBox(
@@ -378,12 +374,11 @@ class PuzzleView extends StatelessWidget {
                                             model.correctedByHint
                                                 ? 'Route corrected'
                                                 : 'Follow the highlight',
-                                            style: GameText.label(
-                                              palette,
-                                            ).copyWith(
-                                              color: palette.mutedInk,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            style: GameText.label(palette)
+                                                .copyWith(
+                                                  color: palette.mutedInk,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         )
                                       : null,
@@ -498,10 +493,7 @@ class _AttackHud extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('$label ', style: GameText.caption(palette)),
-          Text(
-            '$value',
-            style: GameText.numeric(GameText.heading(palette)),
-          ),
+          Text('$value', style: GameText.numeric(GameText.heading(palette))),
         ],
       ),
     );
@@ -850,7 +842,7 @@ class _CompletionState extends State<_Completion> {
       hero = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const GameArt(ArtKind.calendar, size: 74),
+          const SemanticAssetImage(SemanticAsset.dailyChallenge, size: 74),
           const SizedBox(height: 12),
           Semantics(
             label: 'Checkpoint $checkpoint of $dailyCheckpointCount complete',
@@ -1227,10 +1219,18 @@ class _DailyCelebration extends StatelessWidget {
                   ),
               ],
             ),
-          ] else if (id.checkpoint == null) ...[
+          ] else if (!model.completedThisVisit &&
+              id.value == model.todayKey) ...[
             const SizedBox(height: GameTokens.spaceSm),
             Text(
               'Today’s reward already collected',
+              textAlign: TextAlign.center,
+              style: GameText.caption(palette),
+            ),
+          ] else if (model.lastReward > 0 && model.storageError) ...[
+            const SizedBox(height: GameTokens.spaceSm),
+            Text(
+              'Could not save your reward',
               textAlign: TextAlign.center,
               style: GameText.caption(palette),
             ),
@@ -1256,20 +1256,18 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
         final p = dialog.palette;
         final watchLabel = !ads.enabled
             ? 'Ad hint unavailable'
+            : !model.onlineReady
+            ? 'Connect to watch an ad'
             : !canEarn
-            ? 'Daily ad limit reached'
+            ? 'Ad hint unavailable'
             : busy
             ? 'Preparing video…'
             : unavailable
             ? 'Try video again'
             : 'Watch ad for 1 hint';
-        final hintNote = !ads.enabled
-            ? 'No video available right now.'
-            : !canEarn
-            ? 'You have used today’s video hints. They come back tomorrow.'
-            : unavailable
-            ? 'No video available right now. Try again shortly.'
-            : 'Free. The hint is added after the video finishes.';
+        final hintNote = unavailable
+            ? ads.message ?? 'No hint was added. You can try again.'
+            : null;
         return GameDialog(
           art: const SemanticAssetImage(
             SemanticAsset.hint,
@@ -1277,7 +1275,8 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
             fallback: Icon(Icons.lightbulb_outline_rounded, size: 48),
           ),
           title: 'Get a hint',
-          body: 'You have ${model.hintsRemaining} '
+          body:
+              'You have ${model.hintsRemaining} '
               '${model.hintsRemaining == 1 ? 'hint' : 'hints'}.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1288,8 +1287,8 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                 variant: GameButtonVariant.rewarded,
                 label: watchLabel,
                 loading: busy,
-                semanticLabel: 'Watch an ad for one hint. $watchLabel',
-                onPressed: !ads.enabled || !canEarn || busy
+                onPressed:
+                    !ads.enabled || !model.onlineReady || !canEarn || busy
                     ? null
                     : () async {
                         refresh(() {
@@ -1310,7 +1309,7 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                         );
                         if (!current()) return;
                         if (shown) {
-                          Navigator.pop(dialog);
+                          Navigator.pop(dialog, 'video');
                         } else {
                           refresh(() {
                             busy = false;
@@ -1319,14 +1318,18 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                         }
                       },
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  hintNote,
-                  textAlign: TextAlign.center,
-                  style: GameText.caption(p),
+              if (hintNote != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      hintNote,
+                      textAlign: TextAlign.center,
+                      style: GameText.caption(p),
+                    ),
+                  ),
                 ),
-              ),
               const SizedBox(height: GameTokens.spaceSm),
               GameButton(
                 key: const ValueKey('hint-buy'),
@@ -1344,16 +1347,15 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                         shortfall > 0 ? 'insufficient' : 'coins',
                       ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  shortfall > 0
-                      ? 'You need $shortfall more ${shortfall == 1 ? 'coin' : 'coins'}.'
-                      : 'You have ${model.coinBalance} ${model.coinBalance == 1 ? 'coin' : 'coins'}.',
-                  textAlign: TextAlign.center,
-                  style: GameText.caption(p),
+              if (shortfall > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'You need $shortfall more ${shortfall == 1 ? 'coin' : 'coins'}.',
+                    textAlign: TextAlign.center,
+                    style: GameText.caption(p),
+                  ),
                 ),
-              ),
             ],
           ),
           actions: [
@@ -1364,7 +1366,13 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
     ),
   );
   if (!context.mounted) return;
-  if (action == 'coins') await model.buyHint();
+  if (action == 'coins' || action == 'video') {
+    final saved = action == 'video' || await model.buyHint();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(saved ? '1 hint added' : 'Could not buy a hint')),
+    );
+  }
   if (action == 'insufficient') {
     await showInsufficientCoins(
       context,
@@ -1439,8 +1447,8 @@ class _ControlButton extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              constraints: const BoxConstraints(minHeight: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: primary && enabled ? null : fill,
                 gradient: primary && enabled
@@ -1472,13 +1480,13 @@ class _ControlButton extends StatelessWidget {
                     child: PathIcon(icon, size: 18),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    style: GameText.numeric(
-                      GameText.label(
-                        p,
-                      ).copyWith(color: ink, fontWeight: FontWeight.w700),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: GameText.numeric(
+                        GameText.label(p)
+                            .copyWith(color: ink, fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                 ],
@@ -1865,7 +1873,8 @@ class _AttackResults extends StatelessWidget {
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
                     final signedIn =
-                        await PlayGames.isSignedIn() || await PlayGames.signIn();
+                        await PlayGames.isSignedIn() ||
+                        await PlayGames.signIn();
                     final posted =
                         signedIn &&
                         await PlayGames.submitTimeAttackScore(

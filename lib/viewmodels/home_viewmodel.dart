@@ -14,8 +14,10 @@ class HomeViewModel {
 
   /// Daily card state: a stored result is completed, an open attempt is in
   /// progress, anything else has not started.
-  DailyStatus dailyStatus({required bool hasResult, required PuzzleId current}) =>
-      hasResult
+  DailyStatus dailyStatus({
+    required bool hasResult,
+    required PuzzleId current,
+  }) => hasResult
       ? DailyStatus.completed
       : model.hasAttempt(current)
       ? DailyStatus.inProgress

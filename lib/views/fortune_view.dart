@@ -44,12 +44,21 @@ class _FortuneViewState extends State<FortuneView> {
       if (!_current()) return;
       context.read<AppModel>().recordActivity(EconomyEvent.wheelOpened);
       unawaited(_refreshVideos());
-      _catalog.then((catalog) {
-        if (!mounted) return;
-        final prize = context.read<AppModel>().pendingFortune;
-        if (prize != null && _pending == null) _show(catalog, prize);
-      });
+      unawaited(_resumePendingPrize());
     });
+  }
+
+  Future<void> _resumePendingPrize() async {
+    final request = _catalog;
+    final FortuneCatalog catalog;
+    try {
+      catalog = await request;
+    } catch (_) {
+      return; // The catalogue panel supplies the retry action.
+    }
+    if (!mounted || request != _catalog || _pending != null) return;
+    final prize = context.read<AppModel>().pendingFortune;
+    if (prize != null) _show(catalog, prize);
   }
 
   Future<void> _refreshVideos() async {
@@ -152,9 +161,6 @@ class _FortuneViewState extends State<FortuneView> {
         _saveFailed = !saved;
         _reveal = saved ? prize : null;
       });
-      if (saved) {
-        model.feedback(HapticEvent.wheelResult, SoundEvent.wheelResult);
-      }
     }
   }
 
@@ -194,18 +200,18 @@ class _FortuneViewState extends State<FortuneView> {
     final videoReady = ads.readyFor(RewardPlacement.wheel);
     final busy = _working || _pending != null;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final canSpin = !busy && wait == 0 && !model.storageError;
-    final canVideoSpin = !busy && videoAvailable && videoReady;
+    final retryPrize = _saveFailed ? model.pendingFortune : null;
+    final canSpin =
+        !busy && retryPrize == null && wait == 0 && !model.storageError;
+    final canVideoSpin =
+        !busy && retryPrize == null && videoAvailable && videoReady;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayFor(palette),
       child: Scaffold(
         appBar: AppBar(
           toolbarHeight: 56,
           titleSpacing: 0,
-          title: const Text(
-            'Fortune Wheel',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
-          ),
+          title: const Text('Fortune Wheel'),
           actions: [
             BalanceChip(
               coins: model.coinBalance,
@@ -229,8 +235,10 @@ class _FortuneViewState extends State<FortuneView> {
                     title: 'The wheel is unavailable',
                     message:
                         'Try again. If it keeps happening, update the app.',
-                    onAction: () =>
-                        setState(() => _catalog = loadFortuneCatalog()),
+                    onAction: () {
+                      setState(() => _catalog = loadFortuneCatalog());
+                      unawaited(_resumePendingPrize());
+                    },
                   );
                 }
                 if (catalog == null) {
@@ -251,54 +259,46 @@ class _FortuneViewState extends State<FortuneView> {
                             child: AspectRatio(
                               aspectRatio: 1,
                               child: Semantics(
-                                button: canSpin,
-                                label: 'Coin wheel. Rewards 8, 15, 25, 40, 70, and 100 coins.',
-                                onTap: canSpin ? () => _spin(catalog) : null,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: canSpin ? () => _spin(catalog) : null,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      TweenAnimationBuilder<double>(
-                                        tween: Tween(begin: 0, end: _rotation),
-                                        duration: reduced
-                                            ? Duration.zero
-                                            : const Duration(
-                                                milliseconds: 3200,
-                                              ),
-                                        curve: Curves.easeInOutCubic,
-                                        onEnd: _finish,
-                                        builder: (_, turns, _) =>
-                                            RepaintBoundary(
-                                              child: CustomPaint(
-                                                painter: _WheelPainter(
-                                                  catalog,
-                                                  turns,
-                                                  palette,
-                                                ),
-                                              ),
-                                            ),
-                                      ),
-                                      IgnorePointer(
-                                        child: Center(
-                                          child: _WheelHubMedallion(
-                                            palette: palette,
+                                image: true,
+                                label: 'Fortune Wheel prizes',
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    TweenAnimationBuilder<double>(
+                                      tween: Tween(begin: 0, end: _rotation),
+                                      duration: reduced
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 3200),
+                                      curve: Curves.easeInOutCubic,
+                                      onEnd: _finish,
+                                      builder: (_, turns, _) => RepaintBoundary(
+                                        child: CustomPaint(
+                                          painter: _WheelPainter(
+                                            catalog,
+                                            turns,
+                                            palette,
                                           ),
                                         ),
                                       ),
-                                      Align(
-                                        alignment: Alignment.topCenter,
-                                        child: SizedBox(
-                                          width: 38,
-                                          height: 36,
-                                          child: CustomPaint(
-                                            painter: _PointerPainter(palette),
-                                          ),
+                                    ),
+                                    IgnorePointer(
+                                      child: Center(
+                                        child: _WheelHubMedallion(
+                                          palette: palette,
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    Align(
+                                      alignment: Alignment.topCenter,
+                                      child: SizedBox(
+                                        width: 38,
+                                        height: 36,
+                                        child: CustomPaint(
+                                          painter: _PointerPainter(palette),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -326,12 +326,21 @@ class _FortuneViewState extends State<FortuneView> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        _WheelSpinButton(
-                          wait: wait,
-                          busy: busy,
-                          canSpin: canSpin,
-                          onSpin: () => _spin(catalog),
-                        ),
+                        if (retryPrize != null)
+                          GameButton(
+                            label: 'Save reward again',
+                            onPressed: () {
+                              _pending = retryPrize;
+                              unawaited(_finish());
+                            },
+                          )
+                        else
+                          _WheelSpinButton(
+                            wait: wait,
+                            busy: busy,
+                            canSpin: canSpin,
+                            onSpin: () => _spin(catalog),
+                          ),
                         if (wait < 0)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
@@ -341,14 +350,14 @@ class _FortuneViewState extends State<FortuneView> {
                               style: GameText.caption(palette),
                             ),
                           ),
-                        if (showVideo) ...[
+                        if (showVideo && retryPrize == null) ...[
                           const SizedBox(height: 10),
                           GameButton(
                             key: const ValueKey('wheel-video'),
                             variant: GameButtonVariant.rewarded,
                             loading: videoAvailable && !videoReady && !busy,
                             label: !videoAvailable
-                                ? 'Ad spin unavailable'
+                                ? 'Video unavailable'
                                 : (videoReady
                                       ? 'Watch ad to spin'
                                       : 'Preparing video…'),
@@ -356,15 +365,6 @@ class _FortuneViewState extends State<FortuneView> {
                                 ? () => _spin(catalog, video: true)
                                 : null,
                           ),
-                          if (!videoAvailable)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                'No video available right now.',
-                                textAlign: TextAlign.center,
-                                style: GameText.caption(palette),
-                              ),
-                            ),
                         ],
                       ],
                     ),
@@ -446,11 +446,10 @@ class _WheelHubMedallion extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.all(7.5),
-              child: Image.asset(
-                'assets/art/ui/wheel_ticket.webp',
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => Center(
+              child: SemanticAssetImage(
+                SemanticAsset.fortuneWheel,
+                size: 36,
+                fallback: Center(
                   child: Container(
                     width: 16,
                     height: 16,

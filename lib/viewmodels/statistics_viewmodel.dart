@@ -52,11 +52,7 @@ final class StatisticsSummary {
 
   factory StatisticsSummary.fromModel(AppModel model) {
     final chapter = chapterFor(model.highestUnlocked);
-    final chapterStart = chapter * chapterSize + 1;
-    final completedInChapter = (model.highestUnlocked - chapterStart).clamp(
-      0,
-      chapterSize,
-    );
+    final completedInChapter = model.chapterClears(chapter);
     final stars = model.campaignStarStats;
     final counters = model.achievementCounters;
     final visibleNative = nativeAchievements

@@ -51,27 +51,24 @@ void main() {
     );
 
     test(
-      'Premium grants its one-time bonus once, even when restored again',
+      'Premium grants capabilities without coins, even when restored again',
       () async {
         await model.applyVerifiedPurchase(
           'premium-grant',
           coins: 0,
-          themes: true,
+          themes: false,
           bundle: true,
         );
         final afterFirst = model.coinBalance;
         await model.applyVerifiedPurchase(
           'premium-grant',
           coins: 0,
-          themes: true,
+          themes: false,
           bundle: true,
         );
         expect(model.coinBalance, afterFirst);
-        // The Theme Pass also unlocks the Collector achievement, paid once.
-        expect(
-          model.coinBalance,
-          50 + economy.premiumBonus + Achievement.collector.coins,
-        );
+        expect(model.hasPathTipPass, isTrue);
+        expect(model.coinBalance, 50 + Achievement.collector.coins);
       },
     );
 

@@ -46,7 +46,6 @@ class EconomyRules {
   static const automaticAdGap = Duration(minutes: 3);
   Duration get afterRewardedGap => const Duration(minutes: 1);
   int get exitsPerInterstitial => 5;
-  int get premiumBonus => 1000;
   int get rewardedAdCoins => 20;
   int nativeAchievementCoins(NativeAchievement item) {
     final earlierMilestones = nativeAchievements

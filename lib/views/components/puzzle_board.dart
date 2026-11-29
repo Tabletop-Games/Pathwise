@@ -1557,12 +1557,9 @@ class _RejectionPainter extends CustomPainter {
         : t < .66
         ? 0.16 * math.sin(((t - .44) / .22) * math.pi)
         : 0.0;
-    // Stop the round cap at a wall; leave checkpoint numbers unobscured.
-    final distance = move.reason == MoveRejection.wall && move.from == origin
-        ? .34
-        : puzzle.numbers[destination] != 0
-        ? .72
-        : 1.0;
+    // Wall collisions paint in the board layer. Keep checkpoint numbers
+    // unobscured for the other rejected moves that reach this painter.
+    final distance = puzzle.numbers[destination] != 0 ? .72 : 1.0;
     final checkpoint = puzzle.numbers[origin] != 0;
     final end = segment * distance;
     final classic = tipStyle == PathTip.classic;

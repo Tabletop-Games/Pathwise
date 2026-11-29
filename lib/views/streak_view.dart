@@ -103,7 +103,10 @@ class StreakView extends StatelessWidget {
                       padding: const EdgeInsets.all(GameTokens.spaceMd),
                       child: Row(
                         children: [
-                          const SemanticAssetImage(SemanticAsset.coin, size: 40),
+                          const SemanticAssetImage(
+                            SemanticAsset.coin,
+                            size: 40,
+                          ),
                           const SizedBox(width: GameTokens.spaceSm),
                           Expanded(
                             child: Column(
@@ -161,13 +164,6 @@ class StreakView extends StatelessWidget {
                                     total: vm.maxFreezes,
                                   ),
                                 ),
-                                if (!freezeFull) ...[
-                                  const SizedBox(height: GameTokens.space2xs),
-                                  Text(
-                                    'Costs ${vm.freezePrice} ${vm.freezePrice == 1 ? 'coin' : 'coins'}',
-                                    style: GameText.caption(palette),
-                                  ),
-                                ],
                               ],
                             ),
                           ),
@@ -277,16 +273,14 @@ class _Hero extends StatelessWidget {
                     GameText.display(palette).copyWith(fontSize: 56, height: 1),
                   ),
                 ),
-                Text(
-                  'Current streak',
-                  style: GameText.heading(palette),
-                ),
+                Text('Current streak', style: GameText.heading(palette)),
               ],
             ),
           ),
           const SizedBox(height: GameTokens.spaceXs),
           Semantics(
-            label: 'Best streak: ${vm.longest} ${vm.longest == 1 ? 'day' : 'days'}',
+            label:
+                'Best streak: ${vm.longest} ${vm.longest == 1 ? 'day' : 'days'}',
             excludeSemantics: true,
             child: InfoChip(
               icon: const SemanticAssetImage(

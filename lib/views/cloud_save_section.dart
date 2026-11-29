@@ -21,8 +21,7 @@ String _when(DateTime? time) {
 
 String _statusLine(CloudSyncService cloud) => switch (cloud.status) {
   CloudSyncStatus.unsupported => 'Cloud save isn’t available on this device.',
-  CloudSyncStatus.signedOut =>
-    'Not signed in. Progress is saved on this device only. Sign in to back it up.',
+  CloudSyncStatus.signedOut => 'Not signed in. Progress is saved on this device only. Sign in to back it up.',
   CloudSyncStatus.idle =>
     cloud.signedIn
         ? 'Backed up with ${cloud.providerName}.'
@@ -92,14 +91,13 @@ class CloudSaveSection extends StatelessWidget {
           data: IconThemeData(color: p.route),
           child: const PathIcon(ControlGlyph.cloud),
         ),
-        title: const Text('Cloud save'),
         subtitle: Text(
           cloud.signedIn
               ? '${_statusLine(cloud)}\n${_when(cloud.lastSynced)}'
               : _statusLine(cloud),
           style: TextStyle(color: p.mutedInk),
         ),
-        isThreeLine: true,
+        minVerticalPadding: GameTokens.spaceSm,
       ),
       if (cloud.status != CloudSyncStatus.unsupported && !cloud.signedIn)
         Padding(

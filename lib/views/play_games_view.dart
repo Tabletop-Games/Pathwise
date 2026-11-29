@@ -51,6 +51,7 @@ class _PlayGamesViewState extends State<PlayGamesView> {
   bool _busy = false;
   bool _claiming = false;
   String _message = '';
+
   /// Chosen on first build: Earned when a reward is waiting, so pending
   /// rewards are the first thing the player sees.
   _Tab? _tab;
@@ -386,8 +387,7 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                                   'Checking Google Play progress…',
                                 AchievementSyncStatus.confirmed =>
                                   _accountMessage(sync),
-                                _ =>
-                                  'Google Play is unavailable. Local progress is saved for syncing.',
+                                _ => 'Google Play is unavailable. Local progress is saved for syncing.',
                               },
                         run: _run,
                       ),
@@ -453,13 +453,15 @@ class _Overview extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: GameTokens.spaceSm,
+              runSpacing: GameTokens.space2xs,
               children: [
-                Expanded(
-                  child: Text(
-                    '$earned of $total earned',
-                    style: GameText.numeric(GameText.heading(p)),
-                  ),
+                Text(
+                  '$earned of $total earned',
+                  style: GameText.numeric(GameText.heading(p)),
                 ),
                 if (rewardsReady > 0)
                   Text(
@@ -502,7 +504,7 @@ class _ActiveFilterChip extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Container(
-              height: 32,
+              constraints: const BoxConstraints(minHeight: 32),
               padding: const EdgeInsets.symmetric(
                 horizontal: GameTokens.spaceSm,
               ),
@@ -700,8 +702,7 @@ class _SyncFooter extends StatelessWidget {
                     : () => run(
                         () async => switch (await sync.openNative()) {
                           NativeAchievementScreen.opened => '',
-                          NativeAchievementScreen.signInUnavailable =>
-                            'Play Games sign-in is unavailable. You can keep earning achievements here',
+                          NativeAchievementScreen.signInUnavailable => 'Play Games sign-in is unavailable. You can keep earning achievements here',
                           NativeAchievementScreen.unavailable =>
                             'Google Play’s achievement screen could not open',
                         },
@@ -793,7 +794,7 @@ class _AchievementRow extends StatelessWidget {
         : '${entry.progress} of ${item.target}';
     final kind = claimable
         ? _Trailing.claim
-        : earned
+        : claimed
         ? _Trailing.share
         : _Trailing.none;
     final trailing = switch (kind) {
@@ -842,7 +843,20 @@ class _AchievementRow extends StatelessWidget {
                     semanticAssetForNativeAchievement(item),
                     size: 44,
                     fallback: Icon(
-                      Icons.emoji_events_rounded,
+                      switch (item.metric) {
+                        AchievementMetric.solves => Icons.explore_outlined,
+                        AchievementMetric.threeStar => Icons.star_rounded,
+                        AchievementMetric.hintFree => Icons.lightbulb_outline,
+                        AchievementMetric.precision => Icons.gps_fixed_rounded,
+                        AchievementMetric.daily =>
+                          Icons.event_available_rounded,
+                        AchievementMetric.attackFinished ||
+                        AchievementMetric.attackScore => Icons.timer_outlined,
+                        AchievementMetric.research => Icons.science_outlined,
+                        AchievementMetric.themes => Icons.palette_outlined,
+                        AchievementMetric.tips => Icons.route_outlined,
+                        AchievementMetric.crates => Icons.inventory_2_outlined,
+                      },
                       size: 28,
                       color: p.route,
                     ),
@@ -914,9 +928,8 @@ class _AchievementRow extends StatelessWidget {
                               liveRegion: true,
                               child: Text(
                                 'Reward claimed',
-                                style: GameText.label(
-                                  p,
-                                ).copyWith(color: p.route),
+                                style: GameText.label(p)
+                                    .copyWith(color: p.route),
                               ),
                             ),
                           ),

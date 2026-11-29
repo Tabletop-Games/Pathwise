@@ -342,7 +342,10 @@ void main() {
       expect(find.text('+${model.coinBalance - 50}'), findsOneWidget);
       expect(find.text('${model.coinBalance}'), findsOneWidget);
       expect(find.text('Free spin'), findsNothing);
-      expect(find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')),
+        findsOneWidget,
+      );
       final balance = model.coinBalance;
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -355,7 +358,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Free spin'), findsNothing);
-      expect(find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')),
+        findsOneWidget,
+      );
       expect(model.coinBalance, balance);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -530,7 +536,7 @@ void main() {
         storage: MemoryStorage(),
         snapshot: {
           'schemaVersion': 4,
-          'premium': true,
+          'premiumAllAccess': true,
           'attempts': {
             'daily-checkpoint/2026-11-23/1': {
               'path': [0],
@@ -836,7 +842,7 @@ void main() {
     expect(find.text(chapterName(0)).hitTestable(), findsOneWidget);
     expect(find.text(chapterName(1)).hitTestable(), findsOneWidget);
 
-    await tester.tap(find.text('Open').first);
+    await tester.tap(find.text(chapterName(0)).hitTestable());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Claim treasure'));
     await tester.pump(const Duration(milliseconds: 350));
@@ -844,10 +850,11 @@ void main() {
     expect(find.text('Chapter 1 treasure claimed!'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(find.text('Treasures · 1'), findsOneWidget);
-    await tester.tap(find.text('Treasures · 1'));
+    expect(find.text('Chapter treasure ready'), findsOneWidget);
+    await tester.tap(find.text('Chapter treasure ready'));
     await tester.pumpAndSettle();
-    expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Chapter treasures'), findsNothing);
+    expect(find.text('Claim treasure'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
     model.dispose();

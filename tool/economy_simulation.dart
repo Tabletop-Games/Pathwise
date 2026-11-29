@@ -244,8 +244,8 @@ class SimPlayer {
       earned = economy.starterCoins,
       hints = economy.starterHints {
     if (profile.premium) {
-      credit('premium', economy.premiumBonus);
       ownedThemes.addAll(coinThemes);
+      ownedTips.addAll(paidTips);
     }
     if (profile.maxResearchStart) {
       for (final r in Research.values) {

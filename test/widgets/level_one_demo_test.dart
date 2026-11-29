@@ -50,7 +50,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(demo, findsOneWidget);
 
-    final firstMove = find.text('Touch 1 and drag down to the outlined tile.');
+    final firstMove = find.text('Start at 1 and drag to the outlined tile.');
     expect(firstMove, findsOneWidget);
     expect(
       tester.widget<PuzzleBoard>(find.byType(PuzzleBoard)).showNextCheckpoint,

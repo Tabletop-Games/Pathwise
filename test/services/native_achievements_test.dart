@@ -154,9 +154,7 @@ void main() {
       find.descendant(of: card, matching: find.byTooltip('Share achievement')),
       findsNothing,
     );
-    await tester.tap(
-      find.descendant(of: card, matching: find.text('Claim')),
-    );
+    await tester.tap(find.descendant(of: card, matching: find.text('Claim')));
     await tester.pump();
     expect(
       find.descendant(of: card, matching: find.byTooltip('Share achievement')),

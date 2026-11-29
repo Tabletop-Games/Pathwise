@@ -5,6 +5,7 @@ import 'package:pathwise/logic/game_state_storage.dart';
 import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/user_preferences.dart';
 
 import '../support/fixtures.dart';
@@ -36,6 +37,49 @@ void main() {
     today: () => now,
     loader: (_) async => fixture(),
   )..setHaptics(false);
+
+  test(
+    'Daily precision survives a restart between clean checkpoints',
+    () async {
+      const day = '2026-11-22';
+      var model = await launch();
+      for (var stage = 1; stage < dailyCheckpointCount; stage++) {
+        await model.open(PuzzleId.dailyCheckpoint(day, stage));
+        complete(model);
+        model.close();
+        await model.flush();
+        model.dispose();
+        model = await launch();
+      }
+
+      await model.open(const PuzzleId.daily(day));
+      complete(model);
+      expect(model.achievementCounters[AchievementMetric.precision], 1);
+      await model.flush();
+      model.dispose();
+    },
+  );
+
+  test('Clear on a Daily checkpoint disqualifies the final run', () async {
+    const day = '2026-11-22';
+    final model = await launch();
+    addTearDown(model.dispose);
+    for (var stage = 1; stage < dailyCheckpointCount; stage++) {
+      await model.open(PuzzleId.dailyCheckpoint(day, stage));
+      if (stage == 1) {
+        model.begin(0);
+        model.step(1);
+        model.end();
+        model.clear();
+      }
+      complete(model);
+      model.close();
+    }
+    await model.open(const PuzzleId.daily(day));
+    complete(model);
+    expect(model.achievementCounters[AchievementMetric.precision], 0);
+    await model.flush();
+  });
 
   test(
     'unfinished routes, undo history, hints and appearance survive a restart',

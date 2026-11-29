@@ -184,18 +184,11 @@ class _CrateRewardState extends State<_CrateReward> {
         ),
       ),
       title: 'Supply crate',
-      body: 'Optional bonus: watch a video to open this crate. You only earn the coins after the video finishes. Skipping costs nothing.',
+      body: 'Finish the video to earn the coins in this crate.',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Center(child: RewardAmount(widget.crate.coins, size: 40)),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'Reward for watching',
-              style: GameText.caption(context.palette),
-            ),
-          ),
           // Reserved height so an error never resizes the dialog.
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
@@ -206,9 +199,8 @@ class _CrateRewardState extends State<_CrateReward> {
                 child: Text(
                   _error ?? '',
                   textAlign: TextAlign.center,
-                  style: GameText.label(
-                    context.palette,
-                  ).copyWith(color: context.palette.mutedInk),
+                  style: GameText.label(context.palette)
+                      .copyWith(color: context.palette.mutedInk),
                 ),
               ),
             ),
@@ -221,8 +213,7 @@ class _CrateRewardState extends State<_CrateReward> {
             label: 'Simulate failure',
             onTap: _busy
                 ? null
-                : () =>
-                      setState(
+                : () => setState(
                     () => _error =
                         'No video is available right now. Try again shortly.',
                   ),
