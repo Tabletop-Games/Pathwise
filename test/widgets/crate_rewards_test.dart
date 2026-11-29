@@ -179,14 +179,14 @@ void main() {
           'No video is available right now. Try again shortly.',
           'The video ended before the reward was ready. No coins were added. Try again.',
         ]) {
-          await tester.tap(find.text('Watch to open'));
+          await tester.tap(find.text('Watch ad to open'));
           await finishDialogAnimation();
           expect(find.text(feedback), findsOneWidget);
           expect(model.coinBalance, beforeClaim);
         }
-        await tester.tap(find.text('Watch to open'));
+        await tester.tap(find.text('Watch ad to open'));
         await finishDialogAnimation();
-        expect(find.text('Watch to open'), findsNothing);
+        expect(find.text('Watch ad to open'), findsNothing);
         expect(
           model.transactions
               .singleWhere((entry) => entry.id == 'crate-ad/verified-crate')

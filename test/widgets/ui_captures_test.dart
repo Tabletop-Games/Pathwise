@@ -294,7 +294,7 @@ Future<void> _screens(
     await tester.ensureVisible(find.text('Stop'));
     await tester.tap(find.text('Stop'));
     await shot('multiplier-stopped');
-    final watch = find.textContaining('Watch ad · +');
+    final watch = find.text('Watch ad');
     rewardAds.available = false;
     await tester.ensureVisible(watch);
     await tester.tap(watch);
@@ -377,7 +377,7 @@ Future<void> _screens(
     await tester.pumpAndSettle();
     await shot('journey-high-level');
     Future<void> jump(String level) async {
-      await tester.tap(find.byTooltip('Jump to level'));
+      await tester.tap(find.byTooltip('Jump to level number'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), level);
       await tester.pump();

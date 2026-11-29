@@ -1,215 +1,250 @@
 # Asset regeneration handoff
 
-Inventory for whoever regenerates Pathwise artwork. It lists what exists, what the UI now asks for, and what must not change. It has no image prompts. Screens request art by meaning through `SemanticAsset` in `lib/ui/art/game_assets.dart`, so a new file replaces a path there (or in the table below) and no screen code changes.
+Inventory for the artwork-regeneration team. It lists every illustration the code asks for, what exists today, what must not change, and where one file still serves more than one place. It has no image prompts.
+
+Sources of truth: `lib/ui/art/game_assets.dart` (`SemanticAsset`, lookup functions, `tipAssetPath`, `boostAssetPath`, `biomeAssetPath`, `tipVisibleVerticalBounds`), `lib/ui/game_art.dart` (`ArtKind`) and the call sites in `lib/views` and `lib/ui`. `lib/ui/art/control_art.dart` defines vector control glyphs only and needs no artwork.
 
 ## Counts
 
 | Measure | Count |
 | --- | --- |
-| Existing non-Journey assets in use, to regenerate | 55 (22 `ui`, 10 `resources`, 19 `tips`, 4 `biomes`) |
-| `SemanticAsset` registry entries | 72 |
-| Registry entries backed by an existing file | 48, mapping to 32 distinct files (all of `ui` and `resources`) |
-| Placeholder-backed registry entries (resolve to `assets/placeholders/transparent.png`) | 24 |
-| Newly required semantic assets added in the second refinement pass | 18 |
-| Newly required semantic assets added earlier | 6 (`momentum`, `researchMomentum`, four mechanic emblems) |
-| Journey assets, untouched | 20 |
+| `SemanticAsset` entries | 66 |
+| Entries that resolve to an existing file | 30 |
+| Entries that resolve to the shared transparent placeholder (`isPlaceholder`), each a NEW required asset | 36 |
+| Distinct existing files behind the 30 existing entries | 30 (28 to regenerate, 2 Journey chests to preserve). No two entries share a file. |
+| Distinct existing non-Journey files in use, to regenerate | 52 (28 from `SemanticAsset` + `ui/compass.webp` via `ArtKind.levels` + 19 tips + 4 biomes) |
+| Distinct non-Journey files in use but not behind any `SemanticAsset` | 24 (19 tips and 4 biomes through `tipAssetPath` and `biomeAssetPath`, plus `ui/compass.webp`) |
+| Files to preserve unchanged | 22 (20 in `assets/art/journey/` + `chest_closed.webp` and `chest_open.webp`) |
+| Art files on disk | 74 (52 to regenerate + 22 to preserve), plus `assets/placeholders/transparent.png`. None is unused. |
+| `SemanticAsset` entries no screen reads yet | 9 (listed at the end) |
 
-Registry entries that share a file today (for example `achievementStreak` and `streakFlame` both use `flame.webp`) are listed per ID in the registry tables. Giving them distinct art later only needs a path change in the enum.
+The 36 placeholder entries are 13 research items, 14 native achievement groups and tiers, 4 board mechanic emblems, 3 store products (`pathTipsForever`, `completeCosmetics`, `completePremium`), `momentum` and `boostsNavigation`.
 
-## Defaults and conventions
+## Conventions
 
-- Format: WebP for existing files. Keep the same format and the same path unless a row says otherwise (regenerate in place).
-- Aspect ratio 1:1 and source size 192x192 for every `ui`, `resources` and `tips` file. Biomes are 2:1 at 640x320.
-- Transparency required: yes for `ui`, `resources` and `tips` (no background, soft edge on transparent). No for `biomes` (full-bleed).
-- Must preserve unchanged: no, for every asset in this file. Only `assets/art/journey/*` must stay unchanged.
-- Display sizes are logical pixels as used in code today (`SemanticAssetImage(size:)`, `GameArt(size:)`). Art is shown square with `BoxFit.contain`.
-- Placeholder column: `none` means the ID already has its own file. `transparent` means the ID resolves to `assets/placeholders/transparent.png` and the screen draws a vector fallback.
-- Small gameplay variant: only needed where art is drawn on the board or at 24px or less. Marked in the last column.
+- Paths in the tables are relative to `assets/art/`. "same" means regenerate in place under the same name and format.
+- Every file is 1:1 at 192x192 WebP with a transparent background, except biomes (2:1, 640x320, full-bleed, no transparency).
+- Sizes are logical pixels read from the call sites. The art is drawn square with `BoxFit.contain`.
+- Placeholder `transparent` means the entry resolves to `assets/placeholders/transparent.png` (1x1), so the slot is blank until art exists. Every such entry is a NEW asset: there is no source file, and the Final path column names the file to create. `none` means the entry already has its own file.
+- Small variant "yes" means the art is drawn at 24 px or less somewhere, so it needs a simplified version that reads at that size.
+- Action values: `regenerate` (replace the existing file), `new` (create the file named in Final path), `PRESERVE` (do not touch).
+- Replacing a file in place needs no code change. A new file needs only the path in the `SemanticAsset` enum to change.
 
-## UI art (`assets/art/ui`), 22 files, existing, regenerate
+## Preserve unchanged (Journey)
 
-| Semantic ID | Current source and final path | Placeholder | Feature and screen | Meaning | Must differ from | Display size | Gameplay variant |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `streakFlame`, `achievementStreak` | `assets/art/ui/flame.webp` | none | Streak screen, Daily result, Home, Achievements | Daily play streak | `momentum` (reward), `boost` (bolt) | 84, 40, 20 | No |
-| `freeze` | `assets/art/ui/freeze.webp` | none | Streak screen, weekly row, Daily result | Streak Freeze that protects a missed day | `streakFlame`, `lock` | 40, 24 | No |
-| `dailyChallenge`, `researchFortune` | `assets/art/ui/daily.webp` | none | Home Daily card, Streak, Research | Calendar of the Daily puzzle | `timeAttack` | 28 to 56 | No |
-| `timeAttack`, `achievementTime`, `researchEfficiency` | `assets/art/ui/timer.webp` | none | Home Time Attack card, Time Attack and results, Achievements | Countdown clock for timed play | `dailyChallenge` | 28 to 56 | No |
-| `fortuneWheel` | `assets/art/ui/wheel_ticket.webp` | none | Home Fortune card, Fortune Wheel | Free spin ticket for the wheel | `supplyCrate`, `mysteryDiscovery` | 40 to 72 | No |
-| `videoReward` | `assets/art/ui/video_reward.webp` | none | Every "watch" button (Store, Fortune, crates, hints, boosts) | Rewarded video | `check` | 22 | Yes, 16 to 22 px legible |
-| `mysteryDiscovery` | `assets/art/ui/gift.webp` | none | Store Discovery, reward dialogs | Surprise reward | `supplyCrate`, `treasureClosed` | 28 to 56 | No |
-| `achievementProgress`, `researchScout` | `assets/art/ui/compass.webp` | none | Home Journey card, Achievements, Research | Journey and level progress | `achievementTrophy` | 28 to 56 | No |
-| `achievementSkill`, `researchGolden`, `check` | `assets/art/ui/check.webp` | none | Skill achievements, Research, completion marks | Verified or completed | `lock` | 20 to 28 | Yes, 20 px |
-| `achievementCollection`, `themesForever` | `assets/art/ui/themes_forever.webp` | none | Achievements, Store Themes Forever offer | Theme and tip collection | `premium` | 40 to 56 | No |
-| `achievementResearch` | `assets/art/ui/research.webp` | none | Research tab, Achievements | Research lab | `researchTuning` | 28 to 40 | No |
-| `achievementTrophy` | `assets/art/ui/trophy.webp` | none | Results, Milestones, Streak, Settings | Trophy for high achievements and records | `researchMastery` | 28 to 56 | No |
-| `researchMastery` | `assets/art/ui/achievement.webp` | none | Research, Achievements | Medal for mastery and badges | `achievementTrophy` | 28 to 40 | No |
-| `researchTuning`, `boostGeneric` | `assets/art/ui/boost.webp` | none | Boosts tab, Research, active strip | Generic energy bolt | `boostQuickCharge` and the other boost art | 16 to 40 | No |
-| `boostQuickCharge` | `assets/art/ui/boost_2x_fast.webp` | none | Boosts tab, Store, Puzzle HUD | 2x coins for 5 minutes | `boostEndurance` | 34 to 42 | No |
-| `boostEndurance` | `assets/art/ui/boost_2x_long.webp` | none | Boosts tab | 2x coins for 15 minutes | `boostQuickCharge` | 34 to 42 | No |
-| `boostPowerSurge` | `assets/art/ui/boost_3x.webp` | none | Boosts tab | 3x coins for 5 minutes | 2x and 4x art | 34 to 42 | No |
-| `boostRoyalRush` | `assets/art/ui/boost_4x.webp` | none | Boosts tab | 4x coins for 3 minutes | 3x art | 34 to 42 | No |
-| `premium` | `assets/art/ui/premium.webp` | none | Store Premium card | Premium upgrade crown | `themesForever`, `removeAds` | 48 to 72 | No |
-| `removeAds` | `assets/art/ui/remove_ads.webp` | none | Store Remove Ads card | Ad-free play | `premium` | 48 to 72 | No |
-| `store`, `researchProcurement` | `assets/art/ui/store.webp` | none | Home Store entry, Store header, Research | Shop | `supplyCrate` | 28 to 56 | No |
-| `lock` | `assets/art/ui/lock.webp` | none | Locked cards, themes, achievements | Locked content | `freeze`, `check` | 16 to 28 | Yes, 16 px |
+Do not edit, rename or regenerate these 22 files. They are referenced by `journey_landscape.dart`, `campaign_journey_view.dart`, `GameAssetCache` or the Home Journey preload. No placeholder, small variant or new version applies.
 
-## Resource art (`assets/art/resources`), 10 files, existing, regenerate
-
-| Semantic ID | Current source and final path | Placeholder | Feature and screen | Meaning | Must differ from | Display size | Gameplay variant |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `coin`, `researchMagnet` | `assets/art/resources/coin.webp` | none | Every coin balance chip, Fortune prizes, results, falling coins | One coin | `coinPackStarter` and other stacks | 16 to 40 | Yes, 16 to 18 px (balance chip), also preloaded at 96 px for the board |
-| `coinPackStarter`, `researchSavings` | `assets/art/resources/coin_stack_1.webp` | none | Store 500 coin pack, Research | Smallest coin pack | Stacks 2 to 5, ascending size | 48 to 72 | No |
-| `coinPackBronze` | `assets/art/resources/coin_stack_2.webp` | none | Store 1250 coin pack, Research list | Second coin pack | Stacks 1 and 3 | 48 to 72 | No |
-| `coinPackSilver`, `researchSpecialist` | `assets/art/resources/coin_stack_3.webp` | none | Store 3000 coin pack | Third coin pack | Stacks 2 and 4 | 48 to 72 | No |
-| `coinPackGold` | `assets/art/resources/coin_stack_4.webp` | none | Store 7500 coin pack | Fourth coin pack | Stacks 3 and 5 | 48 to 72 | No |
-| `coinPackDiamond` | `assets/art/resources/coin_stack_5.webp` | none | Store 18000 coin pack | Largest coin pack | Stack 4 | 48 to 72 | No |
-| `hint` | `assets/art/resources/hint.webp` | none | Puzzle hint button, Store, rewards | A hint charge | `check`, `mysteryDiscovery` | 24 to 56 | Yes, 24 px on the hint button |
-| `supplyCrate`, `achievementSupply`, `researchHunter` | `assets/art/resources/crate.webp` | none | Falling crate, Research, Achievements, Supplies | Supply crate | `treasureClosed` | 40 to 80 | No |
-| `treasureClosed` | `assets/art/resources/chest_closed.webp` | none | Journey chapter treasure, claim dialogs | Unclaimed chapter treasure | `supplyCrate`, `treasureOpen` | 40 to 96 | No |
-| `treasureOpen`, `researchCollector` | `assets/art/resources/chest_open.webp` | none | Treasure claimed, reward dialogs | Claimed treasure | `treasureClosed` | 40 to 96 | No |
-
-## Path tips (`assets/art/tips`), 19 files, existing, regenerate
-
-Tips are the equippable path markers. Each file is used in two ways: a catalogue and preview image (`TipArtwork`, 40 to 72 px, in Store, Settings, Home hero) and the live marker on the board (`tip_art.dart` painter).
-
-- Source path and final path: `assets/art/tips/<id>.webp`, IDs `bee cat classic crystal dog dragon flame fox frog ghost panda penguin phoenix rabbit robot rocket star turtle ufo`.
-- Placeholder: none. A missing file already falls back to a vector painter.
-- Aspect ratio 1:1 at 192x192, transparent background required.
-- Meaning: the animal, object or creature the player equips as their route marker. `classic` is the default plain marker.
-- Must differ from: each other by silhouette, since they are shown as a single flat shape at about 20 to 32 px on the board and as a concealed single-colour silhouette (`BlendMode.srcIn`) in the Store before they are discovered. Silhouettes must stay readable as one colour.
-- Small gameplay variant: yes. Required at board scale, 20 to 32 px, with a thicker outline and less internal detail than the 72 px catalogue art.
-- Anchor: the visible art must be centred horizontally and fill the canvas vertically within the bounds recorded in `tipVisibleVerticalBounds` (`lib/ui/art/game_assets.dart`), for example `classic` 0.040 to 0.960, `bee` 0.010 to 0.990, `dog` 0.135 to 0.865. Discovery reveals the tip bottom to top using those numbers, so new art must keep the same vertical extent or the table must be updated with it.
-- Extra uses outside the catalogue: `rabbit.webp` appears as a Play Games sign-in fallback in `play_games_view.dart`, and `crystal.webp` represents the Collector achievement in `settings_view.dart`.
-
-## Biomes (`assets/art/biomes`), 4 files, existing, regenerate
-
-| Semantic ID | Current source and final path | Placeholder | Feature and screen | Meaning | Must differ from | Display size | Gameplay variant |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Ocean biome (`BiomeKind.ocean`) | `assets/art/biomes/ocean.webp` | none | Home hero card, Settings theme preview | Water environment for 6 themes | Other biomes by dominant hue | Card width x about 160, 2:1 source 640x320 | No |
-| Forest biome (`BiomeKind.forest`) | `assets/art/biomes/forest.webp` | none | Same | Woodland environment for 4 themes | Same | Same | No |
-| Winter biome (`BiomeKind.winter`) | `assets/art/biomes/winter.webp` | none | Same | Snow environment for 6 themes | Same | Same | No |
-| Desert biome (`BiomeKind.desert`) | `assets/art/biomes/desert.webp` | none | Same | Sand environment for 7 themes | Same | Same | No |
-
-Biome art sits under a text scrim on the left, so keep the left third low in detail. Transparency is not required.
-
-## New semantic assets (no art yet), 24
-
-All 24 currently resolve to `assets/placeholders/transparent.png` and show a vector fallback. Create them as new files and change only the enum path.
-
-| Semantic ID | Current source | Intended final path | Placeholder | Feature and screen | Meaning | Must differ from | Aspect, transparency | Display size | Gameplay variant |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `momentum` | none | `assets/art/ui/momentum.webp` | transparent | Not yet shown by a screen; reserved for reward rows | Momentum, bonus coins on every fifth first clear | `streakFlame` (daily streak) and `boost` bolt | 1:1, 192x192, yes | 24 to 40 | No |
-| `researchMomentum` | none | `assets/art/ui/research_momentum.webp` | transparent | Research tab | Momentum research item | `momentum` (reward) and `researchTuning` | 1:1, 192x192, yes | 28 to 40 | No |
-| `mechanicWalls` | none | `assets/art/ui/mechanic_walls.webp` | transparent | Mechanic tutorial view | Walls block connections between tiles | The other three mechanics | 1:1, 192x192, yes | 40 to 72 | No |
-| `mechanicIce` | none | `assets/art/ui/mechanic_ice.webp` | transparent | Same | Ice carries the path straight ahead until a normal tile | Walls, gate, portal | 1:1, 192x192, yes | 40 to 72 | No |
-| `mechanicGate` | none | `assets/art/ui/mechanic_gate.webp` | transparent | Same | Key and gate: a gate opens after its key tile is visited | Walls, ice, portal | 1:1, 192x192, yes | 40 to 72 | No |
-| `mechanicPortal` | none | `assets/art/ui/mechanic_portal.webp` | transparent | Same | Portal that links two tiles | Walls, ice, gate | 1:1, 192x192, yes | 40 to 72 | No |
-
-### Added in the second refinement pass (18)
-
-Same conventions as above: 1:1, 192x192, transparent, WebP under `assets/art/ui/`, regenerate: new file, new: yes, must preserve unchanged: no. The screen draws a vector icon until the file exists.
-
-| Semantic ID | Current source | Intended final path | Placeholder | Feature and screen | Meaning | Must differ from | Display size |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `boostsNavigation` | none | `assets/art/ui/boosts_nav.webp` | transparent | Home Boosts tile, empty inventory panel | The Boosts area as a whole | Every single boost (`boostQuickCharge` and others) and `researchTuning` | 30, 72 |
-| `achievementCampaign` | none | `assets/art/ui/achievement_campaign.webp` | transparent | Achievements, puzzles solved | Solving campaign and Daily puzzles | `achievementProgress` (Journey compass) | 40 |
-| `achievementStarTier1` | none | `assets/art/ui/achievement_star_1.webp` | transparent | Achievements, three-star mastery up to 20 levels | Early star mastery | Tiers 2 and 3 | 40 |
-| `achievementStarTier2` | none | `assets/art/ui/achievement_star_2.webp` | transparent | Same, 21 to 1,000 levels | Mid star mastery | Tiers 1 and 3 | 40 |
-| `achievementStarTier3` | none | `assets/art/ui/achievement_star_3.webp` | transparent | Same, above 1,000 levels | Top star mastery | Tiers 1 and 2 | 40 |
-| `achievementHintFree` | none | `assets/art/ui/achievement_hint_free.webp` | transparent | Achievements, solves without hints | Solving without hints | `hint` | 40 |
-| `achievementPrecision` | none | `assets/art/ui/achievement_precision.webp` | transparent | Achievements, first-try solves | Solving on the first attempt | `achievementHintFree` | 40 |
-| `achievementDaily` | none | `assets/art/ui/achievement_daily.webp` | transparent | Achievements, Daily counts below 30 | Playing the Daily Challenge | `achievementStreak` (flame) | 40 |
-| `achievementTimeAttackFirst` | none | `assets/art/ui/achievement_attack_first.webp` | transparent | Achievements, finish a Time Attack run | First Time Attack run | Score tiers | 40 |
-| `achievementTimeAttackTier1` | none | `assets/art/ui/achievement_attack_1.webp` | transparent | Achievements, Time Attack score up to 300 | Quick Draw tier | Tiers 2 and 3 | 40 |
-| `achievementTimeAttackTier2` | none | `assets/art/ui/achievement_attack_2.webp` | transparent | Same, score up to 600 | Speed Solver tier | Tiers 1 and 3 | 40 |
-| `achievementTimeAttackTier3` | none | `assets/art/ui/achievement_attack_3.webp` | transparent | Same, score above 600 | Time Lord tier | Tiers 1 and 2 | 40 |
-| `achievementThemes` | none | `assets/art/ui/achievement_themes.webp` | transparent | Achievements, theme collection | Owning themes | `themesForever` | 40 |
-| `achievementPathTips` | none | `assets/art/ui/achievement_path_tips.webp` | transparent | Achievements, path tip collection | Owning path tips | `pathTipsForever` | 40 |
-| `achievementCrates` | none | `assets/art/ui/achievement_crates.webp` | transparent | Achievements, Legendary crates | Collecting Legendary supply crates | `supplyCrate` | 40 |
-| `pathTipsForever` | none | `assets/art/ui/path_tips_forever.webp` | transparent | Store Premium tab | Every current and future path tip | `themesForever`, `completeCosmetics` | 40, 48 |
-| `completeCosmetics` | none | `assets/art/ui/complete_cosmetics.webp` | transparent | Store Premium tab | Every theme and every path tip | `themesForever`, `pathTipsForever`, `completePremium` | 40 |
-| `completePremium` | none | `assets/art/ui/complete_premium.webp` | transparent | Store Premium tab, featured card | Every cosmetic and no banner or exit ads | `premium`, `completeCosmetics` | 48 |
-
-`achievementDaily` and `achievementStreak` are used by the Daily achievements (target below 30 and 30 or more). Daily and streak achievements must read differently.
-
-New files under `assets/art/ui/` are covered by the existing `assets/art/ui/` entry in `pubspec.yaml`. "Must preserve unchanged": no.
-
-## Registry entries that share a file
-
-These IDs are distinct meanings drawn from one file today. Distinct art is optional and improves clarity.
-
-| Shared file | IDs |
+| Files | Notes |
 | --- | --- |
-| `flame.webp` | `streakFlame`, `achievementStreak` |
-| `timer.webp` | `timeAttack`, `achievementTime`, `researchEfficiency` |
-| `check.webp` | `check`, `achievementSkill`, `researchGolden` |
-| `compass.webp` | `achievementProgress`, `researchScout` |
-| `coin.webp` | `coin`, `researchMagnet` |
-| `crate.webp` | `supplyCrate`, `achievementSupply`, `researchHunter` |
-| `chest_open.webp` | `treasureOpen`, `researchCollector` |
-| `coin_stack_1.webp` | `coinPackStarter`, `researchSavings` |
-| `coin_stack_3.webp` | `coinPackSilver`, `researchSpecialist` |
-| `themes_forever.webp` | `achievementCollection`, `themesForever` |
-| `daily.webp` | `dailyChallenge`, `researchFortune` |
-| `store.webp` | `store`, `researchProcurement` |
-| `boost.webp` | `researchTuning`, `boostGeneric` |
+| `journey/ocean_terrain.webp`, `forest_terrain.webp`, `winter_terrain.webp`, `desert_terrain.webp` | Terrains |
+| `journey/prop_forest_trees.png`, `prop_forest_rocks.webp`, `prop_winter_pine.webp`, `prop_winter_ice.webp`, `prop_ocean_palm.webp`, `prop_desert_cactus.webp`, `prop_signpost.webp` | Props |
+| `journey/iso_platform_completed.png`, `iso_platform_current.png`, `iso_platform_locked.png`, `iso_pedestal.png`, `iso_ruin_terrace.png`, `iso_ocean_cove.png`, `iso_forest_grove.png`, `iso_winter_glacier.png`, `iso_desert_mesa.png` | Isometric platforms and scenery |
+| `resources/chest_closed.webp`, `resources/chest_open.webp` | Chapter treasure. Drawn by `campaign_journey_view.dart` through `ArtKind.treasure` and `ArtKind.treasureOpen`, so they count as Journey art. Also shown on Home (pending treasure banner, 32) and in the chapter reward dialog (74). |
 
-## Expanded inventory by feature
+## Semantic registry (66 entries)
 
-Everything below is covered by the tables above. It restates the semantic IDs by feature so an artist can find every slot a screen asks for. "Existing" means the registry points at a bundled file. "Placeholder" means it resolves to `assets/placeholders/transparent.png`.
+### Streaks, daily play, rewards and supplies (13)
 
-### Research items (13, one ID each)
+| ID | Source now | Final path | Action | Placeholder | Screens and features | Size | Meaning | Must differ from | Aspect, alpha | Small variant |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `streakFlame` | `ui/flame.webp` | same | regenerate | none | Streak screen hero; Daily celebration; Home streak chip and recovery card (via `ArtKind.flame`) | 84; 80; 20, 44 | Daily play streak | `momentum`, `researchMomentum`, the Flame path tip (`tips/flame.webp`), bolt art (`boostGeneric`) | 1:1, yes | Yes, 20 px |
+| `momentum` | none | `ui/momentum.webp` | new | transparent | No screen reads it yet | 24 to 40 (planned) | Bonus coins on every fifth first campaign clear | `streakFlame`, `boostGeneric`, `researchMomentum` | 1:1, yes | No |
+| `freeze` | `ui/freeze.webp` | same | regenerate | none | Streak screen freeze card; weekly streak row (frozen day); Daily celebration when the streak is saved | 44; 22; 80 | Streak Freeze that protects a missed day | `streakFlame`, `lock` | 1:1, yes | Yes, 22 px |
+| `dailyChallenge` | `ui/daily.webp` | same | regenerate | none | ID unused. Same file is drawn through `ArtKind.calendar` (see ArtKind table) | 22 to 74 | Daily Challenge calendar emblem | `fortuneWheel`, `researchFortune`, `timeAttack` | 1:1, yes | Yes, 22 px |
+| `timeAttack` | `ui/timer.webp` | same | regenerate | none | Home Time Attack setup sheet; Time Attack results; also `ArtKind.timer` on Home card, restart dialog, Statistics | 48; 64; 22 to 56 | Time Attack mode clock | `boostEndurance` (hourglass-style long boost), `researchEfficiency`, `dailyChallenge` | 1:1, yes | Yes, 22 px |
+| `fortuneWheel` | `ui/wheel_ticket.webp` | same | regenerate | none | ID unused. File is loaded by path for the Home Fortune Wheel card and the wheel hub in the Fortune Wheel screen | 30; 36 | Free spin ticket for the Fortune Wheel | `supplyCrate`, `mysteryDiscovery`, `dailyChallenge`, `researchFortune` | 1:1, yes | No |
+| `supplyCrate` | `resources/crate.webp` | same | regenerate | none | Flying supply crate overlay; Supply crate dialog | 52; 84 | Collectible supply crate | `treasureClosed` (Journey chapter treasure), `achievementCrates`, `mysteryDiscovery` | 1:1, yes | No |
+| `treasureClosed` | `resources/chest_closed.webp` | same | PRESERVE | none | ID unused. File is drawn through `ArtKind.treasure`: Journey map, Home pending treasure banner, chapter reward dialog | 32 to 74 | Unclaimed chapter treasure | `supplyCrate`, `treasureOpen` | 1:1, yes | No |
+| `treasureOpen` | `resources/chest_open.webp` | same | PRESERVE | none | ID unused. File is drawn through `ArtKind.treasureOpen`: Journey map, chapter reward dialog | 32 to 74 | Claimed chapter treasure | `treasureClosed`, `researchCollector` | 1:1, yes | No |
+| `hint` | `resources/hint.webp` | same | regenerate | none | Get a hint dialog; also `ArtKind.hint` on Home hint chip, chapter reward chip, cloud save conflict dialog | 64; 20, 18, 16 | A hint charge | `check`, `mysteryDiscovery` | 1:1, yes | Yes, 16 px |
+| `coin` | `resources/coin.webp` | same | regenerate | none | Store free coins card; Streak screen reward; level and Time Attack result stat card; default of `CurrencyBalance`; also `CoinMark` and `ArtKind.coin` for every price and balance; painted on Fortune Wheel segments; decoded at 96 px by `GameAssetCache.preloadAll` | 48; 40; 26; 18; 14 to 34; about 30 | One coin | The coin pack stacks | 1:1, yes | Yes, 14 to 18 px |
+| `videoReward` | `ui/video_reward.webp` | same | regenerate | none | Every rewarded-video button (`GameButtonVariant.rewarded`) | 22 | Watch a reward video | `check` | 1:1, yes | Yes, 22 px |
+| `mysteryDiscovery` | `ui/gift.webp` | same | regenerate | none | ID unused. File is drawn only by `ArtKind.gift` in the final stage of `ProgressPips`, which no screen enables today | 26 | Surprise reward | `supplyCrate`, `treasureClosed`, `fortuneWheel` | 1:1, yes | No |
 
-Shown at 38 px in the Research lab. Each ID is distinct even where two share a file today.
+### Achievements (16)
 
-| Semantic ID | Existing file | Placeholder | Regenerate | New |
+The Achievements screen (`play_games_view.dart`, row art 44 px) calls `semanticAssetForNativeAchievement`, the only achievement lookup. `achievementTrophy` is also used directly as the generic emblem. Daily achievements of every target map to `achievementDaily`.
+
+| ID | Source now | Final path | Action | Placeholder | Screens and features | Size | Meaning | Must differ from | Aspect, alpha | Small variant |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `achievementTrophy` | `ui/trophy.webp` | same | regenerate | none | New-achievement banner on level, Daily and Time Attack results; Home Time Attack setup (best score); Settings Achievements row and summary; Streak best-streak chip; also `ArtKind.trophy` on Home Achievements tile, share celebration, cloud save chip | 44; 22; 28, 40; 16; 34, 38, 16 | Trophy for achievements and records | `researchMastery`, `achievementCampaign` | 1:1, yes | Yes, 16 px |
+| `achievementResearch` | `ui/research.webp` | same | regenerate | none | Achievements, Research group (3 items); file also drawn through `ArtKind.research` on the Home Research tile (30) | 44; 30 | Research lab | `researchTuning` | 1:1, yes | No |
+| `achievementCampaign` | none | `ui/achievement_campaign.webp` | new | transparent | Achievements, Campaign group (puzzles solved: 1 to 1,000,000) | 44 | Solving campaign and Daily puzzles | `achievementTrophy` | 1:1, yes | No |
+| `achievementStarTier1` | none | `ui/achievement_star_1.webp` | new | transparent | Achievements, Stars group, target 20 or less (5, 10, 20 levels) | 44 | Early three-star mastery | Tiers 2 and 3, `tips/star.webp`, campaign rating star (vector `RatingStar`) | 1:1, yes | No |
+| `achievementStarTier2` | none | `ui/achievement_star_2.webp` | new | transparent | Same, target 21 to 1,000 (50, 100, 500, 1,000) | 44 | Mid three-star mastery | Tiers 1 and 3 | 1:1, yes | No |
+| `achievementStarTier3` | none | `ui/achievement_star_3.webp` | new | transparent | Same, target above 1,000 (5,000 to 1,000,000) | 44 | Top three-star mastery | Tiers 1 and 2 | 1:1, yes | No |
+| `achievementHintFree` | none | `ui/achievement_hint_free.webp` | new | transparent | Achievements, Hint-free group (1 to 1,000,000 solves) | 44 | Solving without hints | `hint`, `achievementPrecision` | 1:1, yes | No |
+| `achievementPrecision` | none | `ui/achievement_precision.webp` | new | transparent | Achievements, Precision group (first-try solves) | 44 | Solving on the first try without Clear or hints | `achievementHintFree` | 1:1, yes | No |
+| `achievementDaily` | none | `ui/achievement_daily.webp` | new | transparent | Achievements, Daily group, every target | 44 | Playing the Daily Challenge | `streakFlame`, `dailyChallenge` | 1:1, yes | No |
+| `achievementTimeAttackFirst` | none | `ui/achievement_attack_first.webp` | new | transparent | Achievements, Time Attack group, "Against the Clock" | 44 | First finished Time Attack session | Score tiers, `timeAttack` | 1:1, yes | No |
+| `achievementTimeAttackTier1` | none | `ui/achievement_attack_1.webp` | new | transparent | Same, score target 300 or less (Quick Draw) | 44 | Time Attack score tier 1 | Tiers 2 and 3 | 1:1, yes | No |
+| `achievementTimeAttackTier2` | none | `ui/achievement_attack_2.webp` | new | transparent | Same, target 301 to 600 (Speed Solver) | 44 | Time Attack score tier 2 | Tiers 1 and 3 | 1:1, yes | No |
+| `achievementTimeAttackTier3` | none | `ui/achievement_attack_3.webp` | new | transparent | Same, target above 600 (Time Lord, 1,000) | 44 | Time Attack score tier 3 | Tiers 1 and 2 | 1:1, yes | No |
+| `achievementThemes` | none | `ui/achievement_themes.webp` | new | transparent | Achievements, Collection group (5 and 15 themes) | 44 | Unlocking themes | `themesForever`, `achievementPathTips` | 1:1, yes | No |
+| `achievementPathTips` | none | `ui/achievement_path_tips.webp` | new | transparent | Achievements, Collection group (1 to 18 path tips) | 44 | Collecting path tips | `pathTipsForever`, `achievementThemes` | 1:1, yes | No |
+| `achievementCrates` | none | `ui/achievement_crates.webp` | new | transparent | Achievements, Supplies group (Legendary crates, 1 to 25) | 44 | Collecting Legendary supply crates | `supplyCrate` | 1:1, yes | No |
+
+### Research items (13)
+
+All 13 resolve to the transparent placeholder (`assets/placeholders/transparent.png`) and are NEW assets with no source file. Each is its own concept and must not borrow another feature's art. The Research list (`progression_view.dart`) draws a 44 px slot, 1:1, transparent, small variant no. Until art exists it shows a 32 px Flutter `Icon` from `_researchIcon`, a different glyph for each of the 13 items.
+
+| ID | Source now | Final path | Action | Placeholder | Stopgap icon | Meaning (Research item) | Must differ from |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `researchMagnet` | none | `ui/research_magnet.webp` | new | transparent | `Icons.paid_outlined` | Coin Magnet: more level coins | `coin` |
+| `researchGolden` | none | `ui/research_golden.webp` | new | transparent | `Icons.route_outlined` | Golden Route: hint-free clear coins | `check` |
+| `researchFortune` | none | `ui/research_fortune.webp` | new | transparent | `Icons.event_available_outlined` | Daily Fortune: Daily clear coins | `dailyChallenge`, `fortuneWheel` |
+| `researchMastery` | none | `ui/research_mastery.webp` | new | transparent | `Icons.military_tech_outlined` | Milestone Mastery: achievement coins | `achievementTrophy` |
+| `researchHunter` | none | `ui/research_hunter.webp` | new | transparent | `Icons.inventory_2_outlined` | Treasure Hunter: shorter crate interval | `supplyCrate` |
+| `researchCollector` | none | `ui/research_collector.webp` | new | transparent | `Icons.back_hand_outlined` | Crate Collector: extra seconds to catch flying crates | `treasureOpen`, `supplyCrate`, `researchHunter` |
+| `researchEfficiency` | none | `ui/research_efficiency.webp` | new | transparent | `Icons.hourglass_bottom_rounded` | Boost Efficiency: longer boosts | `timeAttack`, `boostEndurance` |
+| `researchSavings` | none | `ui/research_savings.webp` | new | transparent | `Icons.savings_outlined` | Smart Savings: consumable discount | `coinPackStarter` |
+| `researchMomentum` | none | `ui/research_momentum.webp` | new | transparent | `Icons.trending_up_rounded` | Momentum: coins on every fifth first clear | `momentum`, `streakFlame`, `researchTuning` |
+| `researchSpecialist` | none | `ui/research_specialist.webp` | new | transparent | `Icons.calendar_month_outlined` | Daily Specialist: seven-day streak coins | `coinPackSilver`, `streakFlame` |
+| `researchTuning` | none | `ui/research_tuning.webp` | new | transparent | `Icons.tune_rounded` | Boost Tuning: boost duration | `boostGeneric`, the four boost icons |
+| `researchProcurement` | none | `ui/research_procurement.webp` | new | transparent | `Icons.receipt_long_outlined` | Contract Supply: boost price discount | `store` |
+| `researchScout` | none | `ui/research_scout.webp` | new | transparent | `Icons.local_shipping_outlined` | Supply Routes: shorter crate cooldowns | `supplyCrate`, `ui/compass.webp` (Journey tile) |
+
+
+### Boosts (6)
+
+| ID | Source now | Final path | Action | Placeholder | Screens and features | Size | Meaning | Must differ from | Aspect, alpha | Small variant |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `boostQuickCharge` | `ui/boost_2x_fast.webp` | same | regenerate | none | Boosts tab list and active strip (`progression_view.dart`); discovery reveal cards (`journey_rewards.dart`, through `boostAssetPath`) | 44 in a 56 badge; 32 in a 44 badge; 52, 56, 112 | Quick Charge: 2x coins for 5 minutes | `boostEndurance` (same multiplier, shorter duration), `boostPowerSurge` | 1:1, yes | No |
+| `boostEndurance` | `ui/boost_2x_long.webp` | same | regenerate | none | Same | Same | Endurance: 2x coins for 15 minutes | `boostQuickCharge`, `timeAttack` hourglass | 1:1, yes | No |
+| `boostPowerSurge` | `ui/boost_3x.webp` | same | regenerate | none | Same | Same | Power Surge: 3x coins for 5 minutes | 2x and 4x art | 1:1, yes | No |
+| `boostRoyalRush` | `ui/boost_4x.webp` | same | regenerate | none | Same | Same | Royal Rush: 4x coins for 3 minutes | `boostPowerSurge`, `premium` (Premium crown) | 1:1, yes | No |
+| `boostGeneric` | `ui/boost.webp` | same | regenerate | none | ID unused; the Boosts-tab fallback is a vector bolt | none | Generic energy bolt | The four boost icons, `boostsNavigation` | 1:1, yes | No |
+| `boostsNavigation` | none | `ui/boosts_nav.webp` | new | transparent | Home Boosts tile (shortcut to the Boosts tab) | 30 | The Boosts area as a whole | Every single boost icon, `boostGeneric`, `researchTuning` | 1:1, yes | No |
+
+### Store, coin packs and permanent products (12)
+
+The six permanent products are Remove Ads, Themes Forever, Path Tips Forever, Complete Cosmetics, Premium and Complete Premium. Store is `store_view.dart`.
+
+| ID | Source now | Final path | Action | Placeholder | Screens and features | Size | Meaning | Must differ from | Aspect, alpha | Small variant |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `coinPackStarter` | `resources/coin_stack_1.webp` | same | regenerate | none | Store Coins tab, `pathwise_coins_500` tile | 56 (48 when wide) | Smallest coin pack | Stacks 2 to 5 (ascending size), `researchSavings` | 1:1, yes | No |
+| `coinPackBronze` | `resources/coin_stack_2.webp` | same | regenerate | none | Store `pathwise_coins_1250` tile; "Not enough coins" dialog (`ArtKind.coinStack2`, 64) | 56 (48); 64 | Second coin pack | Stacks 1 and 3 | 1:1, yes | No |
+| `coinPackSilver` | `resources/coin_stack_3.webp` | same | regenerate | none | Store `pathwise_coins_3000` tile; discovery cards for coin rewards (`ArtKind.coinStack3`, default 40) | 56 (48); 40 | Third coin pack | Stacks 2 and 4, `researchSpecialist` | 1:1, yes | No |
+| `coinPackGold` | `resources/coin_stack_4.webp` | same | regenerate | none | Store `pathwise_coins_7500` tile | 56 (48) | Fourth coin pack | Stacks 3 and 5 | 1:1, yes | No |
+| `coinPackDiamond` | `resources/coin_stack_5.webp` | same | regenerate | none | Store `pathwise_coins_18000` tile | 56 (48) | Largest coin pack | Stack 4 | 1:1, yes | No |
+| `removeAds` | `ui/remove_ads.webp` | same | regenerate | none | Store Premium tab, Single upgrades row | 36 | Remove Ads: no banner or exit ads | `premium`, `completePremium` | 1:1, yes | No |
+| `themesForever` | `ui/themes_forever.webp` | same | regenerate | none | Store Premium tab, Single upgrades row; `ArtKind.brush` on Statistics "Collection" | 36; 22 | Themes Forever: every current and future theme | `pathTipsForever`, `completeCosmetics`, `achievementThemes` | 1:1, yes | Yes, 22 px |
+| `pathTipsForever` | none | `ui/path_tips_forever.webp` | new | transparent | Store Premium tab, Single upgrades row | 36 | Path Tips Forever: every current and future path tip | `themesForever`, `completeCosmetics`, `achievementPathTips` | 1:1, yes | No |
+| `completeCosmetics` | none | `ui/complete_cosmetics.webp` | new | transparent | Store Premium tab, Bundles row | 36 | Complete Cosmetics: every theme and path tip | `themesForever`, `pathTipsForever`, `completePremium` | 1:1, yes | No |
+| `premium` | `ui/premium.webp` | same | regenerate | none | Store Premium tab, Bundles row | 36 | Premium: every theme, no banner or exit ads, one-time bonus coins | `completePremium`, `boostRoyalRush` (crown), `themesForever`, `removeAds` | 1:1, yes | No |
+| `completePremium` | none | `ui/complete_premium.webp` | new | transparent | Store Premium tab, featured hero card | 64 | Complete Premium: every cosmetic and no banner or exit ads | `premium`, `completeCosmetics` | 1:1, yes | No |
+| `store` | `ui/store.webp` | same | regenerate | none | ID unused. File is drawn through `ArtKind.store` on the Home Store card (34) | 34 | Shop | `supplyCrate`, `researchProcurement` | 1:1, yes | No |
+
+### Board mechanic emblems (4) and misc (2)
+
+| ID | Source now | Final path | Action | Placeholder | Screens and features | Size | Meaning | Must differ from | Aspect, alpha | Small variant |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `mechanicWalls` | none | `ui/mechanic_walls.webp` | new | transparent | "How to play" mechanic list (`level_one_demo.dart`); mechanic tutorial header | 28; 40 | Walls block moves between tiles | Ice, gate, portal | 1:1, yes | Yes, 28 px |
+| `mechanicIce` | none | `ui/mechanic_ice.webp` | new | transparent | Same | 28; 40 | Ice carries the path straight on until a normal tile | Walls, gate, portal | 1:1, yes | Yes, 28 px |
+| `mechanicGate` | none | `ui/mechanic_gate.webp` | new | transparent | Same | 28; 40 | Key and gate: the gate opens once its key tile is visited | Walls, ice, portal | 1:1, yes | Yes, 28 px |
+| `mechanicPortal` | none | `ui/mechanic_portal.webp` | new | transparent | Same | 28; 40 | Portal linking two tiles | Walls, ice, gate | 1:1, yes | Yes, 28 px |
+| `lock` | `ui/lock.webp` | same | regenerate | none | ID unused; `ArtKind.lock` is also unused. The file is never drawn today | none | Locked content | `freeze`, `check` | 1:1, yes | Yes, 16 px (intended) |
+| `check` | `ui/check.webp` | same | regenerate | none | Unlocked achievement banner; Store state badge | 28; 16 | Done or verified | `lock`, `videoReward`, `researchGolden` | 1:1, yes | Yes, 16 px |
+
+## ArtKind illustrations (`GameArt`)
+
+`ArtKind` is a second path into the same files. Each row reuses the file, action (`regenerate`, or `PRESERVE` for the chests), placeholder (`none`), aspect and alpha (1:1, yes) of its registry twin, and needs no extra art. `levels` has no twin: `ui/compass.webp` is the only file in use that is neither behind a `SemanticAsset` nor a tip or biome, so this row is its regeneration entry. Only the places and sizes are new information.
+
+| ArtKind | File | Registry twin | Screens and sizes | Small variant |
 | --- | --- | --- | --- | --- |
-| `researchMagnet` | `assets/art/resources/coin.webp` | no | yes | no |
-| `researchGolden` | `assets/art/ui/check.webp` | no | yes | no |
-| `researchFortune` | `assets/art/ui/daily.webp` | no | yes | no |
-| `researchMastery` | `assets/art/ui/achievement.webp` | no | yes | no |
-| `researchHunter` | `assets/art/resources/crate.webp` | no | yes | no |
-| `researchCollector` | `assets/art/resources/chest_open.webp` | no | yes | no |
-| `researchEfficiency` | `assets/art/ui/timer.webp` | no | yes | no |
-| `researchSavings` | `assets/art/resources/coin_stack_1.webp` | no | yes | no |
-| `researchMomentum` | none | yes | new file | yes |
-| `researchSpecialist` | `assets/art/resources/coin_stack_3.webp` | no | yes | no |
-| `researchTuning` | `assets/art/ui/boost.webp` | no | yes | no |
-| `researchProcurement` | `assets/art/ui/store.webp` | no | yes | no |
-| `researchScout` | `assets/art/ui/compass.webp` | no | yes | no |
+| `coin` | `resources/coin.webp` | `coin` | `CoinMark` (16 to 20, 40 fallback), `RewardAmount` 34, cloud save chip 16, chapter reward chip 18 | Yes |
+| `coinStack2` | `resources/coin_stack_2.webp` | `coinPackBronze` | "Not enough coins" dialog 64 | No |
+| `coinStack3` | `resources/coin_stack_3.webp` | `coinPackSilver` | Coin discovery cards 40 | No |
+| `gift` | `ui/gift.webp` | `mysteryDiscovery` | Last stage of `ProgressPips` 26, never enabled today | No |
+| `treasure` | `resources/chest_closed.webp` | `treasureClosed` | Journey 34 and 38, Home banner 32, chapter dialog 74 | No |
+| `treasureOpen` | `resources/chest_open.webp` | `treasureOpen` | Journey, chapter dialog 74 | No |
+| `hint` | `resources/hint.webp` | `hint` | Home hint chip 20, chapter chip 18, cloud save chip 16 | Yes |
+| `flame` | `ui/flame.webp` | `streakFlame` | Home streak chip 20, streak recovery card 44 | Yes |
+| `trophy` | `ui/trophy.webp` | `achievementTrophy` | Home Achievements tile 34, share celebration 38, cloud save chip 16 | Yes |
+| `levels` | `ui/compass.webp` | none (no `SemanticAsset` uses this file) | Home Journey tile 32 (also loaded by path), restart dialog 56, Settings rows 28, Statistics Campaign 22, cloud save chip 16 | Yes |
+| `research` | `ui/research.webp` | `achievementResearch` | Home Research tile 30 | No |
+| `wheel` | `ui/wheel_ticket.webp` | `fortuneWheel` | Home Fortune card fallback 30 | No |
+| `timer` | `ui/timer.webp` | `timeAttack` | Home Time Attack card 36, restart dialog 56, Statistics 22 | Yes |
+| `calendar` | `ui/daily.webp` | `dailyChallenge` | Home Daily card 36, Daily checkpoint hero 74, Statistics 22 | Yes |
+| `store` | `ui/store.webp` | `store` | Home Store card 34 | No |
+| `brush` | `ui/themes_forever.webp` | `themesForever` | Statistics Collection 22 | Yes |
 
-### Boosts (4 plus navigation)
+Unused `ArtKind` values (no call site): `coinStack1`, `coinStack4`, `coinStack5`, `crate`, `noAds`, `crown`, `bolt`, `freeze`, `lock`, `check`, `video`. They point at files that other IDs already cover.
 
-`boostQuickCharge`, `boostEndurance`, `boostPowerSurge`, `boostRoyalRush` (existing, `assets/art/ui/boost_*.webp`, 42 and 52 px, regenerate, must differ by multiplier) and `boostGeneric` (existing, `boost.webp`). `boostsNavigation` is new and a placeholder.
+## Path tips (19 files, `tips/<id>.webp`)
 
-### Achievements
+Tips are the equippable route markers. Source and final path: `tips/<id>.webp`. Action: regenerate. Placeholder: none (a missing file falls back to a vector painter). Aspect 1:1 at 192x192, transparency required.
 
-The Achievements screen uses `semanticAssetForNativeAchievement` (`lib/ui/art/game_assets.dart`): one ID per group, with three star tiers and three Time Attack tiers plus a first-run ID. Existing group art is `achievementTrophy`, `achievementStreak`, `achievementResearch` and `achievementSupply`. The new IDs are in the table above. `achievementSkill`, `achievementProgress`, `achievementCollection` and `achievementTime` remain for the Pathwise milestone categories.
+Where each tip is shown: live on the board, centred on the path tip, about half a cell wide (radius 0.22 cell at scale 1.14 to 1.16; Classic 0.1685 cell), roughly 20 to 45 px; Home hero card (82); Store tip cards (card-wide square) and Store list (72); unlock dialog (96); discovery reveal (56, 52 and 112).
 
-### Store, premium and coin packs
+- Small in-game variant: yes, required for all 19. Board scale needs a thicker outline and less interior detail than the catalogue art.
+- Stable anchor: the art is drawn into the whole 192x192 canvas and that canvas is centred on the path tip. Keep the subject horizontally centred, and keep its visible height inside the vertical bounds below. Discovery reveals each tip from bottom to top using those numbers, so if a new image changes the extent, update `tipVisibleVerticalBounds` in the same change.
+- Silhouette: every tip must read as a single flat shape. The discovery card draws the undiscovered tip as one flat colour (`BlendMode.srcIn`).
 
-| Product | Semantic ID | Existing file | Placeholder |
+| Tip | Visible vertical bounds (top to bottom) | Meaning | Must differ from |
 | --- | --- | --- | --- |
-| Premium | `premium` | `assets/art/ui/premium.webp` | no |
-| Remove Ads | `removeAds` | `assets/art/ui/remove_ads.webp` | no |
-| Themes Forever | `themesForever` | `assets/art/ui/themes_forever.webp` | no |
-| Path Tips Forever | `pathTipsForever` | none | yes, new |
-| Complete Cosmetics | `completeCosmetics` | none | yes, new |
-| Complete Premium | `completePremium` | none | yes, new |
-| Coin packs (5) | `coinPackStarter` to `coinPackDiamond` | `coin_stack_1` to `coin_stack_5` | no |
+| `classic` | 0.040 to 0.960 | Default plain marker, drawn smaller than the others | Every character tip |
+| `crystal` | 0.010 to 0.990 | Crystal | `star` |
+| `star` | 0.010 to 0.990 | Star path tip | `crystal`, the campaign rating star (vector `RatingStar`, not a file), `achievementStarTier1` to `3` |
+| `cat` | 0.104 to 0.896 | Cat | `dog`, `fox`, `rabbit` |
+| `dog` | 0.135 to 0.865 | Dog | `cat`, `fox`, `rabbit` |
+| `rabbit` | 0.010 to 0.990 | Rabbit | `cat`, `dog`, `fox` |
+| `fox` | 0.052 to 0.948 | Fox | `cat`, `dog`, `rabbit` |
+| `panda` | 0.073 to 0.927 | Panda | `penguin`, `ghost` |
+| `frog` | 0.047 to 0.953 | Frog | `turtle` |
+| `penguin` | 0.036 to 0.964 | Penguin | `panda`, `ghost` |
+| `turtle` | 0.010 to 0.990 | Turtle | `frog` |
+| `bee` | 0.010 to 0.990 | Bee | Other small creatures |
+| `ghost` | 0.010 to 0.990 | Ghost | `panda`, `penguin` |
+| `robot` | 0.057 to 0.943 | Robot | `ufo`, `rocket` |
+| `ufo` | 0.083 to 0.917 | UFO | `robot`, `rocket` |
+| `flame` | 0.010 to 0.990 | Flame path tip | `streakFlame` (`ui/flame.webp`), `phoenix`, `dragon` |
+| `rocket` | 0.010 to 0.990 | Rocket | `robot`, `ufo` |
+| `dragon` | 0.042 to 0.958 | Dragon | `phoenix`, `flame` |
+| `phoenix` | 0.010 to 0.990 | Phoenix | `dragon`, `flame` |
 
-### Path tips (19)
+## Biomes (4 files, `biomes/<name>.webp`)
 
-All 19 tips share the rules in the Path tips section: `classic bee cat crystal dog dragon flame fox frog ghost panda penguin phoenix rabbit robot rocket star turtle ufo`. Existing path and final path are both `assets/art/tips/<id>.webp`, placeholder none, regenerate yes, new no, with the board-scale variant.
+Action: regenerate. Placeholder: none. Aspect 2:1 at 640x320. Transparency not required (full-bleed). Small variant: no. Each is picked for a group of themes by `biomeForTheme`.
 
-### Completion and reward assets
+| Biome | Source and final path | Screens and features | Size | Meaning | Must differ from |
+| --- | --- | --- | --- | --- | --- |
+| ocean (6 themes) | `biomes/ocean.webp` | Home campaign hero backdrop; Statistics chapter summary backdrop at about 20% opacity | Hero about 498 x 112 or taller, cropped to fit (`BoxFit.cover`); Statistics card width | Water environment | Other biomes by dominant hue and landmark |
+| forest (4 themes) | `biomes/forest.webp` | Same | Same | Woodland environment | Same |
+| winter (6 themes) | `biomes/winter.webp` | Same | Same | Snow environment | Same |
+| desert (7 themes) | `biomes/desert.webp` | Same | Same | Sand environment | Same |
 
-Level complete, Daily complete and Time Attack results use existing IDs only: `coin` (earned card), `timeAttack`, `hint`, `achievementTrophy`, `streakFlame`, `freeze`, `check`, `videoReward` (Watch ad buttons), `mysteryDiscovery` and the tip, theme and boost art for the discovery card. They add no new files.
+The Home hero crops the 2:1 image to roughly 4:1 and lays a text scrim over the left side, so keep the left third low in detail and the focal point in the middle band.
 
-## Journey inventory (`assets/art/journey`), 20 files, must preserve unchanged
+There is no personal-best illustration. The Daily "Personal best" stat uses a vector icon (`Icons.emoji_events_outlined`), so nothing needs to be created for it.
 
-Do not edit, rename or regenerate. Aspect ratio, transparency and display size stay as they are, and no placeholder or gameplay variant applies. Used by the Journey map, Home preview and `GameAssetCache` preloads.
+## Known shared artwork
 
-- Terrains (4, WebP): `ocean_terrain`, `forest_terrain`, `winter_terrain`, `desert_terrain`.
-- Props (7): `prop_forest_trees.png`, `prop_forest_rocks`, `prop_winter_pine`, `prop_winter_ice`, `prop_ocean_palm`, `prop_desert_cactus`, `prop_signpost` (WebP unless noted).
-- Isometric platforms and scenery (9, PNG): `iso_platform_completed`, `iso_platform_current`, `iso_platform_locked`, `iso_pedestal`, `iso_ruin_terrace`, `iso_ocean_cove`, `iso_forest_grove`, `iso_winter_glacier`, `iso_desert_mesa`.
+Only reuse that still exists in code. No two `SemanticAsset` entries share a file. The 13 research IDs, the achievement groups and tiers (except `achievementTrophy` and `achievementResearch`), `momentum`, `boostsNavigation`, the three store products and the four mechanics sit on the placeholder, not on another feature's file.
+
+| File | Used by | Note |
+| --- | --- | --- |
+| `ui/compass.webp` | `ArtKind.levels`; direct path in `main_menu_view.dart` | One file serves several "levels" places: Home Journey tile, restart dialog, Settings rows, cloud save chip. No `SemanticAsset` points at it. |
+| `resources/chest_closed.webp`, `resources/chest_open.webp` (PRESERVE) | `treasureClosed`, `treasureOpen`; `ArtKind.treasure`, `ArtKind.treasureOpen` | Journey chapter treasure, also the Home banner and chapter reward dialog. |
+| `resources/coin.webp` | `coin`; `ArtKind.coin`; direct paths in `fortune_view.dart` and `GameAssetCache.preloadAll` | Same concept: the currency. |
+| `resources/coin_stack_2.webp`, `resources/coin_stack_3.webp` | `coinPackBronze`, `coinPackSilver`; `ArtKind.coinStack2`, `ArtKind.coinStack3` | Same concept: pack art also appears in the "Not enough coins" dialog and coin discovery cards. |
+| `ui/wheel_ticket.webp` | `fortuneWheel`; `ArtKind.wheel`; direct paths in `main_menu_view.dart` and `fortune_view.dart` | Same concept. |
+| `ui/boost_2x_fast.webp`, `boost_2x_long.webp`, `boost_3x.webp`, `boost_4x.webp` | `boostQuickCharge`, `boostEndurance`, `boostPowerSurge`, `boostRoyalRush`; `boostAssetPath` | Same concept: one boost per file, reached by two lookups. |
+| `ui/flame.webp`, `trophy.webp`, `research.webp`, `daily.webp`, `timer.webp`, `store.webp`, `themes_forever.webp`, `hint.webp`, `gift.webp` | The matching `SemanticAsset` plus an `ArtKind` twin (see the ArtKind table) | Same concept through two lookups. `ui/research.webp` serves `achievementResearch` and `ArtKind.research`. |
+
+## Entries with no screen yet
+
+These `SemanticAsset` IDs are not read by any screen or lookup. Regenerate or create them last. `momentum` is the only one backed by a placeholder.
+
+`momentum`, `dailyChallenge`, `fortuneWheel`, `treasureClosed`, `treasureOpen`, `mysteryDiscovery`, `boostGeneric`, `store`, `lock`.
+
+The files behind most of these are still drawn through `ArtKind` or a direct path (see the ArtKind table). `ui/lock.webp` is never drawn by any code path, and `ui/gift.webp` is drawn only by a branch of `ProgressPips` that no caller enables.
+
+## Where paths are written in code
+
+Replacing a file in place needs no code change. Renaming or adding a file means editing every place that spells the path:
+
+- `SemanticAsset` enum and `boostAssetPath`, `biomeAssetPath`, `tipAssetPath` in `lib/ui/art/game_assets.dart`.
+- `ArtKind` in `lib/ui/game_art.dart` (`_rasterAsset`).
+- Direct paths: `compass.webp` and `wheel_ticket.webp` in `lib/views/main_menu_view.dart`, `wheel_ticket.webp` and `coin.webp` in `lib/views/fortune_view.dart`, `coin.webp` in `GameAssetCache.preloadAll`.
+- `assets/art/ui/`, `resources/`, `tips/` and `biomes/` are already listed in `pubspec.yaml`, so new files in those folders need no manifest change.

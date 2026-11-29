@@ -67,25 +67,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('free-coins')), findsOneWidget);
     expect(
-      find.text('Purchases are unavailable on this build.'),
+      find.text('Purchases aren’t available right now.'),
       findsOneWidget,
     );
-    // Packs show no invented price and no repeated unavailable buttons.
+    // The video loads inside the one Watch ad action.
+    expect(find.text('Watch ad'), findsOneWidget);
+    expect(find.text('Load video'), findsNothing);
+    expect(
+      find.text('Reward videos aren’t available right now.'),
+      findsOneWidget,
+    );
+    // Packs show no invented price and no repeated unavailable text.
     expect(find.text('Price unavailable'), findsNothing);
     expect(find.text('500'), findsOneWidget);
     await tester.tap(find.text('Premium'));
     await tester.pumpAndSettle();
-    // Premium is both the tab label and the card title.
-    expect(find.text('Premium'), findsNWidgets(2));
+    // One shared status line, no per-product Unavailable text.
+    expect(
+      find.text('Purchases aren’t available right now.'),
+      findsOneWidget,
+    );
+    expect(find.text('Unavailable'), findsNothing);
+    expect(find.text('Complete Premium'), findsWidgets);
+    // Each title is in the comparison matrix and in the product list.
+    final upgrades = find.byKey(const PageStorageKey('store-upgrades'));
     for (final title in [
       'Complete Premium',
-      'Themes Forever',
-      'Remove Ads',
-      'Path Tips Forever',
+      'Premium',
       'Complete Cosmetics',
+      'Remove Ads',
+      'Themes Forever',
+      'Path Tips Forever',
     ]) {
-      expect(find.text(title), findsOneWidget);
+      await tester.dragUntilVisible(
+        find.text(title).first,
+        upgrades,
+        const Offset(0, -120),
+      );
+      expect(find.text(title), findsWidgets, reason: title);
     }
+    // Every price button is a disabled dash while billing is unavailable.
+    expect(find.text('—'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
     ads.dispose();

@@ -62,16 +62,14 @@ Future<void> _openBoosts(
 
 Finder _shop(Boost boost) => find.byKey(ValueKey('boost-shop-${boost.name}'));
 
+Finder _active(Boost boost) =>
+    find.byKey(ValueKey('boost-active-${boost.name}'));
+
 Finder _inventory(Boost boost) =>
     find.byKey(ValueKey('boost-inventory-${boost.name}'));
 
 Finder _action(Finder row, String label) =>
     find.descendant(of: row, matching: find.widgetWithText(GameButton, label));
-
-Future<void> _page(WidgetTester tester, String label) async {
-  await tester.tap(find.textContaining(label).first);
-  await tester.pumpAndSettle();
-}
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder.hitTestable(), 140);
@@ -100,10 +98,15 @@ void main() {
     await connectivity.retry();
     expect(model.onlineReady, isFalse);
     await _openBoosts(tester, model, ads);
-    expect(find.text('Your inventory is empty'), findsOneWidget);
-    expect(find.text('Active boosts'), findsNothing);
-    await tester.tap(find.text('Browse boosts'));
-    await tester.pumpAndSettle();
+    expect(find.text('Your inventory is empty'), findsNothing);
+    expect(find.text('Your boosts'), findsNothing);
+    expect(find.text('Inventory (0)'), findsNothing);
+    expect(find.text('Active'), findsNothing);
+    expect(find.text('Boost shop'), findsOneWidget);
+    expect(
+      find.text('Buy a boost, then activate it before you play.'),
+      findsOneWidget,
+    );
 
     final quickCharge = _shop(Boost.doubleTen);
     expect(
@@ -111,7 +114,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: quickCharge, matching: find.text('coins · 5m 36s')),
+      find.descendant(of: quickCharge, matching: find.text('5m 36s')),
       findsOneWidget,
     );
     expect(_action(quickCharge, 'Watch ad'), findsNothing);
@@ -154,25 +157,46 @@ void main() {
       await connectivity.retry();
       expect(model.onlineReady, isFalse);
       await _openBoosts(tester, model, ads);
-      expect(find.text('Inventory (1)'), findsOneWidget);
-      await _page(tester, 'Boost Shop');
-      await _tapVisible(tester, _action(_shop(Boost.doubleTen), 'Buy'));
-      expect(model.coinBalance, 10);
-      await _page(tester, 'Inventory (');
+      expect(find.text('Your boosts'), findsOneWidget);
+      expect(find.text('Boost shop'), findsOneWidget);
+      expect(find.text('Another boost is active'), findsNothing);
       final quickCharge = _inventory(Boost.doubleTen);
       expect(
-        find.descendant(of: quickCharge, matching: find.text('×2')),
+        find.descendant(of: quickCharge, matching: find.text('1 owned')),
         findsOneWidget,
       );
+      await _tapVisible(tester, _action(_shop(Boost.doubleTen), 'Buy'));
+      expect(model.coinBalance, 10);
+      await tester.scrollUntilVisible(quickCharge.hitTestable(), -140);
+      expect(
+        find.descendant(of: quickCharge, matching: find.text('2 owned')),
+        findsOneWidget,
+      );
+      expect(_active(Boost.doubleTen), findsNothing);
 
       await tester.tap(_action(quickCharge, 'Activate'));
       await tester.pumpAndSettle();
-      expect(find.text('2× Quick Charge'), findsOneWidget);
-      expect(find.text('5 min left'), findsOneWidget);
+      expect(_active(Boost.doubleTen), findsOneWidget);
       expect(
-        find.descendant(of: quickCharge, matching: find.text('×1')),
+        find.descendant(
+          of: _active(Boost.doubleTen),
+          matching: find.text('Quick Charge'),
+        ),
         findsOneWidget,
       );
+      expect(
+        find.descendant(
+          of: _active(Boost.doubleTen),
+          matching: find.text('Active'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('5 min left'), findsOneWidget);
+      expect(
+        find.descendant(of: quickCharge, matching: find.text('1 owned')),
+        findsOneWidget,
+      );
+      expect(find.text('Another boost is active'), findsOneWidget);
       expect(
         tester.widget<GameButton>(_action(quickCharge, 'Activate')).onPressed,
         isNull,
@@ -182,7 +206,8 @@ void main() {
       expect(find.text('3m 59s left'), findsOneWidget);
       clock += const Duration(minutes: 4).inMilliseconds;
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('2× Quick Charge'), findsNothing);
+      expect(_active(Boost.doubleTen), findsNothing);
+      expect(find.text('Another boost is active'), findsNothing);
       expect(
         tester.widget<GameButton>(_action(quickCharge, 'Activate')).onPressed,
         isNotNull,
@@ -205,15 +230,23 @@ void main() {
       );
       final ads = _BoostAds();
       await _openBoosts(tester, model, ads);
-      await _page(tester, 'Boost Shop');
       final quick = _shop(Boost.doubleTen);
       final power = _shop(Boost.tripleFifteen);
       await tester.scrollUntilVisible(power.hitTestable(), 140);
       expect(
-        find.descendant(of: power, matching: find.text('Free boost unlock')),
+        find.descendant(
+          of: power,
+          matching: find.text('Free boost unlock · 0/4'),
+        ),
         findsOneWidget,
       );
-      expect(find.descendant(of: power, matching: find.text('0/4')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: power,
+          matching: find.text('Watch 4 coin videos to unlock this reward.'),
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.widget<GameButton>(_action(power, 'Watch ad')).onPressed,
         isNull,
@@ -233,11 +266,14 @@ void main() {
       for (var video = 0; video < 4; video++) {
         await _tapVisible(tester, watch(quick));
       }
-      await _page(tester, 'Inventory (');
+      await tester.scrollUntilVisible(
+        _inventory(Boost.doubleTen).hitTestable(),
+        -140,
+      );
       expect(
         find.descendant(
           of: _inventory(Boost.doubleTen),
-          matching: find.text('×4'),
+          matching: find.text('4 owned'),
         ),
         findsOneWidget,
         reason: 'Quick Charge videos are not capped',
@@ -246,7 +282,6 @@ void main() {
         await model.grantAdBonus('coin-video-$i');
       }
       await tester.pumpAndSettle();
-      await _page(tester, 'Boost Shop');
       await _tapVisible(tester, watch(power));
       expect(
         tester.widget<GameButton>(_action(power, 'Daily limit')).onPressed,

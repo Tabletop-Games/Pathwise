@@ -111,18 +111,25 @@ void main() {
           child: const MaterialApp(home: PlayGamesView()),
         ),
       );
-      final items = tester
+      List<String?> texts() => tester
           .widgetList<Text>(find.byType(Text, skipOffstage: false))
           .map((text) => text.data)
           .toList();
-      expect(
-        items.indexOf('First Steps'),
-        lessThan(items.indexOf('Puzzle Apprentice')),
-      );
+      // A waiting reward opens the Earned tab, where it is listed first.
+      var items = texts();
+      expect(items.whereType<String>(), contains(startsWith('Ready to claim')));
+      expect(items, contains('First Steps'));
+      expect(items, isNot(contains('Puzzle Apprentice')));
+      // In progress lists the closest milestone first.
+      await tester.tap(find.textContaining('In progress'));
+      await tester.pump();
+      items = texts();
+      expect(items, isNot(contains('First Steps')));
       expect(
         items.indexOf('Puzzle Apprentice'),
         lessThan(items.indexOf('Puzzle Enthusiast')),
       );
+      expect(items, contains('Puzzle Enthusiast'));
       await tester.pumpWidget(const SizedBox.shrink());
       sync.dispose();
       app.dispose();
@@ -492,6 +499,10 @@ void main() {
       final app = AppModel(storage: MemoryStorage(), snapshot: {});
       final gateway = GamesFake();
       final sync = AchievementSync(app, gateway: gateway, enabled: true);
+      // Tall enough to build the whole list, so the footer is on screen.
+      tester.view.physicalSize = const Size(800, 12000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MultiProvider(
           providers: [

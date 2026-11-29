@@ -173,7 +173,7 @@ void main() {
       Offset position(String label) => tester.getCenter(find.text(label));
       final ordered = [
         'Play level 1',
-        'Daily challenge',
+        'Daily Challenge',
         'Time Attack',
         'Journey',
         'Store',
@@ -422,7 +422,7 @@ void main() {
         expect(upgrade, findsWidgets);
         await tester.tap(upgrade.first);
         await tester.pumpAndSettle();
-        expect(find.textContaining('Rank 1/'), findsOneWidget);
+        expect(find.textContaining('Rank 1 / '), findsOneWidget);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         await tester.pageBack();
@@ -728,7 +728,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_journeyLevel(99976), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Jump to level'));
+    await tester.tap(find.byTooltip('Jump to level number'));
     await tester.pumpAndSettle();
     final go = find.widgetWithText(FilledButton, 'Go');
     await tester.enterText(find.byType(TextField), '0');
@@ -747,7 +747,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_journeyLevel(1000), findsOneWidget);
     for (final level in [1, 25, 26, 100, 10000, 1000000]) {
-      await tester.tap(find.byTooltip('Jump to level'));
+      await tester.tap(find.byTooltip('Jump to level number'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '$level');
       await tester.pump();
@@ -755,7 +755,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_journeyLevel(level), findsOneWidget);
     }
-    await tester.tap(find.byTooltip('Current level'));
+    await tester.tap(find.byTooltip('Recenter on current level'));
     await tester.pumpAndSettle();
     expect(_journeyLevel(100000), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -961,8 +961,8 @@ void main() {
       }
       expect(model.streak.count, 2);
       expect(find.textContaining('on hold'), findsOneWidget);
-      await tester.ensureVisible(find.text('Next Daily'));
-      await tester.tap(find.text('Next Daily'));
+      await tester.ensureVisible(find.text('Next Daily Challenge'));
+      await tester.tap(find.text('Next Daily Challenge'));
       await tester.pumpAndSettle();
       expect(model.activeId?.key, 'daily-checkpoint/2026-11-26/1');
       await tester.pumpWidget(const SizedBox.shrink());
@@ -1029,7 +1029,7 @@ void main() {
       date = DateTime(2026, 11, 24);
       model.refreshDate();
       await tester.pumpAndSettle();
-      final share = find.text('Share Daily Result');
+      final share = find.text('Share result');
       await tester.ensureVisible(share);
       await tester.pumpAndSettle();
       await tester.tap(share);
@@ -1065,16 +1065,17 @@ void main() {
       await tester.tap(find.text('Play'));
       await tester.pumpAndSettle();
       expect(find.text('1:00'), findsOneWidget);
-      expect(find.text('0 solved · 0 points'), findsOneWidget);
+      expect(find.text('Score '), findsOneWidget);
+      expect(find.text('Solved '), findsOneWidget);
       now += 60000;
       model.refreshAttackClock();
       await tester.pumpAndSettle();
       expect(find.text('Time’s up'), findsOneWidget);
-      await tester.tap(find.text('Share Your Score'));
+      await tester.tap(find.text('Share score'));
       await tester.pumpAndSettle();
       expect(find.byType(SelectableText), findsNothing);
-      expect(find.text('Return to home'), findsOneWidget);
-      await tester.tap(find.text('Return to home'));
+      expect(find.bySemanticsLabel('Return Home'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Return Home'));
       await tester.pumpAndSettle();
       expect(model.activeId, isNull);
       await tester.pumpWidget(const SizedBox.shrink());

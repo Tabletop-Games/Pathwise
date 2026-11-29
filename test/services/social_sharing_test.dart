@@ -151,7 +151,7 @@ void main() {
         find.textContaining('paste it into your LinkedIn post'),
         findsOneWidget,
       );
-      final open = find.text('Copy Caption and Open LinkedIn');
+      final open = find.text('Copy caption and open LinkedIn');
       await tester.ensureVisible(open);
       await tester.pumpAndSettle();
       await tester.tap(open);
@@ -159,13 +159,13 @@ void main() {
       expect(events.first, contains('Hints used: 2'));
       expect(events.first, contains(ShareLinks.playStore));
       expect(Uri.parse(events[1]).host, 'www.linkedin.com');
-      final link = find.text('Copy Link');
+      final link = find.text('Copy link');
       await tester.ensureVisible(link);
       await tester.pumpAndSettle();
       await tester.tap(link);
       await tester.pumpAndSettle();
       expect(events.last, ShareLinks.playStore);
-      final message = find.text('Copy Message');
+      final message = find.text('Copy message');
       await tester.ensureVisible(message);
       await tester.pumpAndSettle();
       await tester.tap(message);
