@@ -578,8 +578,14 @@ class _StoreViewState extends State<StoreView> {
       description: description,
       extra: extra,
       featured: featured,
-      status: productStatus(id, owned),
-      note: overlapNote(id, owned),
+      status: productStatus(
+        id,
+        owned,
+        bonusUnclaimed: id == premiumProduct && model.premiumBonusUnclaimed,
+      ),
+      note: id == premiumProduct && model.premiumBonusUnclaimed
+          ? premiumOverlapNote(owned)
+          : overlapNote(id, owned),
       pending: billing.isPending(id),
       details: billing.products.where((p) => p.id == id).firstOrNull,
       enabled: buyable,

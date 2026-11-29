@@ -42,8 +42,15 @@ enum ProductStatus {
   available,
 }
 
-ProductStatus productStatus(String product, Set<String> owned) {
+/// [bonusUnclaimed] marks a product whose one-time coin grant has not been
+/// collected yet, so it stays available even when every capability is covered.
+ProductStatus productStatus(
+  String product,
+  Set<String> owned, {
+  bool bonusUnclaimed = false,
+}) {
   if (owned.contains(product)) return ProductStatus.owned;
+  if (bonusUnclaimed) return ProductStatus.available;
   final needed = productCapabilities[product] ?? const <Capability>{};
   final have = effectiveCapabilities(owned);
   if (needed.isEmpty || !have.containsAll(needed)) {
@@ -66,6 +73,18 @@ String? overlapNote(String product, Set<String> owned) {
       if (overlap.contains(capability)) _capabilityName(capability),
   ];
   return 'Includes ${names.join(' and ')}, which you already own.';
+}
+
+/// The Premium note while its bonus coins are unclaimed. It lists what the
+/// player already owns and says the coin bonus is what remains new.
+String? premiumOverlapNote(Set<String> owned) {
+  final needed = productCapabilities[premiumProduct]!;
+  final have = effectiveCapabilities(owned);
+  if (!have.containsAll(needed) || owned.contains(premiumProduct)) {
+    return overlapNote(premiumProduct, owned);
+  }
+  return 'You already own the themes and ad removal in Premium. '
+      'Buying it adds the bonus coins only.';
 }
 
 String _capabilityName(Capability capability) => switch (capability) {

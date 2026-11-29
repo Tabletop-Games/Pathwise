@@ -138,7 +138,6 @@ class _CompletionBonusState extends State<CompletionBonus>
           ? collected ~/ model.completionCoins + 1
           : model.selectedMultiplier ?? accessibleMultiplier;
       return _BonusCard(
-        palette: palette,
         child: Semantics(
           liveRegion: true,
           child: Row(
@@ -167,7 +166,6 @@ class _CompletionBonusState extends State<CompletionBonus>
     final buying = context.watch<BillingService>().buying;
     final stopped = selected != null || _reduced;
     return _BonusCard(
-      palette: palette,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -177,7 +175,10 @@ class _CompletionBonusState extends State<CompletionBonus>
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text('Bonus multiplier', style: GameText.label(palette)),
+                  child: Text(
+                    'Bonus multiplier',
+                    style: GameText.label(palette),
+                  ),
                 ),
               ),
               Text('Optional', style: GameText.caption(palette)),
@@ -248,8 +249,7 @@ class _CompletionBonusState extends State<CompletionBonus>
 }
 
 class _BonusCard extends StatelessWidget {
-  const _BonusCard({required this.palette, required this.child});
-  final BoardPalette palette;
+  const _BonusCard({required this.child});
   final Widget child;
 
   @override

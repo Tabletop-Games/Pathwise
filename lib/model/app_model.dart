@@ -852,7 +852,8 @@ class AppModel extends ChangeNotifier
 
   /// The equipped tip, or the starter when the equipped one is no longer
   /// accessible, for example after a refund removed Path Tips Forever.
-  PathTip get equippedTip => ownsTip(_equippedTip) ? _equippedTip : PathTip.classic;
+  PathTip get equippedTip =>
+      ownsTip(_equippedTip) ? _equippedTip : PathTip.classic;
   bool ownsTip(PathTip tip) => hasPathTipPass || _ownedTips.contains(tip);
 
   /// Coin debit and ownership are persisted together in the same snapshot.
@@ -1343,7 +1344,7 @@ class AppModel extends ChangeNotifier
     AchievementMetric.themes: _owned
         .where((theme) => economy.themePrice(theme) > 0)
         .length,
-    AchievementMetric.tips: ownedTipsCount - 1,
+    AchievementMetric.tips: _ownedTips.length - 1,
     AchievementMetric.crates: progression.legendary,
   };
 
@@ -1448,6 +1449,8 @@ class AppModel extends ChangeNotifier
       _results.values.where((value) => value.unassisted).length;
   int get levelsSolved => _levelsSolved;
   int get highestUnlocked => _highestUnlocked;
+  /// Whether the one-time Premium bonus coins are still waiting to be claimed.
+  bool get premiumBonusUnclaimed => !_wallet.contains('premium/bonus');
   int get ownedTipsCount =>
       hasPathTipPass ? PathTip.values.length : _ownedTips.length;
   int get researchRankCount => Research.values.fold(
