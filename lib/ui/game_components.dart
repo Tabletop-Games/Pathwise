@@ -673,8 +673,9 @@ class ResultsScaffold extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// [done] a played day, [frozen] a day saved by a streak freeze, [today] the
-/// day to play now, [missed] a past day without play, [upcoming] a future day.
-enum WeeklyCellState { done, frozen, today, missed, upcoming }
+/// day to play now, [recovered] a missed day made up later (it does not add a
+/// streak day), [missed] a past day without play, [upcoming] a future day.
+enum WeeklyCellState { done, frozen, recovered, today, missed, upcoming }
 
 /// One day in the weekly streak row. [weekday] is a short label such as `Mon`.
 class WeeklyCalendarCell extends StatelessWidget {
@@ -695,6 +696,7 @@ class WeeklyCalendarCell extends StatelessWidget {
     final (Color fill, Color ink, Color edge) = switch (state) {
       WeeklyCellState.done => (p.route, p.onRoute, p.route),
       WeeklyCellState.frozen => (p.quiet, p.ink, p.route),
+      WeeklyCellState.recovered => (p.quiet, p.ink, p.route),
       WeeklyCellState.today => (p.surface, p.ink, p.route),
       WeeklyCellState.missed => (p.quiet, p.mutedInk, p.cardEdge),
       WeeklyCellState.upcoming => (
@@ -706,6 +708,7 @@ class WeeklyCalendarCell extends StatelessWidget {
     final status = switch (state) {
       WeeklyCellState.done => 'played',
       WeeklyCellState.frozen => 'saved by a freeze',
+      WeeklyCellState.recovered => 'recovered, does not add a streak day',
       WeeklyCellState.today => 'today',
       WeeklyCellState.missed => 'missed',
       WeeklyCellState.upcoming => 'upcoming',
@@ -715,6 +718,11 @@ class WeeklyCalendarCell extends StatelessWidget {
       WeeklyCellState.frozen => const SemanticAssetImage(
         SemanticAsset.freeze,
         size: 22,
+      ),
+      WeeklyCellState.recovered => Icon(
+        Icons.restore_rounded,
+        size: 20,
+        color: ink,
       ),
       _ => Text(
         dayNumber == null ? '' : '$dayNumber',

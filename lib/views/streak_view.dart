@@ -4,37 +4,34 @@ import 'package:provider/provider.dart';
 
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
-import '../model/economy.dart';
-import '../model/game_state.dart';
-import '../model/play_streak.dart';
+import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../viewmodels/streak_viewmodel.dart';
 import 'components/economy_navigation.dart';
+import 'main_menu_view.dart' show openPuzzle;
 import 'store_view.dart';
 
 class StreakView extends StatelessWidget {
   const StreakView({super.key});
+
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
     final vm = StreakViewModel(model);
     final palette = BoardPalette.palettes[model.theme]!;
-    final streak = model.streak;
-
-    final today = PlayStreak.calendarDate(model.todayKey);
-    final freezeFull = model.storageError || vm.freezeFull;
+    final freezeFull = vm.storageError || vm.freezeFull;
+    final week = vm.week;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayFor(palette),
       child: Scaffold(
         appBar: AppBar(
           toolbarHeight: 56,
           titleSpacing: 0,
-          title: const Text(
-            'Daily streak',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
-          ),
+          title: Text('Daily streak', style: GameText.title(palette)),
           actions: [
             BalanceChip(
               coins: model.coinBalance,
@@ -52,151 +49,130 @@ class StreakView extends StatelessWidget {
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(
+                  maxWidth: GameTokens.contentWidth,
+                ),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(
+                    GameTokens.margin,
+                    GameTokens.space2xs,
+                    GameTokens.margin,
+                    GameTokens.spaceLg,
+                  ),
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                      child: Column(
+                    _Hero(vm: vm, palette: palette),
+                    const SizedBox(height: GameTokens.spaceMd),
+                    GameCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: GameTokens.spaceXs,
+                        vertical: GameTokens.spaceSm,
+                      ),
+                      child: Row(
                         children: [
-                          GameArt(ArtKind.flame, size: 84),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            label: '${streak.count} days',
-                            excludeSemantics: true,
-                            child: Text(
-                              '${streak.count}',
-                              style: TextStyle(
-                                color: palette.ink,
-                                fontSize: 56,
-                                fontWeight: FontWeight.w800,
-                                height: 1,
+                          for (final day in week)
+                            Expanded(
+                              child: WeeklyCalendarCell(
+                                weekday: _weekdays[day.date.weekday - 1],
+                                dayNumber: day.date.day,
+                                state: switch (day.kind) {
+                                  StreakDayKind.played => WeeklyCellState.done,
+                                  StreakDayKind.protected =>
+                                    WeeklyCellState.frozen,
+                                  StreakDayKind.recovered =>
+                                    WeeklyCellState.recovered,
+                                  StreakDayKind.today => WeeklyCellState.today,
+                                  StreakDayKind.missed =>
+                                    WeeklyCellState.missed,
+                                },
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Semantics(
-                            label: 'Longest: ${streak.longest} days',
-                            excludeSemantics: true,
-                            child: InfoChip(
-                              icon: GameArt(ArtKind.trophy, size: 16),
-                              label: '${streak.longest}',
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (var index = 6; index >= 0; index--)
-                                  _Day(
-                                    day: today.subtract(Duration(days: index)),
-                                    status:
-                                        streak.days[dayKey(
-                                          today.subtract(Duration(days: index)),
-                                        )],
-                                    palette: palette,
-                                    today: index == 0,
-                                  ),
-                              ],
-                            ),
-                          ),
                         ],
                       ),
                     ),
-                    if (model.dailyRecoveryDate != null)
+                    if (vm.recovering)
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
+                        padding: const EdgeInsets.only(top: GameTokens.spaceSm),
                         child: Text(
-                          'Restore your streak by completing each missed Daily and today’s challenge',
+                          'Restore your streak by completing each missed Daily and today’s challenge.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: palette.ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: GameText.label(palette),
                         ),
                       ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: GameTokens.spaceSm),
                     GameCard(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(GameTokens.spaceMd),
                       child: Row(
                         children: [
-                          const GameArt(ArtKind.coin, size: 40),
-                          const SizedBox(width: 12),
+                          const SemanticAssetImage(SemanticAsset.coin, size: 40),
+                          const SizedBox(width: GameTokens.spaceSm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Next Daily · ${economy.dailyStreakReward(streak.count + 1)} coins',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16,
-                                  ),
+                                  'Next Daily pays ${vm.nextReward} coins',
+                                  style: GameText.heading(palette),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: GameTokens.space2xs),
                                 Text(
-                                  'Every 5 completed days adds 5 coins',
-                                  style: TextStyle(
-                                    color: palette.mutedInk,
-                                    fontSize: 13,
-                                  ),
+                                  vm.daysUntilRewardRise == 1
+                                      ? 'Reward rises by 5 coins after 1 more day'
+                                      : 'Reward rises by 5 coins after ${vm.daysUntilRewardRise} more days',
+                                  style: GameText.caption(palette),
                                 ),
-                                const SizedBox(height: 6),
-                                GameBar(value: (streak.count % 5) / 5),
+                                const SizedBox(height: GameTokens.spaceXs),
+                                GameBar(value: vm.rewardRiseProgress),
                               ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: GameTokens.spaceSm),
                     GameCard(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(GameTokens.spaceMd),
                       child: Row(
                         children: [
-                          GameArt(ArtKind.freeze, size: 44),
-                          const SizedBox(width: 12),
+                          const SemanticAssetImage(
+                            SemanticAsset.freeze,
+                            size: 44,
+                          ),
+                          const SizedBox(width: GameTokens.spaceSm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'Streak Freeze',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
                                 Text(
-                                  'Protects your streak if you miss a day. Holds up to ${economy.maxFreezes}.',
-                                  style: TextStyle(
-                                    color: palette.mutedInk,
-                                    fontSize: 12,
-                                  ),
+                                  'Streak Freeze',
+                                  style: GameText.heading(palette),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: GameTokens.space2xs),
+                                Text(
+                                  'Protects your streak if you miss a day. Holds up to ${vm.maxFreezes}.',
+                                  style: GameText.caption(palette),
+                                ),
+                                const SizedBox(height: GameTokens.spaceXs),
                                 Semantics(
                                   label:
-                                      '${streak.freezes} of ${economy.maxFreezes} owned',
+                                      '${vm.freezes} of ${vm.maxFreezes} owned',
                                   excludeSemantics: true,
                                   child: ProgressPips(
-                                    done: streak.freezes,
-                                    total: economy.maxFreezes,
+                                    done: vm.freezes,
+                                    total: vm.maxFreezes,
                                   ),
                                 ),
+                                if (!freezeFull) ...[
+                                  const SizedBox(height: GameTokens.space2xs),
+                                  Text(
+                                    'Costs ${vm.freezePrice} coins',
+                                    style: GameText.caption(palette),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          if (freezeFull && !model.storageError)
+                          const SizedBox(width: GameTokens.spaceXs),
+                          if (freezeFull && !vm.storageError)
                             const ActionPill(
                               label: 'Full',
                               tone: ActionTone.selected,
@@ -209,51 +185,24 @@ class StreakView extends StatelessWidget {
                                   'Buy Streak Freeze for ${vm.freezePrice} coins',
                               onTap: freezeFull
                                   ? null
-                                  : () async {
-                                      final messenger = ScaffoldMessenger.of(
-                                        context,
-                                      );
-                                      final outcome = await vm.buyFreeze();
-                                      if (!context.mounted) return;
-                                      switch (outcome) {
-                                        case FreezeInsufficientCoins(
-                                          :final shortfall,
-                                        ):
-                                          await showInsufficientCoins(
-                                            context,
-                                            itemName: 'Streak Freeze',
-                                            requiredCoins:
-                                                model.coinBalance + shortfall,
-                                            currentBalance: model.coinBalance,
-                                          );
-                                        case FreezePurchased():
-                                          if (messenger.mounted) {
-                                            messenger.showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Streak Freeze added.',
-                                                ),
-                                                duration: Duration(seconds: 2),
-                                              ),
-                                            );
-                                          }
-                                        case FreezePurchaseUnavailable():
-                                          if (messenger.mounted) {
-                                            messenger.showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Couldn’t buy Streak Freeze. Try again.',
-                                                ),
-                                                duration: Duration(seconds: 2),
-                                              ),
-                                            );
-                                          }
-                                      }
-                                    },
+                                  : () => _buyFreeze(context, model, vm),
                             ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: GameTokens.spaceMd),
+                    if (vm.dailyDone)
+                      GameButton(
+                        label: 'View today’s Daily',
+                        variant: GameButtonVariant.secondary,
+                        onPressed: () => openPuzzle(context, vm.dailyTarget),
+                      )
+                    else
+                      GameButton(
+                        label: vm.dailyActionLabel,
+                        icon: Icons.play_arrow_rounded,
+                        onPressed: () => openPuzzle(context, vm.dailyTarget),
+                      ),
                   ],
                 ),
               ),
@@ -263,82 +212,90 @@ class StreakView extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _buyFreeze(
+    BuildContext context,
+    AppModel model,
+    StreakViewModel vm,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await vm.buyFreeze();
+    if (!context.mounted) return;
+    switch (outcome) {
+      case FreezeInsufficientCoins(:final shortfall):
+        await showInsufficientCoins(
+          context,
+          itemName: 'Streak Freeze',
+          requiredCoins: model.coinBalance + shortfall,
+          currentBalance: model.coinBalance,
+        );
+      case FreezePurchased():
+        if (messenger.mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Streak Freeze added.'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      case FreezePurchaseUnavailable():
+        if (messenger.mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Couldn’t buy Streak Freeze. Try again.'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+    }
+  }
 }
 
-class _Day extends StatelessWidget {
-  const _Day({
-    required this.day,
-    required this.status,
-    required this.palette,
-    required this.today,
-  });
+class _Hero extends StatelessWidget {
+  const _Hero({required this.vm, required this.palette});
 
-  final DateTime day;
-  final String? status;
+  final StreakViewModel vm;
   final BoardPalette palette;
-  final bool today;
 
   @override
   Widget build(BuildContext context) {
-    const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    final weekday = weekdays[day.weekday - 1];
-    final label = switch (status) {
-      'played' => 'Played',
-      'protected' => 'Protected by a freeze',
-      'recovered' => 'Recovered, does not add a streak day',
-      _ => 'No qualifying puzzle',
-    };
-    return Semantics(
-      label: '${day.day}, $label',
-      excludeSemantics: true,
-      child: Container(
-        width: 44,
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: today ? palette.quiet : Colors.transparent,
-          borderRadius: BorderRadius.circular(GameTokens.cardRadius),
-          border: today ? Border.all(color: palette.route, width: 1.5) : null,
-        ),
-        child: Column(
-          children: [
-            Text(
-              weekday,
-              style: TextStyle(
-                color: today ? palette.route : palette.mutedInk,
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              MaterialLocalizations.of(context).formatDecimal(day.day),
-              style: TextStyle(
-                color: today ? palette.ink : palette.mutedInk,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 6),
-            switch (status) {
-              'played' => GameArt(ArtKind.check, size: 26),
-              'protected' => GameArt(ArtKind.freeze, size: 26),
-              'recovered' => Icon(
-                Icons.restore_rounded,
-                size: 26,
-                color: palette.ink,
-              ),
-              _ => Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: palette.cardEdge, width: 2),
+    return Padding(
+      padding: const EdgeInsets.only(top: GameTokens.spaceSm),
+      child: Column(
+        children: [
+          const SemanticAssetImage(SemanticAsset.streakFlame, size: 84),
+          const SizedBox(height: GameTokens.spaceXs),
+          Semantics(
+            label: '${vm.count} ${vm.count == 1 ? 'day' : 'days'} streak',
+            excludeSemantics: true,
+            child: Column(
+              children: [
+                Text(
+                  '${vm.count}',
+                  style: GameText.numeric(
+                    GameText.display(palette).copyWith(fontSize: 56, height: 1),
+                  ),
                 ),
+                Text(
+                  'day streak',
+                  style: GameText.heading(palette),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: GameTokens.spaceXs),
+          Semantics(
+            label: 'Longest streak: ${vm.longest} days',
+            excludeSemantics: true,
+            child: InfoChip(
+              icon: const SemanticAssetImage(
+                SemanticAsset.achievementTrophy,
+                size: 16,
               ),
-            },
-          ],
-        ),
+              label: 'Longest ${vm.longest}',
+            ),
+          ),
+        ],
       ),
     );
   }

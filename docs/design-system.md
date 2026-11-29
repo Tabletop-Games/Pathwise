@@ -53,7 +53,7 @@ All in `lib/ui/game_components.dart`, theme-aware, 48dp touch targets, and safe 
 | `StatTile(value, label, asset)` | Value-over-label tile for results and summaries |
 | `AchievementBanner` | Achievement row with category art, reward and progress |
 | `ResultsScaffold(title, hero, stats, rewards, actions)` | End-of-round layout, primary action first, pinned at the bottom |
-| `WeeklyCalendarCell` (`WeeklyCellState`) | Day in the weekly streak row (done, frozen, today, missed, upcoming) |
+| `WeeklyCalendarCell` (`WeeklyCellState`) | Day in the weekly streak row (done, frozen, recovered, today, missed, upcoming) |
 | `CheckpointIndicator` (`CheckpointState`) | Numbered checkpoint dot (reached, current, upcoming) |
 | `GameStatePanel.empty/loading/error` | Non-content states, error offers a retry action |
 | `showStandardDialog` | Confirm and cancel on top of `GameDialog`, resolves to a `bool` |
@@ -66,6 +66,8 @@ New screens use these instead of private copies. If a screen needs a variation, 
 - Home: one primary action (Continue · Level N) in the campaign hero with chapter progress. The Daily card states its status in text (Not started, In progress, Completed) with `CheckpointIndicator`s. The Fortune Wheel shortcut shows free spin, a countdown or Unavailable. Progress and Explore cards are tappable over their whole surface and carry a spoken label.
 - Gameplay: the hint message and board-rules button sit in a fixed-height status line so the board never moves. Timers and counters use tabular figures.
 - Onboarding and mechanic tutorials keep a reserved text area above the board; Restart is secondary and always present (disabled until it applies); Skip has a 48dp target. `MechanicEmblem` shows the mechanic with a vector fallback.
+- Daily and streak: the Daily streak screen shows the flame hero, a seven-day `WeeklyCalendarCell` row built from stored history (`StreakViewModel.week`), the next Daily reward and Streak Freeze cost and capacity, and one action: Start Daily, Resume Daily, Recover streak or View today's Daily. In play, a Daily shows "Checkpoint X of Y" and the readable date. The final Daily result shows the streak (animated only when this completion raised it, never under reduced motion), the week, a freeze note when a freeze saved the streak, Time and Best time tiles with a New personal best line, and the reward breakdown. Actions: Done (primary), Share result, Replay.
+- Time Attack: the selection screen lists 1, 3 and 5 minute cards with the best score or "No record yet" and a single "Start N-minute challenge" button (`TimeAttackViewModel`). The HUD shows time (heavier and in the route colour under 10 seconds, no flashing), Score and Solved; internal layout names are never shown. Results (`TimeAttackResults`) use `ResultsScaffold` with Puzzles solved, Coins earned, Average puzzle, Fastest puzzle and Previous best (best before this run for the same duration). Actions: Play again, Submit to Play Games when ranked, Share score, Return Home. Time Attack never shows a streak.
 - Rewarded actions (crate, mystery discovery, multiplier bonus) use `GameButtonVariant.rewarded`; the alternative is always a visible tertiary or secondary action.
 
 ## Themes and accessibility

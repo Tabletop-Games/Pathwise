@@ -19,6 +19,7 @@ import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../viewmodels/home_viewmodel.dart';
+import '../viewmodels/time_attack_viewmodel.dart';
 import 'campaign_journey_view.dart';
 import 'components/chapter_reward_dialog.dart';
 import 'connection_view.dart';
@@ -1334,8 +1335,8 @@ class _AttackSetup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
+    final vm = TimeAttackViewModel(model);
     final palette = BoardPalette.palettes[model.theme]!;
-    final running = model.attack?.finished == false;
     return Scaffold(
       appBar: AppBar(title: const Text('Time Attack')),
       body: AtmosphericBackdrop(
@@ -1343,92 +1344,127 @@ class _AttackSetup extends StatelessWidget {
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: ListView(
-                padding: const EdgeInsets.all(16),
+              constraints: const BoxConstraints(
+                maxWidth: GameTokens.contentWidth,
+              ),
+              child: Column(
                 children: [
-                  GameCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(GameTokens.margin),
                       children: [
-                        GameArt(ArtKind.timer, size: 48),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        GameCard(
+                          padding: const EdgeInsets.all(GameTokens.margin),
+                          child: Row(
                             children: [
-                              Text(
-                                'Beat the clock',
-                                style: TextStyle(
-                                  color: palette.ink,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 18,
-                                ),
+                              const SemanticAssetImage(
+                                SemanticAsset.timeAttack,
+                                size: 48,
+                                fallback: Icon(Icons.timer_outlined, size: 48),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Solve as many puzzles as you can before time runs out.',
-                                style: TextStyle(
-                                  color: palette.mutedInk,
-                                  fontSize: 13,
+                              const SizedBox(width: GameTokens.spaceSm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Beat the clock',
+                                      style: GameText.title(palette),
+                                    ),
+                                    const SizedBox(height: GameTokens.space2xs),
+                                    Text(
+                                      vm.running
+                                          ? 'A run is in progress. Finish or stop it to change the duration.'
+                                          : 'Solve as many puzzles as you can before time runs out. Each puzzle is worth 100 points.',
+                                      style: GameText.body(palette),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(height: GameTokens.spaceMd),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Choose a duration',
+                            style: GameText.heading(palette),
+                          ),
+                        ),
+                        const SizedBox(height: GameTokens.spaceXs),
+                        for (final option in vm.options)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: GameTokens.spaceXs,
+                            ),
+                            child: GameCard(
+                              selected: vm.selectedMinutes == option.minutes,
+                              onTap: vm.running
+                                  ? null
+                                  : () => vm.select(option.minutes),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: GameTokens.margin,
+                                vertical: GameTokens.spaceSm,
+                              ),
+                              semanticLabel:
+                                  '${option.minutes} minutes. ${option.best == null ? 'No record yet' : 'Best ${option.best} points'}',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    vm.selectedMinutes == option.minutes
+                                        ? Icons.radio_button_checked_rounded
+                                        : Icons.radio_button_unchecked_rounded,
+                                    color: palette.route,
+                                  ),
+                                  const SizedBox(width: GameTokens.spaceSm),
+                                  Expanded(
+                                    child: Text(
+                                      '${option.minutes} ${option.minutes == 1 ? 'minute' : 'minutes'}',
+                                      style: GameText.title(palette),
+                                    ),
+                                  ),
+                                  const SemanticAssetImage(
+                                    SemanticAsset.achievementTrophy,
+                                    size: 22,
+                                    fallback: Icon(
+                                      Icons.emoji_events_outlined,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  const SizedBox(width: GameTokens.space2xs),
+                                  Text(
+                                    option.best == null
+                                        ? 'No record yet'
+                                        : 'Best ${option.best}',
+                                    style: GameText.numeric(
+                                      GameText.label(palette).copyWith(
+                                        color: palette.mutedInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  for (final minutes in [1, 3, 5])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: GameCard(
-                        selected: model.attackMinutes == minutes,
-                        onTap: running
-                            ? null
-                            : () => model.selectAttackMinutes(minutes),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        semanticLabel:
-                            '$minutes minutes. Best ${model.attackBestFor(minutes)} points',
-                        child: Row(
-                          children: [
-                            GameArt(ArtKind.timer, size: 34),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                '$minutes min',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 22,
-                                ),
-                              ),
-                            ),
-                            GameArt(ArtKind.trophy, size: 22),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${model.attackBestFor(minutes)} pts',
-                              style: TextStyle(
-                                color: palette.mutedInk,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      GameTokens.margin,
+                      GameTokens.spaceXs,
+                      GameTokens.margin,
+                      GameTokens.spaceMd,
                     ),
-                  const SizedBox(height: 6),
-                  GameButton(
-                    label: running ? 'Resume' : 'Play',
-                    icon: Icons.play_arrow_rounded,
-                    onPressed: () => openPuzzle(
-                      context,
-                      const PuzzleId.attack('start/0'),
-                      timeAttack: true,
+                    child: GameButton(
+                      label: vm.startLabel,
+                      icon: Icons.play_arrow_rounded,
+                      onPressed: () => openPuzzle(
+                        context,
+                        const PuzzleId.attack('start/0'),
+                        timeAttack: true,
+                      ),
                     ),
                   ),
                 ],
