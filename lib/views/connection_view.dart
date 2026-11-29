@@ -22,8 +22,8 @@ import 'components/brand_mark.dart';
     ),
     ConnectivityState.online => (title: '', message: '', retry: false),
     ConnectivityState.offline => (
-      title: "You're offline",
-      message: 'Cloud sync is unavailable and progress will not be synced right now. Continue playing and saving locally?',
+      title: 'You’re offline',
+      message: 'Cloud save is paused until you reconnect. Your progress stays on this device. Continue playing?',
       retry: true,
     ),
   };

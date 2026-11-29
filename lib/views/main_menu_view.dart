@@ -51,7 +51,7 @@ Future<void> openPuzzle(
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Time Attack needs the device clock and local storage.',
+            'Time Attack could not start. Try again.',
           ),
         ),
       );
@@ -361,8 +361,8 @@ class _MainMenuViewState extends State<MainMenuView>
                         palette: palette,
                         value: '${model.streak.count}',
                         label: recoveryDay == null
-                            ? '${model.streak.count}-day streak'
-                            : '${model.streak.count}-day streak on hold',
+                            ? 'Daily streak, ${_dayCount(model.streak.count)}'
+                            : 'Daily streak on hold, ${_dayCount(model.streak.count)}',
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(builder: (_) => const StreakView()),
                         ),
@@ -373,7 +373,8 @@ class _MainMenuViewState extends State<MainMenuView>
                         art: ArtKind.hint,
                         palette: palette,
                         value: '${model.hintsRemaining}',
-                        label: '${model.hintsRemaining} hints. Get hints',
+                        label:
+                            '${model.hintsRemaining} ${model.hintsRemaining == 1 ? 'hint' : 'hints'}. Get hints',
                         onTap: () => showHintShop(context, model),
                       ),
                       const SizedBox(width: 8),
@@ -488,7 +489,9 @@ class _MainMenuViewState extends State<MainMenuView>
                         title: 'Achievements',
                         subtitle: availableAchievements == 0
                             ? 'No rewards waiting'
-                            : '$availableAchievements to claim',
+                            : availableAchievements == 1
+                            ? '1 reward ready'
+                            : '$availableAchievements rewards ready',
                         icon: const GameArt(ArtKind.trophy, size: 34),
                         onTap: () => Navigator.push<void>(
                           context,
@@ -518,7 +521,7 @@ class _MainMenuViewState extends State<MainMenuView>
                         palette: palette,
                         title: 'Research',
                         subtitle: researched > 0
-                            ? '$researched upgrades unlocked'
+                            ? '$researched ${researched == 1 ? 'upgrade' : 'upgrades'} unlocked'
                             : 'Permanent upgrades',
                         icon: GameArt(ArtKind.research, size: 30),
                         onTap: () => Navigator.of(context).push<void>(
@@ -1005,14 +1008,15 @@ class _DailyCard extends StatelessWidget {
 
   String get statusText => switch (status) {
     DailyStatus.completed => 'Completed${time == null ? '' : ' in $time'}',
-    DailyStatus.inProgress => 'In progress, $done of $dailyCheckpointCount',
+    DailyStatus.inProgress =>
+      'In progress, $done of $dailyCheckpointCount solved',
     DailyStatus.notStarted => 'Not started, $dailyCheckpointCount puzzles',
   };
 
   @override
   Widget build(BuildContext context) => GameCard(
     onTap: onTap,
-    semanticLabel: 'Daily challenge. $statusText. $action',
+    semanticLabel: 'Daily Challenge. $statusText. $action',
     padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
     child: LayoutBuilder(
       builder: (context, constraints) {
@@ -1027,7 +1031,7 @@ class _DailyCard extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                'Daily challenge',
+                'Daily Challenge',
                 maxLines: 1,
                 style: GameText.heading(palette),
               ),
@@ -1148,8 +1152,8 @@ class _TimeAttackCard extends StatelessWidget {
                 running
                     ? 'Run in progress'
                     : best > 0
-                    ? 'Best $best pts'
-                    : '1, 3 or 5 minute rush',
+                    ? 'Best $best points'
+                    : '1, 3 or 5 minutes',
                 style: TextStyle(
                   color: running ? palette.route : palette.mutedInk,
                   fontWeight: FontWeight.w600,
@@ -1179,7 +1183,7 @@ class _StoreCard extends StatelessWidget {
   Widget build(BuildContext context) => GameCard(
     key: const ValueKey('store-card'),
     onTap: onTap,
-    semanticLabel: 'Store. Themes, tips and more',
+    semanticLabel: 'Store. Themes, path tips and more',
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     child: Row(
       children: [
@@ -1195,7 +1199,7 @@ class _StoreCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Themes, tips & more',
+                'Themes, path tips & more',
                 style: TextStyle(
                   color: palette.mutedInk,
                   fontWeight: FontWeight.w600,
@@ -1480,3 +1484,5 @@ class _AttackSetup extends StatelessWidget {
     );
   }
 }
+
+String _dayCount(int count) => count == 1 ? '1 day' : '$count days';

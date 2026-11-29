@@ -92,8 +92,8 @@ class StreakViewModel {
   String get dailyActionLabel => switch ((recovering, dailyStatus)) {
     (true, DailyStatus.inProgress) => 'Resume recovery',
     (true, _) => 'Recover streak',
-    (_, DailyStatus.inProgress) => 'Resume Daily',
-    _ => 'Start Daily',
+    (_, DailyStatus.inProgress) => 'Resume Daily Challenge',
+    _ => 'Start Daily Challenge',
   };
 
   Future<FreezePurchaseResult> buyFreeze() async {

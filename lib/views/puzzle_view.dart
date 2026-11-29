@@ -396,7 +396,7 @@ class PuzzleView extends StatelessWidget {
                                   spacing: 12,
                                   children: [
                                     Text(
-                                      '${board.area - model.path.length} tiles left!',
+                                      '${board.area - model.path.length} ${board.area - model.path.length == 1 ? 'tile' : 'tiles'} left',
                                     ),
                                     FilledButton(
                                       onPressed: model.canClear
@@ -660,7 +660,7 @@ class _AttemptStarsRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: RatingStar(
                       earned: i < stars,
-                      size: 34,
+                      size: 48,
                       highContrast: highContrast,
                       palette: palette,
                     ),
@@ -789,7 +789,7 @@ class _CompletionState extends State<_Completion> {
         ? 'Checkpoint complete'
         : isLevel
         ? 'Level complete!'
-        : 'Daily complete!';
+        : 'Daily Challenge complete!';
     final returnLabel = isLevel ? 'Return to Journey' : 'Back';
     final returnAction = isLevel && onReturnToLevels != null
         ? onReturnToLevels
@@ -981,7 +981,7 @@ class _CompletionState extends State<_Completion> {
             label: isLevel
                 ? 'Next level'
                 : id.checkpoint == null
-                ? 'Next Daily'
+                ? 'Next Daily Challenge'
                 : 'Next checkpoint',
             icon: Icons.arrow_forward_rounded,
             onPressed: () => _openNextLevel(context, model, next),
@@ -994,6 +994,9 @@ class _CompletionState extends State<_Completion> {
 
     return ResultsScaffold(
       title: title,
+      subtitle: isLevel
+          ? '${chapterName(chapterFor(id.level))} · Level ${id.level}'
+          : null,
       hero: hero,
       summary: isLevel && levelTotal > 0
           ? _AnimatedStatCard(
@@ -1214,7 +1217,7 @@ class _DailyCelebration extends StatelessWidget {
                   ),
                 if (model.dailyStreakHints > 0)
                   Text(
-                    '+${model.dailyStreakHints} hints',
+                    '+${model.dailyStreakHints} ${model.dailyStreakHints == 1 ? 'hint' : 'hints'}',
                     style: GameText.numeric(GameText.label(palette)),
                   ),
                 if (coinsExtra > 0)
@@ -1258,14 +1261,14 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
             : busy
             ? 'Preparing video…'
             : unavailable
-            ? 'Try the video again'
-            : 'Watch a video for 1 hint';
+            ? 'Try video again'
+            : 'Watch ad for 1 hint';
         final hintNote = !ads.enabled
-            ? 'Video hints are not available right now.'
+            ? 'No video available right now.'
             : !canEarn
             ? 'You have used today’s video hints. They come back tomorrow.'
             : unavailable
-            ? 'No video is available right now. Try again shortly.'
+            ? 'No video available right now. Try again shortly.'
             : 'Free. The hint is added after the video finishes.';
         return GameDialog(
           art: const SemanticAssetImage(
@@ -1285,7 +1288,7 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                 variant: GameButtonVariant.rewarded,
                 label: watchLabel,
                 loading: busy,
-                semanticLabel: 'Watch a video for one hint. $watchLabel',
+                semanticLabel: 'Watch an ad for one hint. $watchLabel',
                 onPressed: !ads.enabled || !canEarn || busy
                     ? null
                     : () async {
@@ -1332,7 +1335,7 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                 price: economy.hintPrice,
                 affordable: shortfall <= 0,
                 semanticLabel: shortfall > 0
-                    ? 'Buy a hint for ${economy.hintPrice} coins. $shortfall more coins needed'
+                    ? 'Buy a hint for ${economy.hintPrice} coins. $shortfall more ${shortfall == 1 ? 'coin' : 'coins'} needed'
                     : 'Buy a hint for ${economy.hintPrice} coins',
                 onPressed: busy
                     ? null
@@ -1346,7 +1349,7 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                 child: Text(
                   shortfall > 0
                       ? 'You need $shortfall more ${shortfall == 1 ? 'coin' : 'coins'}.'
-                      : 'You have ${model.coinBalance} coins.',
+                      : 'You have ${model.coinBalance} ${model.coinBalance == 1 ? 'coin' : 'coins'}.',
                   textAlign: TextAlign.center,
                   style: GameText.caption(p),
                 ),
@@ -1817,7 +1820,9 @@ class _AttackResults extends StatelessWidget {
                     icon: Icons.bolt_rounded,
                   ),
                   StatItem(
-                    value: '${results.previousBest}',
+                    value: results.previousBest > 0
+                        ? '${results.previousBest}'
+                        : '–',
                     label: 'Previous best',
                     icon: Icons.emoji_events_outlined,
                   ),
@@ -1872,7 +1877,7 @@ class _AttackResults extends StatelessWidget {
                         content: Text(
                           posted
                               ? 'Score submitted.'
-                              : 'Score submission unavailable.',
+                              : 'Could not submit score. Try again later.',
                         ),
                       ),
                     );

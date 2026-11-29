@@ -250,7 +250,7 @@ class _CrateRewardState extends State<_CrateReward> {
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
         ),
         GameButton(
-          label: _busy ? 'Opening…' : 'Watch to open',
+          label: _busy ? 'Opening…' : 'Watch ad to open',
           variant: GameButtonVariant.rewarded,
           expand: false,
           loading: _busy,

@@ -338,6 +338,15 @@ final class BoardPalette {
         foregroundColor: ink,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        // Matches GameText.title so every page title, whether it is an
+        // AppBar or a GamePageHeader, has the same size and weight.
+        titleTextStyle: TextStyle(
+          color: ink,
+          fontFamily: 'Bricolage',
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          height: 1.15,
+        ),
       ),
     );
   }

@@ -642,7 +642,7 @@ class _StatGroupItem extends StatelessWidget {
 
 /// One achievement row: category art, title, description, coin reward and
 /// either a progress bar (locked) or a check (unlocked). Pass
-/// [semanticAssetForAchievement] for [asset].
+/// [semanticAssetForNativeAchievement] for [asset].
 class AchievementBanner extends StatelessWidget {
   const AchievementBanner({
     required this.title,
@@ -776,11 +776,15 @@ class ResultNavigation extends StatelessWidget {
   }
 }
 
-/// Layout for end-of-round screens (level complete, Daily, Time Attack): a
-/// celebratory [hero], [title], optional [subtitle], a [summary] (usually a
-/// [StatGroupCard]) and [rewards], with [navigation] pinned at the bottom.
-/// Content scrolls and takes its height from its children, so it fits a small
-/// phone at the default text scale and scrolls at larger scales.
+/// Layout for end-of-round screens (level complete, Daily, Time Attack).
+///
+/// Composition: a celebratory group ([hero], [title], [subtitle]) and a
+/// results group ([summary], [rewards]) are spread evenly through the space
+/// above the pinned [navigation], so the screen reads as one balanced
+/// moment instead of content stuck to the top and buttons stuck to the
+/// bottom. The content takes its height from its children and scrolls when
+/// it does not fit (small phones, large text, many achievements); the
+/// navigation stays reachable.
 class ResultsScaffold extends StatelessWidget {
   const ResultsScaffold({
     required this.title,
@@ -804,52 +808,72 @@ class ResultsScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    const padding = EdgeInsets.fromLTRB(
+      GameTokens.margin,
+      GameTokens.spaceSm,
+      GameTokens.margin,
+      GameTokens.spaceXs,
+    );
+    final celebration = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hero != null) ...[
+          Center(child: hero),
+          const SizedBox(height: GameTokens.spaceSm),
+        ],
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: GameText.display(p),
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: GameTokens.space2xs),
+          Text(
+            subtitle!,
+            textAlign: TextAlign.center,
+            style: GameText.body(p),
+          ),
+        ],
+      ],
+    );
+    final results = summary == null && rewards == null
+        ? null
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (summary != null) summary!,
+              if (summary != null && rewards != null)
+                const SizedBox(height: GameTokens.spaceSm),
+              if (rewards != null) rewards!,
+            ],
+          );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: GameTokens.contentWidth),
         child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  GameTokens.margin,
-                  GameTokens.spaceSm,
-                  GameTokens.margin,
-                  GameTokens.spaceXs,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (hero != null) ...[
-                      Center(child: hero),
-                      const SizedBox(height: GameTokens.spaceXs),
-                    ],
-                    Semantics(
-                      header: true,
-                      liveRegion: true,
-                      child: Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: GameText.display(p),
-                      ),
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  padding: padding,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: box.maxHeight > padding.vertical
+                          ? box.maxHeight - padding.vertical
+                          : 0,
                     ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: GameTokens.space2xs),
-                      Text(
-                        subtitle!,
-                        textAlign: TextAlign.center,
-                        style: GameText.body(p),
-                      ),
-                    ],
-                    if (summary != null) ...[
-                      const SizedBox(height: GameTokens.spaceSm),
-                      summary!,
-                    ],
-                    if (rewards != null) ...[
-                      const SizedBox(height: GameTokens.spaceSm),
-                      rewards!,
-                    ],
-                  ],
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [celebration, if (results != null) results],
+                    ),
+                  ),
                 ),
               ),
             ),

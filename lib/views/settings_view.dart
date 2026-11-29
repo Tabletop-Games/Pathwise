@@ -347,7 +347,7 @@ class StatisticsView extends StatelessWidget {
                   const SizedBox(height: GameTokens.gap),
                   _StatsSection(
                     art: ArtKind.calendar,
-                    title: 'Daily',
+                    title: 'Daily Challenge',
                     palette: palette,
                     rows: [
                       ('Completed', '${summary.dailySolved}'),
@@ -412,7 +412,7 @@ class StatisticsView extends StatelessWidget {
                               level: milestone,
                               total: model.levelsSolved,
                             ),
-                            label: 'Share Level Milestone',
+                            label: 'Share milestone',
                           )
                         : null,
                   ),
@@ -583,7 +583,7 @@ class _StarDistribution extends StatelessWidget {
           if (i > 0) const SizedBox(width: 6),
           Expanded(
             child: Semantics(
-              label: '${counts[i].$1} star levels: ${counts[i].$2}',
+              label: '${counts[i].$2} ${counts[i].$2 == 1 ? 'level' : 'levels'} with ${counts[i].$1} ${counts[i].$1 == 1 ? 'star' : 'stars'}',
               excludeSemantics: true,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
@@ -761,7 +761,7 @@ class _CheckForUpdatesState extends State<_CheckForUpdates> {
               AppUpdateOutcome.upToDate => 'Pathwise is up to date.',
               AppUpdateOutcome.downloaded => 'Update installed.',
               AppUpdateOutcome.started => 'Update started.',
-              AppUpdateOutcome.notCompleted => 'Update was cancelled.',
+              AppUpdateOutcome.notCompleted => 'Update cancelled.',
               AppUpdateOutcome.unavailable =>
                 'Google Play updates are unavailable right now.',
               AppUpdateOutcome.unsupported =>
@@ -852,11 +852,11 @@ class _NotificationSettingsSection extends StatelessWidget {
         secondary: const Icon(Icons.notifications_none_rounded),
         title: const Text('Reminders'),
         subtitle: !permitted && prefs.permissionAsked
-            ? const Text('Notifications are off for Pathwise in Android')
+            ? const Text('Notifications are turned off for Pathwise in Android')
             : Text(
                 prefs.enabled && permitted
                     ? 'On'
-                    : 'Off. Turn on for Daily and streak reminders',
+                    : 'Off. Turn on for Daily Challenge and streak reminders',
               ),
         value: prefs.enabled && permitted,
         onChanged: toggleMaster,
@@ -872,7 +872,7 @@ class _NotificationSettingsSection extends StatelessWidget {
         ),
       if (prefs.enabled && permitted) ...[
         SwitchListTile(
-          title: const Text('Daily challenge reminder'),
+          title: const Text('Daily Challenge reminder'),
           value: prefs.dailyReminder,
           onChanged: (v) =>
               model.updateNotificationPreferences((p) => p.dailyReminder = v),
@@ -884,7 +884,7 @@ class _NotificationSettingsSection extends StatelessWidget {
               model.updateNotificationPreferences((p) => p.streakReminder = v),
         ),
         SwitchListTile(
-          title: const Text('Puzzle invitations'),
+          title: const Text('Occasional puzzle reminders'),
           value: prefs.inviteReminder,
           onChanged: (v) =>
               model.updateNotificationPreferences((p) => p.inviteReminder = v),
@@ -893,8 +893,8 @@ class _NotificationSettingsSection extends StatelessWidget {
           title: const Text('Adaptive timing'),
           subtitle: Text(
             prefs.adaptiveTiming
-                ? 'Learns your play times (${_formatMinutes(context, learnedMinutes)})'
-                : 'Uses your preferred reminder time',
+                ? 'Based on when you play (${_formatMinutes(context, learnedMinutes)})'
+                : 'Uses your preferred time',
           ),
           value: prefs.adaptiveTiming,
           onChanged: (v) =>

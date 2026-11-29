@@ -101,7 +101,7 @@ class _FortuneViewState extends State<FortuneView> {
         if (mounted && !rewarded) {
           final fallback = shown
               ? 'Video closed before the reward finished.'
-              : 'Video unavailable. Try again shortly.';
+              : 'No video available right now.';
           messenger.showSnackBar(
             SnackBar(content: Text(ads.message ?? fallback)),
           );
@@ -226,14 +226,17 @@ class _FortuneViewState extends State<FortuneView> {
                 final catalog = snapshot.data;
                 if (snapshot.hasError) {
                   return GameStatePanel.error(
-                    title: 'The wheel could not be loaded',
-                    message: 'Check that the app is up to date and try again.',
+                    title: 'The wheel is unavailable',
+                    message:
+                        'Try again. If it keeps happening, update the app.',
                     onAction: () =>
                         setState(() => _catalog = loadFortuneCatalog()),
                   );
                 }
                 if (catalog == null) {
-                  return const GameStatePanel.loading(title: 'Loading wheel');
+                  return const GameStatePanel.loading(
+                    title: 'Preparing wheel…',
+                  );
                 }
                 return Align(
                   alignment: Alignment.topCenter,
@@ -348,7 +351,7 @@ class _FortuneViewState extends State<FortuneView> {
                                 ? 'Ad spin unavailable'
                                 : (videoReady
                                       ? 'Watch ad to spin'
-                                      : 'Loading video'),
+                                      : 'Preparing video…'),
                             onPressed: canVideoSpin
                                 ? () => _spin(catalog, video: true)
                                 : null,
@@ -357,7 +360,7 @@ class _FortuneViewState extends State<FortuneView> {
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Text(
-                                'Ad spins are not available right now.',
+                                'No video available right now.',
                                 textAlign: TextAlign.center,
                                 style: GameText.caption(palette),
                               ),
@@ -527,7 +530,7 @@ class _WheelSpinButtonState extends State<_WheelSpinButton> {
       icon: wait > 0 ? Icons.timer_outlined : Icons.rotate_right_rounded,
       loading: widget.busy,
       label: widget.busy
-          ? 'Spinning'
+          ? 'Spinning…'
           : wait > 0
           ? 'Next free spin in ${fortuneCountdown(wait)}'
           : 'Free spin',

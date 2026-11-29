@@ -10,7 +10,7 @@ class ShareResultButton extends StatelessWidget {
   const ShareResultButton({
     super.key,
     required this.result,
-    this.label = 'Share your result',
+    this.label = 'Share result',
     this.prominent = false,
   });
 
@@ -64,9 +64,9 @@ class _ShareViewState extends State<ShareView> {
     try {
       feedback = await action();
     } on PlatformException {
-      feedback = 'This action is unavailable on your device.';
+      feedback = 'Sharing is unavailable on this device.';
     } on MissingPluginException {
-      feedback = 'This action is unavailable on your device.';
+      feedback = 'Sharing is unavailable on this device.';
     }
     if (!mounted) return;
     setState(() {
@@ -80,7 +80,7 @@ class _ShareViewState extends State<ShareView> {
     final message = ShareContentBuilder.message(widget.result, _destination);
     final linkedIn = _destination == ShareDestination.linkedin;
     return Scaffold(
-      appBar: AppBar(title: const Text('Share your result')),
+      appBar: AppBar(title: const Text('Share result')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -134,8 +134,7 @@ class _ShareViewState extends State<ShareView> {
                             if (!opened && linkedIn) {
                               return 'Caption copied. LinkedIn sharing couldn’t be opened on this device.';
                             }
-                            if (!opened)
-                              return 'No compatible sharing app could be opened.';
+                            if (!opened) return 'No sharing app is available.';
                             return linkedIn
                                 ? 'Caption copied and ready to paste.'
                                 : null;
@@ -143,9 +142,9 @@ class _ShareViewState extends State<ShareView> {
                     icon: const PathIcon(ControlGlyph.share),
                     label: Text(
                       linkedIn
-                          ? 'Copy Caption and Open LinkedIn'
+                          ? 'Copy caption and open LinkedIn'
                           : _destination == ShareDestination.android
-                          ? 'Open Android Share Sheet'
+                          ? 'Open Android share sheet'
                           : 'Share with ${_destination.label}',
                     ),
                   ),
@@ -159,7 +158,7 @@ class _ShareViewState extends State<ShareView> {
                             );
                             return 'Message copied.';
                           }),
-                    child: const Text('Copy Message'),
+                    child: const Text('Copy message'),
                   ),
                   TextButton(
                     onPressed: _busy
@@ -168,7 +167,7 @@ class _ShareViewState extends State<ShareView> {
                             await widget.service.copyLink();
                             return 'Link copied.';
                           }),
-                    child: const Text('Copy Link'),
+                    child: const Text('Copy link'),
                   ),
                 ],
               ),

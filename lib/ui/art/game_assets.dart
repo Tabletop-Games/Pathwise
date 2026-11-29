@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../logic/mechanic_tutorials.dart';
-import '../../model/economy.dart';
 import '../../model/native_achievements.dart';
 import '../../model/path_tips.dart';
 import '../../model/progression.dart';
@@ -110,15 +109,9 @@ enum SemanticAsset {
   videoReward('assets/art/ui/video_reward.webp'),
   mysteryDiscovery('assets/art/ui/gift.webp'),
 
-  // Achievement categories (see [semanticAssetForAchievement]).
-  achievementProgress('assets/art/ui/compass.webp'),
-  achievementStreak('assets/art/ui/flame.webp'),
-  achievementSkill('assets/art/ui/check.webp'),
-  achievementCollection('assets/art/ui/themes_forever.webp'),
-  achievementTime('assets/art/ui/timer.webp'),
-  achievementResearch('assets/art/ui/research.webp'),
-  achievementSupply('assets/art/resources/crate.webp'),
+  // Generic achievement emblem, used for notifications that name no category.
   achievementTrophy('assets/art/ui/trophy.webp'),
+  achievementResearch('assets/art/ui/research.webp'),
 
   // Native achievement groups and tiers (see
   // [semanticAssetForNativeAchievement]). No dedicated art yet.
@@ -137,20 +130,24 @@ enum SemanticAsset {
   achievementPathTips(transparentPlaceholderPath),
   achievementCrates(transparentPlaceholderPath),
 
-  // One ID per research item (see [semanticAssetForResearch]).
-  researchMagnet('assets/art/resources/coin.webp'),
-  researchGolden('assets/art/ui/check.webp'),
-  researchFortune('assets/art/ui/daily.webp'),
-  researchMastery('assets/art/ui/achievement.webp'),
-  researchHunter('assets/art/resources/crate.webp'),
-  researchCollector('assets/art/resources/chest_open.webp'),
-  researchEfficiency('assets/art/ui/timer.webp'),
-  researchSavings('assets/art/resources/coin_stack_1.webp'),
+  // One ID per research item (see [semanticAssetForResearch]). Every item is
+  // its own concept and none may borrow another feature's artwork (a coin
+  // pile is not a magnet, a stopwatch is not boost efficiency), so all stay on
+  // the placeholder until dedicated art exists; the screen draws a distinct
+  // vector icon meanwhile.
+  researchMagnet(transparentPlaceholderPath),
+  researchGolden(transparentPlaceholderPath),
+  researchFortune(transparentPlaceholderPath),
+  researchMastery(transparentPlaceholderPath),
+  researchHunter(transparentPlaceholderPath),
+  researchCollector(transparentPlaceholderPath),
+  researchEfficiency(transparentPlaceholderPath),
+  researchSavings(transparentPlaceholderPath),
   researchMomentum(transparentPlaceholderPath),
-  researchSpecialist('assets/art/resources/coin_stack_3.webp'),
-  researchTuning('assets/art/ui/boost.webp'),
-  researchProcurement('assets/art/ui/store.webp'),
-  researchScout('assets/art/ui/compass.webp'),
+  researchSpecialist(transparentPlaceholderPath),
+  researchTuning(transparentPlaceholderPath),
+  researchProcurement(transparentPlaceholderPath),
+  researchScout(transparentPlaceholderPath),
 
   // One ID per boost (see [semanticAssetForBoost]).
   boostQuickCharge('assets/art/ui/boost_2x_fast.webp'),
@@ -235,51 +232,6 @@ SemanticAsset semanticAssetForCoinPack(String productId) => switch (productId) {
   _ => SemanticAsset.coin,
 };
 
-/// Achievement categories group the 14 achievements for display.
-enum AchievementCategory {
-  progress('Progress'),
-  streak('Streaks'),
-  skill('Skill'),
-  collection('Collection'),
-  time('Time Attack'),
-  research('Research'),
-  supply('Supplies');
-
-  const AchievementCategory(this.label);
-  final String label;
-
-  SemanticAsset get asset => switch (this) {
-    progress => SemanticAsset.achievementProgress,
-    streak => SemanticAsset.achievementStreak,
-    skill => SemanticAsset.achievementSkill,
-    collection => SemanticAsset.achievementCollection,
-    time => SemanticAsset.achievementTime,
-    research => SemanticAsset.achievementResearch,
-    supply => SemanticAsset.achievementSupply,
-  };
-}
-
-AchievementCategory achievementCategory(Achievement achievement) =>
-    switch (achievement) {
-      Achievement.trailhead ||
-      Achievement.trailblazer ||
-      Achievement.pathfinder ||
-      Achievement.twentyFive ||
-      Achievement.hundred ||
-      Achievement.fiveHundred ||
-      Achievement.thousand => AchievementCategory.progress,
-      Achievement.dailyHabit ||
-      Achievement.weeklyRitual => AchievementCategory.streak,
-      Achievement.unaided => AchievementCategory.skill,
-      Achievement.collector => AchievementCategory.collection,
-      Achievement.timeTrial => AchievementCategory.time,
-      Achievement.researcher => AchievementCategory.research,
-      Achievement.legendaryCrate => AchievementCategory.supply,
-    };
-
-SemanticAsset semanticAssetForAchievement(Achievement achievement) =>
-    achievementCategory(achievement).asset;
-
 /// Display groups for the native achievements. Only groups that contain a
 /// visible achievement are offered as filters.
 enum AchievementGroup {
@@ -325,10 +277,9 @@ SemanticAsset semanticAssetForNativeAchievement(NativeAchievement item) =>
             : SemanticAsset.achievementStarTier3,
       AchievementMetric.hintFree => SemanticAsset.achievementHintFree,
       AchievementMetric.precision => SemanticAsset.achievementPrecision,
-      AchievementMetric.daily => item.target >= 30
-          ? SemanticAsset.achievementStreak
-          : SemanticAsset.achievementDaily,
-      AchievementMetric.attackFinished => SemanticAsset.achievementTimeAttackFirst,
+      AchievementMetric.daily => SemanticAsset.achievementDaily,
+      AchievementMetric.attackFinished =>
+        SemanticAsset.achievementTimeAttackFirst,
       AchievementMetric.attackScore =>
         item.target <= 300
             ? SemanticAsset.achievementTimeAttackTier1

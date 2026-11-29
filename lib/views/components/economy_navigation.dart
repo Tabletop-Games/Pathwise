@@ -24,7 +24,8 @@ Future<void> showInsufficientCoins(
         art: GameArt(ArtKind.coinStack2, size: 64),
         title: itemName,
         child: Semantics(
-          label: 'You need $shortfall more coins',
+          label:
+              'You need $shortfall more ${shortfall == 1 ? 'coin' : 'coins'}',
           excludeSemantics: true,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

@@ -93,7 +93,7 @@ class StreakView extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: GameTokens.spaceSm),
                         child: Text(
-                          'Restore your streak by completing each missed Daily and today’s challenge.',
+                          'Restore your streak by completing each missed Daily Challenge and today’s.',
                           textAlign: TextAlign.center,
                           style: GameText.label(palette),
                         ),
@@ -110,7 +110,7 @@ class StreakView extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Next Daily pays ${vm.nextReward} coins',
+                                  'Next Daily Challenge pays ${vm.nextReward} ${vm.nextReward == 1 ? 'coin' : 'coins'}',
                                   style: GameText.heading(palette),
                                 ),
                                 const SizedBox(height: GameTokens.space2xs),
@@ -164,7 +164,7 @@ class StreakView extends StatelessWidget {
                                 if (!freezeFull) ...[
                                   const SizedBox(height: GameTokens.space2xs),
                                   Text(
-                                    'Costs ${vm.freezePrice} coins',
+                                    'Costs ${vm.freezePrice} ${vm.freezePrice == 1 ? 'coin' : 'coins'}',
                                     style: GameText.caption(palette),
                                   ),
                                 ],
@@ -182,7 +182,7 @@ class StreakView extends StatelessWidget {
                               price: vm.freezePrice,
                               affordable: model.coinBalance >= vm.freezePrice,
                               semanticLabel:
-                                  'Buy Streak Freeze for ${vm.freezePrice} coins',
+                                  'Buy Streak Freeze for ${vm.freezePrice} ${vm.freezePrice == 1 ? 'coin' : 'coins'}',
                               onTap: freezeFull
                                   ? null
                                   : () => _buyFreeze(context, model, vm),
@@ -193,7 +193,7 @@ class StreakView extends StatelessWidget {
                     const SizedBox(height: GameTokens.spaceMd),
                     if (vm.dailyDone)
                       GameButton(
-                        label: 'View today’s Daily',
+                        label: 'View today’s Daily Challenge',
                         variant: GameButtonVariant.secondary,
                         onPressed: () => openPuzzle(context, vm.dailyTarget),
                       )
@@ -266,7 +266,8 @@ class _Hero extends StatelessWidget {
           const SemanticAssetImage(SemanticAsset.streakFlame, size: 84),
           const SizedBox(height: GameTokens.spaceXs),
           Semantics(
-            label: '${vm.count} ${vm.count == 1 ? 'day' : 'days'} streak',
+            label:
+                'Current streak: ${vm.count} ${vm.count == 1 ? 'day' : 'days'}',
             excludeSemantics: true,
             child: Column(
               children: [
@@ -277,7 +278,7 @@ class _Hero extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'day streak',
+                  'Current streak',
                   style: GameText.heading(palette),
                 ),
               ],
@@ -285,14 +286,14 @@ class _Hero extends StatelessWidget {
           ),
           const SizedBox(height: GameTokens.spaceXs),
           Semantics(
-            label: 'Longest streak: ${vm.longest} days',
+            label: 'Best streak: ${vm.longest} ${vm.longest == 1 ? 'day' : 'days'}',
             excludeSemantics: true,
             child: InfoChip(
               icon: const SemanticAssetImage(
                 SemanticAsset.achievementTrophy,
                 size: 16,
               ),
-              label: 'Longest ${vm.longest}',
+              label: 'Best streak ${vm.longest}',
             ),
           ),
         ],

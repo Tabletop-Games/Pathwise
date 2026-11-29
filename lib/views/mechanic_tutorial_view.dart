@@ -173,7 +173,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
       ),
       MechanicTutorial.ice => (
         'Ice',
-        'Ice carries the path straight ahead until a normal tile.',
+        'Ice carries the path straight ahead until it reaches a normal tile.',
         mechanicDemonstrated
             ? 'Great! Ice carries your path forward automatically. Now complete the puzzle.'
             : 'Enter the ice tile to the right.',

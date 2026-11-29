@@ -8,7 +8,6 @@ import '../logic/achievement_sync.dart';
 import '../logic/play_games.dart';
 import '../logic/social_sharing.dart';
 import '../model/app_model.dart';
-import '../model/app_themes.dart';
 import '../model/economy.dart';
 import '../model/native_achievements.dart';
 import '../ui/art/game_assets.dart';
@@ -23,15 +22,12 @@ class PlayGamesView extends StatefulWidget {
   State<PlayGamesView> createState() => _PlayGamesViewState();
 }
 
-enum _Filter {
-  all('All'),
-  ready('Ready to claim'),
-  inProgress('In progress'),
-  earned('Earned');
+/// The one visible selector. [progress] holds what is still locked; [earned]
+/// holds everything unlocked, with rewards waiting to be claimed listed first.
+enum _Tab { progress, earned }
 
-  const _Filter(this.label);
-  final String label;
-}
+/// Length of every row, switcher and tint transition on this screen.
+const _swap = Duration(milliseconds: 180);
 
 enum _State { ready, inProgress, earned }
 
@@ -45,16 +41,24 @@ class _Entry {
   double get fraction => item.target == 0 ? 0 : progress / item.target;
 }
 
+/// A quiet heading between groups of rows in the list.
+class _Section {
+  const _Section(this.title);
+  final String title;
+}
+
 class _PlayGamesViewState extends State<PlayGamesView> {
   bool _busy = false;
   bool _claiming = false;
   String _message = '';
-  _Filter _filter = _Filter.all;
+  /// Chosen on first build: Earned when a reward is waiting, so pending
+  /// rewards are the first thing the player sees.
+  _Tab? _tab;
   AchievementGroup? _group;
 
   /// Achievements claimed in this visit. They keep their place and show the
-  /// success state until the filter changes, so a claim never makes a card
-  /// jump or vanish under the player's finger.
+  /// success state until the tab or category changes, so a claim never makes a
+  /// row jump or vanish under the player's finger.
   final _recentlyClaimed = <String>{};
 
   Future<void> _run(Future<String> Function() action) async {
@@ -98,7 +102,8 @@ class _PlayGamesViewState extends State<PlayGamesView> {
       entries.add(_Entry(item, state, progress));
     }
     // Claimable first, then nearest completion, then unlocked ones. The sort is
-    // stable on catalogue order for equal progress.
+    // stable on catalogue order for equal progress, so the earned list keeps
+    // catalogue order (no earned-at time is stored).
     final order = {for (final (i, e) in entries.indexed) e.item.id: i};
     entries.sort((a, b) {
       final rank = a.state.index.compareTo(b.state.index);
@@ -112,28 +117,104 @@ class _PlayGamesViewState extends State<PlayGamesView> {
     return entries;
   }
 
+  /// List items for the selected tab. Section headings appear only when a
+  /// reward is waiting, so everyone else sees a plain list.
+  List<Object> _items(List<_Entry> visible, _Tab tab) {
+    if (tab == _Tab.progress) {
+      return [
+        for (final e in visible)
+          if (e.state == _State.inProgress) e,
+      ];
+    }
+    final ready = [
+      for (final e in visible)
+        if (e.state == _State.ready) e,
+    ];
+    final claimed = [
+      for (final e in visible)
+        if (e.state == _State.earned) e,
+    ];
+    return [
+      if (ready.isNotEmpty) ...[
+        _Section('Ready to claim · ${ready.length}'),
+        ...ready,
+      ],
+      if (claimed.isNotEmpty) ...[
+        if (ready.isNotEmpty) const _Section('Claimed'),
+        ...claimed,
+      ],
+    ];
+  }
+
+  void _select(_Tab tab) => setState(() {
+    _tab = tab;
+    _recentlyClaimed.clear();
+  });
+
+  void _setGroup(AchievementGroup? group) => setState(() {
+    _group = group;
+    _recentlyClaimed.clear();
+  });
+
+  Future<void> _chooseGroup(
+    List<AchievementGroup> groups,
+    Map<AchievementGroup, int> counts,
+    int total,
+  ) async {
+    final choice = await showModalBottomSheet<({AchievementGroup? group})>(
+      context: context,
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (context) => _CategorySheet(
+        selected: _group,
+        groups: groups,
+        counts: counts,
+        total: total,
+      ),
+    );
+    if (choice == null || !mounted) return;
+    _setGroup(choice.group);
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
     final sync = context.watch<AchievementSync>();
-    final palette = BoardPalette.palettes[model.theme]!;
+    final palette = context.palette;
     final all = _entries(model, sync);
     final earnedCount = all.where((e) => e.state != _State.inProgress).length;
-    final readyCount = all.where((e) => e.state == _State.ready).length;
+    final rewardsReady = all
+        .where(
+          (e) =>
+              e.state == _State.ready &&
+              !model.nativeAchievementRewardClaimed(e.item),
+        )
+        .length;
+    final counts = <AchievementGroup, int>{};
+    for (final e in all) {
+      counts.update(
+        achievementGroupFor(e.item.metric),
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
+    }
     final groups = [
-      for (final group in AchievementGroup.values)
-        if (all.any((e) => achievementGroupFor(e.item.metric) == group)) group,
+      for (final candidate in AchievementGroup.values)
+        if (counts.containsKey(candidate)) candidate,
     ];
-    final shown = all.where((e) {
-      final inFilter = switch (_filter) {
-        _Filter.all => true,
-        _Filter.ready => e.state == _State.ready,
-        _Filter.inProgress => e.state == _State.inProgress,
-        _Filter.earned => e.state != _State.inProgress,
-      };
-      return inFilter &&
-          (_group == null || achievementGroupFor(e.item.metric) == _group);
-    }).toList();
+    final active = _group;
+    final visible = active == null
+        ? all
+        : all
+              .where((e) => achievementGroupFor(e.item.metric) == active)
+              .toList();
+    final progressCount = visible
+        .where((e) => e.state == _State.inProgress)
+        .length;
+    final earnedListCount = visible.length - progressCount;
+    final tab = _tab ??= rewardsReady > 0 ? _Tab.earned : _Tab.progress;
+    final items = _items(visible, tab);
     final syncProblem =
         sync.enabled &&
         sync.configuredCount > 0 &&
@@ -154,17 +235,41 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                       title: 'Achievements',
                       leading: IconButton(
                         tooltip: 'Back',
-                        icon: Icon(Icons.arrow_back_rounded, color: palette.ink),
+                        icon: Icon(
+                          Icons.arrow_back_rounded,
+                          color: palette.ink,
+                        ),
                         onPressed: () => Navigator.maybePop(context),
                       ),
-                      trailing: CurrencyBalance(
-                        amount: model.coinBalance,
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                const StoreView(section: StoreSection.coins),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (groups.length > 1)
+                            IconButton(
+                              tooltip: 'Filter achievements',
+                              icon: Icon(
+                                active == null
+                                    ? Icons.filter_list_rounded
+                                    : Icons.filter_alt_rounded,
+                                color: active == null
+                                    ? palette.ink
+                                    : palette.route,
+                              ),
+                              onPressed: () => unawaited(
+                                _chooseGroup(groups, counts, all.length),
+                              ),
+                            ),
+                          CurrencyBalance(
+                            amount: model.coinBalance,
+                            onTap: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => const StoreView(
+                                  section: StoreSection.coins,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -179,46 +284,32 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                           _Overview(
                             earned: earnedCount,
                             total: all.length,
-                            ready: readyCount,
+                            rewardsReady: rewardsReady,
                           ),
                           const SizedBox(height: GameTokens.spaceXs),
-                          GameSegmented<_Filter>(
-                            selected: _filter,
-                            onChanged: (value) => setState(() {
-                              _filter = value;
-                              _recentlyClaimed.clear();
-                            }),
+                          GameSegmented<_Tab>(
+                            selected: tab,
+                            onChanged: _select,
                             segments: [
-                              for (final f in _Filter.values)
-                                (value: f, label: f.label),
+                              (
+                                value: _Tab.progress,
+                                label: 'In progress ($progressCount)',
+                              ),
+                              (
+                                value: _Tab.earned,
+                                label: 'Earned ($earnedListCount)',
+                              ),
                             ],
                           ),
-                          if (groups.length > 1) ...[
-                            const SizedBox(height: GameTokens.spaceXs),
-                            SizedBox(
-                              height: 40,
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                children: [
-                                  for (final group in [null, ...groups])
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        right: GameTokens.gap,
-                                      ),
-                                      child: ChoiceChip(
-                                        label: Text(group?.label ?? 'Any type'),
-                                        selected: _group == group,
-                                        onSelected: (_) => setState(() {
-                                          _group = group;
-                                          _recentlyClaimed.clear();
-                                        }),
-                                      ),
-                                    ),
-                                ],
+                          if (active != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: _ActiveFilterChip(
+                                label: active.label,
+                                onClear: () => _setGroup(null),
                               ),
                             ),
-                          ],
-                          if (syncProblem || _message.isNotEmpty)
+                          if (syncProblem && _message.isEmpty)
                             Padding(
                               padding: const EdgeInsets.only(
                                 top: GameTokens.spaceXs,
@@ -226,12 +317,10 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                               child: Semantics(
                                 liveRegion: true,
                                 child: Text(
-                                  _message.isNotEmpty
-                                      ? _message
-                                      : 'Google Play is unavailable. Local progress is saved for syncing.',
-                                  style: GameText.caption(
-                                    palette,
-                                  ).copyWith(color: palette.ink),
+                                  'Google Play isn’t reachable. Progress is saved here.',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GameText.caption(palette),
                                 ),
                               ),
                             ),
@@ -240,12 +329,14 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                       ),
                     ),
                   ),
-                  if (shown.isEmpty)
+                  if (items.isEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.all(GameTokens.spaceMd),
                         child: Text(
-                          'Nothing here yet.',
+                          tab == _Tab.progress
+                              ? 'Everything here is earned.'
+                              : 'Nothing earned yet.',
                           textAlign: TextAlign.center,
                           style: GameText.caption(palette),
                         ),
@@ -257,17 +348,24 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                         horizontal: GameTokens.spaceSm,
                       ),
                       sliver: SliverList.builder(
-                        itemCount: shown.length,
+                        itemCount: items.length,
                         itemBuilder: (context, index) {
-                          final entry = shown[index];
-                          return _AchievementCard(
+                          final item = items[index];
+                          if (item is _Section) {
+                            return _SectionHeader(item.title);
+                          }
+                          final entry = item as _Entry;
+                          return _AchievementRow(
                             key: ValueKey(entry.item.id),
                             entry: entry,
-                            model: model,
+                            claimed: model.nativeAchievementRewardClaimed(
+                              entry.item,
+                            ),
                             celebrating: _recentlyClaimed.contains(
                               entry.item.id,
                             ),
                             claiming: _claiming,
+                            canClaim: !model.storageError,
                             onClaim: () => _claim(entry.item),
                           );
                         },
@@ -306,7 +404,7 @@ class _PlayGamesViewState extends State<PlayGamesView> {
 
   /// Ignores a second tap while a claim is in flight so one reward is never
   /// requested twice. The wallet ledger remains the source of truth. A failed
-  /// claim rolls the card back to claimable.
+  /// claim rolls the row back to claimable.
   Future<void> _claim(NativeAchievement item) async {
     if (_claiming) return;
     final model = context.read<AppModel>();
@@ -328,52 +426,238 @@ class _PlayGamesViewState extends State<PlayGamesView> {
   }
 }
 
+/// One slim open row: count, thin progress bar and, only while rewards wait,
+/// a small reward-coloured line. No card, so nothing nests inside a card.
 class _Overview extends StatelessWidget {
   const _Overview({
     required this.earned,
     required this.total,
-    required this.ready,
+    required this.rewardsReady,
   });
 
-  final int earned, total, ready;
+  final int earned, total, rewardsReady;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return GameCard(
-      padding: const EdgeInsets.all(10),
-      semanticLabel:
-          '$earned of $total earned${ready > 0 ? ', $ready ready to claim' : ''}',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const SemanticAssetImage(
-                SemanticAsset.achievementTrophy,
-                size: 32,
-                fallback: Icon(Icons.emoji_events_rounded),
-              ),
-              const SizedBox(width: GameTokens.spaceXs),
-              Expanded(
-                child: Text(
-                  '$earned of $total earned',
-                  style: GameText.numeric(GameText.heading(p)),
-                ),
-              ),
-              if (ready > 0)
-                Text(
-                  ready == 1 ? '1 reward ready' : '$ready rewards ready',
-                  style: GameText.numeric(
-                    GameText.label(p).copyWith(color: p.route),
+    final rewards = rewardsReady == 1
+        ? '1 reward ready'
+        : '$rewardsReady rewards ready';
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '$earned of $total earned${rewardsReady > 0 ? ', $rewards' : ''}',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: GameTokens.space2xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$earned of $total earned',
+                    style: GameText.numeric(GameText.heading(p)),
                   ),
                 ),
-            ],
+                if (rewardsReady > 0)
+                  Text(
+                    rewards,
+                    style: GameText.numeric(
+                      GameText.label(p).copyWith(color: p.route),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            GameBar(value: total == 0 ? 0 : earned / total, height: 4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The dismissible chip that shows the active category under the overview.
+class _ActiveFilterChip extends StatelessWidget {
+  const _ActiveFilterChip({required this.label, required this.onClear});
+
+  final String label;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      label: 'Clear $label filter',
+      excludeSemantics: true,
+      onTap: onClear,
+      child: InkWell(
+        onTap: onClear,
+        borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: GameTokens.minTouch),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(
+                horizontal: GameTokens.spaceSm,
+              ),
+              decoration: BoxDecoration(
+                color: p.route.withValues(alpha: p.dark ? .18 : .12),
+                borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+                border: Border.all(color: p.route.withValues(alpha: .45)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: GameText.label(p)),
+                  const SizedBox(width: 6),
+                  Icon(Icons.close_rounded, size: 16, color: p.ink),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: GameTokens.spaceXs),
-          GameBar(value: total == 0 ? 0 : earned / total, height: 6),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet listing "All" and the groups that exist, with counts.
+class _CategorySheet extends StatelessWidget {
+  const _CategorySheet({
+    required this.selected,
+    required this.groups,
+    required this.counts,
+    required this.total,
+  });
+
+  final AchievementGroup? selected;
+  final List<AchievementGroup> groups;
+  final Map<AchievementGroup, int> counts;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    void pick(AchievementGroup? group) =>
+        Navigator.pop<({AchievementGroup? group})>(context, (group: group));
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(
+          GameTokens.margin,
+          GameTokens.spaceSm,
+          GameTokens.margin,
+          GameTokens.spaceMd,
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: GameTokens.spaceXs),
+            child: Semantics(
+              header: true,
+              child: Text('Filter achievements', style: GameText.title(p)),
+            ),
+          ),
+          _CategoryRow(
+            label: 'All',
+            count: total,
+            selected: selected == null,
+            onTap: () => pick(null),
+          ),
+          for (final group in groups)
+            _CategoryRow(
+              label: group.label,
+              count: counts[group] ?? 0,
+              selected: selected == group,
+              onTap: () => pick(group),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label, $count',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(GameTokens.smallRadius),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: GameTokens.minTouch),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: GameTokens.spaceXs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: selected
+                        ? GameText.heading(p).copyWith(color: p.route)
+                        : GameText.heading(p),
+                  ),
+                ),
+                Text('$count', style: GameText.numeric(GameText.caption(p))),
+                SizedBox(
+                  width: 28,
+                  child: selected
+                      ? Icon(Icons.check_rounded, size: 20, color: p.route)
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GameTokens.spaceXs,
+        GameTokens.spaceSm,
+        GameTokens.spaceXs,
+        GameTokens.space2xs,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: GameText.label(p).copyWith(color: p.mutedInk),
+        ),
       ),
     );
   }
@@ -428,7 +712,7 @@ class _SyncFooter extends StatelessWidget {
                   variant: GameButtonVariant.secondary,
                   compact: true,
                   expand: false,
-                  label: 'Sync Progress',
+                  label: 'Sync progress',
                   onPressed:
                       busy || sync.status == AchievementSyncStatus.syncing
                       ? null
@@ -463,147 +747,201 @@ class _SyncFooter extends StatelessWidget {
   }
 }
 
-class _AchievementCard extends StatelessWidget {
-  const _AchievementCard({
+enum _Trailing { none, claim, share }
+
+/// A flat achievement row: art, name and one to two lines of description, and
+/// one trailing control that depends on the state. A hairline separates rows;
+/// a claimable row also gets a low-alpha accent tint.
+class _AchievementRow extends StatelessWidget {
+  const _AchievementRow({
     required this.entry,
-    required this.model,
+    required this.claimed,
     required this.celebrating,
     required this.claiming,
+    required this.canClaim,
     required this.onClaim,
     super.key,
   });
 
   final _Entry entry;
-  final AppModel model;
+  final bool claimed;
   final bool celebrating;
   final bool claiming;
+  final bool canClaim;
   final Future<void> Function() onClaim;
 
   @override
   Widget build(BuildContext context) {
     final item = entry.item;
-    final palette = context.palette;
+    final p = context.palette;
     final reward = economy.nativeAchievementCoins(item);
     final ready = entry.state == _State.ready;
     final earned = entry.state != _State.inProgress;
-    final claimed = model.nativeAchievementRewardClaimed(item);
-    final art = Opacity(
-      opacity: earned ? 1 : .6,
-      child: SemanticAssetImage(
-        semanticAssetForNativeAchievement(item),
-        size: 40,
-        fallback: Icon(Icons.emoji_events_rounded, color: palette.route),
-      ),
-    );
-    final showClaim = ready && !(celebrating && claimed);
-    final status = ready
-        ? celebrating && claimed
-              ? 'Reward claimed'
-              : 'Ready to claim'
+    final claimable = ready && !claimed;
+    final justClaimed = ready && claimed;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _swap;
+    final status = claimable
+        ? 'Ready to claim'
+        : justClaimed
+        ? 'Reward claimed'
         : earned
         ? claimed
-              ? 'Claimed'
-              : 'Unlocked on Google Play'
+              ? 'Earned, reward claimed'
+              : 'Earned'
         : '${entry.progress} of ${item.target}';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: GameTokens.gap),
-      child: GameCard(
-        color: ready && !claimed
-            ? Color.lerp(palette.card, palette.accent, palette.dark ? .14 : .16)
-            : null,
-        selected: ready && !claimed,
-        semanticLabel:
-            '${item.name}. ${item.description}. $status. $reward coins',
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                art,
-                const SizedBox(width: GameTokens.spaceXs),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GameText.heading(palette),
-                      ),
-                      Text(
-                        item.description,
-                        maxLines: earned ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GameText.caption(palette),
-                      ),
-                    ],
-                  ),
-                ),
-                if (showClaim)
-                  GameButton(
-                    label: 'Claim',
-                    compact: true,
-                    expand: false,
-                    variant: GameButtonVariant.purchase,
-                    price: reward,
-                    loading: claiming && celebrating,
-                    onPressed: model.storageError || claiming
-                        ? null
-                        : () => unawaited(onClaim()),
-                  )
-                else if (earned) ...[
-                  if (celebrating && claimed)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Text(
-                        'Claimed',
-                        style: GameText.label(
-                          palette,
-                        ).copyWith(color: palette.route),
-                      ),
-                    )
-                  else
-                    const SemanticAssetImage(SemanticAsset.check, size: 24),
-                  IconButton(
-                    tooltip: 'Share achievement',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.share_outlined),
-                    onPressed: () => const ShareDestinationService().open(
-                      ShareResult.achievement(item.name, item.description),
-                      ShareDestination.android,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            if (!earned) ...[
-              const SizedBox(height: GameTokens.spaceXs),
-              GameBar(value: entry.fraction, height: 6),
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(
-                    child: Text(
-                      status,
-                      style: GameText.numeric(GameText.label(palette)),
-                    ),
-                  ),
-                  Text(
-                    '+$reward coins',
-                    style: GameText.numeric(GameText.caption(palette)),
-                  ),
-                ],
-              ),
-            ],
-          ],
+    final kind = claimable
+        ? _Trailing.claim
+        : earned
+        ? _Trailing.share
+        : _Trailing.none;
+    final trailing = switch (kind) {
+      _Trailing.claim => GameButton(
+        label: 'Claim',
+        compact: true,
+        expand: false,
+        variant: GameButtonVariant.purchase,
+        price: reward,
+        loading: claiming && celebrating,
+        onPressed: !canClaim || claiming ? null : () => unawaited(onClaim()),
+      ),
+      _Trailing.share => IconButton(
+        tooltip: 'Share achievement',
+        icon: Icon(Icons.share_outlined, color: p.ink),
+        onPressed: () => const ShareDestinationService().open(
+          ShareResult.achievement(item.name, item.description),
+          ShareDestination.android,
         ),
       ),
+      _Trailing.none => const SizedBox.shrink(),
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: duration,
+          padding: const EdgeInsets.symmetric(
+            horizontal: GameTokens.spaceXs,
+            vertical: GameTokens.space2xs,
+          ),
+          decoration: BoxDecoration(
+            color: p.accent.withValues(
+              alpha: claimable ? (p.dark ? .12 : .18) : 0,
+            ),
+            borderRadius: BorderRadius.circular(GameTokens.smallRadius),
+          ),
+          child: AnimatedSize(
+            duration: duration,
+            alignment: Alignment.topCenter,
+            child: Row(
+              children: [
+                Opacity(
+                  opacity: earned ? 1 : .6,
+                  child: SemanticAssetImage(
+                    semanticAssetForNativeAchievement(item),
+                    size: 44,
+                    fallback: Icon(
+                      Icons.emoji_events_rounded,
+                      size: 28,
+                      color: p.route,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: GameTokens.spaceSm),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: GameTokens.space2xs,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          container: true,
+                          excludeSemantics: true,
+                          label:
+                              '${item.name}. ${item.description}. $status. $reward coins',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                item.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GameText.heading(p),
+                              ),
+                              Text(
+                                item.description,
+                                maxLines: claimable ? 3 : 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GameText.caption(p),
+                              ),
+                              if (!earned) ...[
+                                const SizedBox(height: 6),
+                                GameBar(value: entry.fraction, height: 6),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        status,
+                                        style: GameText.numeric(
+                                          GameText.label(p),
+                                        ),
+                                      ),
+                                    ),
+                                    const CoinMark(size: 14),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '$reward',
+                                      style: GameText.numeric(
+                                        GameText.caption(p),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (justClaimed)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                'Reward claimed',
+                                style: GameText.label(
+                                  p,
+                                ).copyWith(color: p.route),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: GameTokens.spaceXs),
+                AnimatedSwitcher(
+                  duration: duration,
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.centerRight,
+                    children: [...previous, if (current != null) current],
+                  ),
+                  child: KeyedSubtree(key: ValueKey(kind), child: trailing),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: GameTokens.spaceXs),
+          child: SizedBox(height: 1, child: ColoredBox(color: p.cardEdge)),
+        ),
+      ],
     );
   }
 }

@@ -172,18 +172,18 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Current level',
+            tooltip: 'Recenter on current level',
             icon: const Icon(Icons.my_location),
             onPressed: () => _focusLevel(model.highestUnlocked),
           ),
           IconButton(
             tooltip: 'Chapters',
-            icon: const Icon(Icons.map_outlined),
+            icon: const Icon(Icons.menu_book_outlined),
             onPressed: _chooseChapter,
           ),
           IconButton(
-            tooltip: 'Jump to level',
-            icon: const Icon(Icons.explore_outlined),
+            tooltip: 'Jump to level number',
+            icon: const Icon(Icons.tag_rounded),
             onPressed: () async {
               final level = await showDialog<int>(
                 context: context,
@@ -425,7 +425,7 @@ class _JourneyNode extends StatelessWidget {
     final semanticsLabel = current
         ? 'Level $level, current'
         : !playable
-        ? 'Level $level, locked. Clear level ${level - 1} to unlock'
+        ? 'Level $level, locked. Clear Level ${level - 1} to unlock'
         : completed
         ? 'Level $level, completed, $stars of 3 stars'
         : 'Level $level';
@@ -817,7 +817,7 @@ class _ChestStop extends StatelessWidget {
           context: context,
           animationStyle: _journeyAnimationStyle(context),
           builder: (dialogContext) => GameDialog(
-            title: '${chapterName(chapter)} chest',
+            title: '${chapterName(chapter)} treasure',
             art: GameArt(
               claimed ? ArtKind.treasureOpen : ArtKind.treasure,
               size: 56,

@@ -119,7 +119,7 @@ class _ChapterRewardDialogState extends State<_ChapterRewardDialog> {
             onPressed: _claiming ? null : () => Navigator.pop(context),
           ),
           GameButton(
-            label: _claiming ? 'Opening...' : 'Claim treasure',
+            label: _claiming ? 'Opening…' : 'Claim treasure',
             expand: false,
             loading: _claiming,
             onPressed: ready ? _claim : null,

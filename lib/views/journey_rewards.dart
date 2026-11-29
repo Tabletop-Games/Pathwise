@@ -146,7 +146,8 @@ class _CompletionBonusState extends State<CompletionBonus>
               const SizedBox(width: GameTokens.spaceXs),
               Expanded(
                 child: Text(
-                  '$multiplier× bonus collected! $collected extra coins added.',
+                  '$multiplier× bonus collected! '
+                  '$collected extra ${collected == 1 ? 'coin' : 'coins'} added.',
                   style: GameText.numeric(GameText.label(palette)),
                 ),
               ),
@@ -210,8 +211,8 @@ class _CompletionBonusState extends State<CompletionBonus>
               Expanded(
                 child: Text(
                   stopped
-                      ? '$mult× bonus · $extra extra coins'
-                      : 'Stop the marker for up to 4× extra coins.',
+                      ? '$mult× your coins · +$extra'
+                      : 'Stop the marker to multiply your coins, up to 4×.',
                   style: stopped
                       ? GameText.numeric(GameText.label(palette))
                       : GameText.caption(palette),
@@ -228,7 +229,7 @@ class _CompletionBonusState extends State<CompletionBonus>
                 )
               else
                 GameButton(
-                  label: _busy ? 'Preparing…' : 'Watch ad · +$extra coins',
+                  label: _busy ? 'Preparing…' : 'Watch ad',
                   compact: true,
                   expand: false,
                   variant: GameButtonVariant.rewarded,
@@ -587,7 +588,7 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
     final tip = parsed.tip;
     final theme = parsed.theme;
     final boost = parsed.boost;
-    final themePreviewRadius = BorderRadius.circular(size * .02);
+    final themePreviewRadius = BorderRadius.circular(size * .14);
     final shadowColor = Color.lerp(palette.tile, palette.ink, .28)!;
     final (topFrac, bottomFrac) = tip != null
         ? (tipVisibleVerticalBounds[tip] ?? (0.02, 0.98))
@@ -640,45 +641,32 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
           if (clamped > 0)
             Padding(
               padding: EdgeInsets.all(size * .08),
-              child: ClipRect(
-                clipper: _BottomUpClipper(
-                  clamped,
-                  topFraction: topFrac,
-                  bottomFraction: bottomFrac,
-                ),
-                child: revealed,
-              ),
+              child: clamped >= 1
+                  ? revealed
+                  : ShaderMask(
+                      // A soft leading edge instead of a hard rectangular
+                      // clip, so the reveal never shows a straight seam.
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) {
+                        final edge =
+                            bottomFrac - (bottomFrac - topFrac) * clamped;
+                        final lead = (edge - .07).clamp(0.0, 1.0).toDouble();
+                        final tail = (edge + .07).clamp(0.0, 1.0).toDouble();
+                        return LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [lead, tail],
+                          colors: const [Colors.transparent, Colors.white],
+                          tileMode: TileMode.clamp,
+                        ).createShader(rect);
+                      },
+                      child: revealed,
+                    ),
             ),
         ],
       ),
     );
   }
-}
-
-class _BottomUpClipper extends CustomClipper<Rect> {
-  const _BottomUpClipper(
-    this.fraction, {
-    this.topFraction = 0.0,
-    this.bottomFraction = 1.0,
-  });
-  final double fraction;
-  final double topFraction;
-  final double bottomFraction;
-
-  @override
-  Rect getClip(Size size) {
-    if (fraction <= 0) return Rect.zero;
-    if (fraction >= 1) return Rect.fromLTWH(0, 0, size.width, size.height);
-    final visibleHeight = (bottomFraction - topFraction) * size.height;
-    final revealTop = bottomFraction * size.height - visibleHeight * fraction;
-    return Rect.fromLTRB(0, revealTop, size.width, size.height);
-  }
-
-  @override
-  bool shouldReclip(_BottomUpClipper old) =>
-      old.fraction != fraction ||
-      old.topFraction != topFraction ||
-      old.bottomFraction != bottomFraction;
 }
 
 /// Compact horizontal mystery-discovery progress for the level-complete screen:
@@ -850,7 +838,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                       theme?.label ??
                       (boost != null
                           ? '${boost.multiplier}× ${boost.title}'
-                          : '${discovery.coinAmount} coins'),
+                          : '${discovery.coinAmount} ${discovery.coinAmount == 1 ? 'coin' : 'coins'}'),
                   style: TextStyle(
                     color: palette.ink,
                     fontWeight: FontWeight.w800,
@@ -870,7 +858,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                       const SizedBox(width: 4),
                       Text(
                         discovery.isCoins
-                            ? '+${discovery.coinAmount} coins added!'
+                            ? '+${discovery.coinAmount} ${discovery.coinAmount == 1 ? 'coin' : 'coins'} added!'
                             : boost != null
                             ? 'Added to Boosts!'
                             : 'Unlocked!',
@@ -915,12 +903,12 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                   const SizedBox(height: 6),
                   GameButton(
                     label: _busy
-                        ? 'Loading video…'
+                        ? 'Preparing video…'
                         : !model.onlineReady
                         ? 'Offline · tap to retry'
                         : _unavailable
-                        ? 'Video unavailable · retry'
-                        : 'Watch to claim',
+                        ? 'No video available · retry'
+                        : 'Watch ad to claim',
                     variant: GameButtonVariant.rewarded,
                     expand: false,
                     loading: _busy,
