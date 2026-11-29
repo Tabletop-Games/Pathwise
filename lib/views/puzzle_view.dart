@@ -797,23 +797,39 @@ class _CompletionState extends State<_Completion> {
     final recent = model.recentAchievements;
     final dailyBest = result?.milliseconds;
     final dailyRun = model.dailyRunMilliseconds;
-    final dailyStats = <StatTile>[
-      if (isFinalDaily && dailyRun != null)
-        StatTile(
-          value: formatTime(Duration(milliseconds: dailyRun)),
+    final levelTotal = levelCoins + bonusCoins;
+    final summaryItems = <StatItem>[
+      if (isFinalDaily) ...[
+        if (dailyRun != null)
+          StatItem(
+            value: formatTime(Duration(milliseconds: dailyRun)),
+            label: 'Completion time',
+            icon: Icons.schedule_rounded,
+          ),
+        if (dailyBest != null)
+          StatItem(
+            value: formatTime(Duration(milliseconds: dailyBest)),
+            label: 'Personal best',
+            icon: Icons.emoji_events_outlined,
+            highlight: model.dailyImprovedBest,
+          ),
+      ] else ...[
+        if (isLevel && levelTotal > 0)
+          StatItem(
+            value: '+$levelTotal',
+            label: levelTotal == 1 ? 'coin earned' : 'coins earned',
+            asset: SemanticAsset.coin,
+          ),
+        StatItem(
+          value: formatTime(model.displayElapsed(model.elapsed.value)),
           label: 'Time',
           icon: Icons.schedule_rounded,
         ),
-      if (isFinalDaily && dailyBest != null && dailyBest != dailyRun)
-        StatTile(
-          value: formatTime(Duration(milliseconds: dailyBest)),
-          label: 'Best time',
-          icon: Icons.emoji_events_outlined,
-        ),
-      if (isFinalDaily && hints > 0)
-        StatTile(
+      ],
+      if (hints > 0)
+        StatItem(
           value: '$hints',
-          label: hints == 1 ? 'Hint used' : 'Hints used',
+          label: hints == 1 ? 'hint used' : 'hints used',
           icon: Icons.lightbulb_outline_rounded,
         ),
     ];
@@ -872,106 +888,54 @@ class _CompletionState extends State<_Completion> {
       );
     }
 
+    final earnedBreakdown = bonusCoins > 0
+        ? '$levelCoins level reward + $bonusCoins bonus coins'
+        : milestoneCoins > 0
+        ? '$levelCoins level reward + $milestoneCoins milestone coins'
+        : null;
+    final showMystery =
+        model.firstCampaignClear && isLevel && model.latestDiscovery != null;
+    final showProgress =
+        model.firstCampaignClear && isLevel && model.latestDiscovery == null;
     final rewards = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (levelCoins > 0) ...[
-          Semantics(
-            header: true,
+        if (isLevel && earnedBreakdown != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: GameTokens.spaceXs),
             child: Text(
-              'Earned',
+              earnedBreakdown,
               textAlign: TextAlign.center,
-              style: GameText.caption(palette),
-            ),
-          ),
-          Center(child: RewardAmount(levelCoins, size: 48)),
-        ],
-        if (milestoneCoins > 0)
-          Text(
-            '+$milestoneCoins milestone coins',
-            textAlign: TextAlign.center,
-            style: GameText.numeric(GameText.label(palette)),
-          ),
-        if (bonusCoins > 0)
-          Text(
-            '+$bonusCoins ad bonus → ${levelCoins + bonusCoins} total',
-            textAlign: TextAlign.center,
-            style: GameText.numeric(
-              GameText.label(palette).copyWith(color: palette.route),
+              style: GameText.numeric(
+                GameText.caption(palette).copyWith(
+                  color: bonusCoins > 0 ? palette.route : palette.mutedInk,
+                ),
+              ),
             ),
           ),
         if (isFinalDaily)
           _DailyCelebration(model: model, id: id, palette: palette),
-        if (model.firstCampaignClear && isLevel) ...[
-          const SizedBox(height: GameTokens.spaceMd),
-          if (model.latestDiscovery case final discovery?) ...[
-            Text(
-              'New discovery!',
-              textAlign: TextAlign.center,
-              style: GameText.label(
-                palette,
-              ).copyWith(color: palette.route, fontWeight: FontWeight.w800),
-            ),
-            DiscoveryRow(
-              discovery,
-              reveal: true,
-              onSkip: () {
-                model.skipLatestDiscovery();
-                if (next == null) {
-                  Navigator.pop(context);
-                } else {
-                  _openNextLevel(context, model, next);
-                }
-              },
-              key: ValueKey(discovery.number),
-            ),
-          ] else
-            TweenAnimationBuilder<double>(
-              key: ValueKey('discovery-${id.level}-${model.discoveryPercent}'),
-              tween: Tween(
-                begin:
-                    (model.discoveryStartPercent ?? model.discoveryPercent) /
-                    100,
-                end: model.discoveryPercent / 100,
-              ),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 520),
-              curve: Curves.easeOutCubic,
-              builder: (context, progress, _) => Column(
-                children: [
-                  ProgressiveDiscoveryArt(
-                    item: model.upcomingDiscoveryItem,
-                    palette: palette,
-                    progress: progress,
-                    size: 136,
-                  ),
-                  Text(
-                    'Mystery discovery · ${(progress * 100).round()}%',
-                    style: GameText.numeric(
-                      GameText.label(
-                        palette,
-                      ).copyWith(color: palette.mutedInk),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-        if (model.firstCampaignClear &&
-            model.latestDiscovery == null &&
-            isLevel) ...[
-          const SizedBox(height: GameTokens.spaceMd),
-          Text(
-            'Optional bonus',
-            textAlign: TextAlign.center,
-            style: GameText.caption(palette),
+        if (showMystery)
+          DiscoveryRow(
+            model.latestDiscovery!,
+            reveal: true,
+            onSkip: () {
+              model.skipLatestDiscovery();
+              if (next == null) {
+                Navigator.pop(context);
+              } else {
+                _openNextLevel(context, model, next);
+              }
+            },
+            key: ValueKey(model.latestDiscovery!.number),
           ),
-          const SizedBox(height: GameTokens.space2xs),
+        if (showProgress) ...[
+          MysteryDiscoveryCard(model: model, palette: palette),
+          const SizedBox(height: GameTokens.spaceXs),
           CompletionBonus(model, key: ValueKey(id.level)),
         ],
         if (recent.isNotEmpty) ...[
-          const SizedBox(height: GameTokens.spaceMd),
+          const SizedBox(height: GameTokens.spaceXs),
           AchievementBanner(
             title: recent.length == 1
                 ? recent.first.name
@@ -990,28 +954,30 @@ class _CompletionState extends State<_Completion> {
       ],
     );
 
-    return ResultsScaffold(
-      title: title,
-      hero: hero,
-      stats: [
-        if (isFinalDaily) ...dailyStats,
-        if (!isFinalDaily)
-          StatTile(
-            value: formatTime(model.displayElapsed(model.elapsed.value)),
-            label: 'Time',
-            icon: Icons.schedule_rounded,
-          ),
-        if (hints > 0 && !isFinalDaily)
-          StatTile(
-            value: '$hints',
-            label: hints == 1 ? 'Hint used' : 'Hints used',
-            icon: Icons.lightbulb_outline_rounded,
-          ),
-      ],
-      rewards: rewards,
-      actions: [
-        if (next != null)
-          GameButton(
+    final replayAction = GameButton(
+      label: 'Replay',
+      icon: Icons.replay_rounded,
+      compact: true,
+      variant: GameButtonVariant.secondary,
+      onPressed: () => isFinalDaily
+          ? model.replayDaily(id.value as String)
+          : model.open(id, replay: true),
+    );
+    final leaveLabel = isFinalDaily
+        ? 'Done'
+        : isLevel
+        ? 'Journey'
+        : 'Back';
+    final leaveAction = GameButton(
+      label: leaveLabel,
+      icon: isLevel ? Icons.map_outlined : null,
+      compact: true,
+      variant: GameButtonVariant.secondary,
+      semanticLabel: isLevel ? 'Return to Journey' : null,
+      onPressed: returnAction,
+    );
+    final primary = next != null
+        ? GameButton(
             label: isLevel
                 ? 'Next level'
                 : id.checkpoint == null
@@ -1020,46 +986,87 @@ class _CompletionState extends State<_Completion> {
             icon: Icons.arrow_forward_rounded,
             onPressed: () => _openNextLevel(context, model, next),
           )
-        else
-          GameButton(
+        : GameButton(
             label: isFinalDaily ? 'Done' : returnLabel,
+            icon: isLevel ? Icons.map_outlined : null,
             onPressed: returnAction,
-          ),
-        if (dailyShare != null)
-          GameButton(
-            label: 'Share result',
-            icon: Icons.share_outlined,
-            variant: GameButtonVariant.secondary,
-            onPressed: () => const ShareDestinationService().open(
-              dailyShare,
-              ShareDestination.android,
+          );
+
+    return ResultsScaffold(
+      title: title,
+      hero: hero,
+      summary: isLevel && levelTotal > 0
+          ? _AnimatedStatCard(
+              items: summaryItems,
+              coinTotal: levelTotal,
+              animate: !MediaQuery.disableAnimationsOf(context),
+            )
+          : StatGroupCard(items: summaryItems),
+      rewards: rewards,
+      navigation: ResultNavigation(
+        primary: primary,
+        secondary: [
+          if (dailyShare != null)
+            GameButton(
+              label: 'Share result',
+              icon: Icons.share_outlined,
+              compact: true,
+              variant: GameButtonVariant.secondary,
+              onPressed: () => const ShareDestinationService().open(
+                dailyShare,
+                ShareDestination.android,
+              ),
             ),
-          ),
-        GameButton(
-          label: 'Replay',
-          icon: Icons.replay_rounded,
-          variant: GameButtonVariant.secondary,
-          onPressed: () => isFinalDaily
-              ? model.replayDaily(id.value as String)
-              : model.open(id, replay: true),
-        ),
-        if (isLevel && SharePromptPolicy.levelMilestone(id.level))
-          GameButton(
-            label: 'Share Level Milestone',
-            icon: Icons.share_outlined,
-            variant: GameButtonVariant.secondary,
-            onPressed: () => const ShareDestinationService().open(
-              ShareResult.level(level: id.level, total: model.levelsSolved),
-              ShareDestination.android,
+          replayAction,
+          if (next != null) leaveAction,
+          if (isLevel && SharePromptPolicy.levelMilestone(id.level))
+            GameButton(
+              label: 'Share milestone',
+              icon: Icons.share_outlined,
+              compact: true,
+              variant: GameButtonVariant.secondary,
+              onPressed: () => const ShareDestinationService().open(
+                ShareResult.level(level: id.level, total: model.levelsSolved),
+                ShareDestination.android,
+              ),
             ),
-          ),
-        if (next != null)
-          GameButton(
-            label: isFinalDaily ? 'Done' : returnLabel,
-            variant: GameButtonVariant.tertiary,
-            onPressed: returnAction,
-          ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The campaign stat card whose first value counts up when a credited ad
+/// bonus raises the earned total. It never animates ahead of the credit.
+class _AnimatedStatCard extends StatelessWidget {
+  const _AnimatedStatCard({
+    required this.items,
+    required this.coinTotal,
+    required this.animate,
+  });
+
+  final List<StatItem> items;
+  final int coinTotal;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<int>(
+      tween: IntTween(begin: coinTotal, end: coinTotal),
+      duration: animate ? const Duration(milliseconds: 600) : Duration.zero,
+      curve: Curves.easeOutCubic,
+      builder: (context, shown, _) => StatGroupCard(
+        items: [
+          for (final (index, item) in items.indexed)
+            index == 0 && item.asset == SemanticAsset.coin
+                ? StatItem(
+                    value: '+$shown',
+                    label: shown == 1 ? 'coin earned' : 'coins earned',
+                    asset: item.asset,
+                  )
+                : item,
+        ],
+      ),
     );
   }
 }
@@ -1142,7 +1149,7 @@ class _DailyCelebration extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 child: SemanticAssetImage(
                   saved ? SemanticAsset.freeze : SemanticAsset.streakFlame,
-                  size: 94,
+                  size: 80,
                 ),
               ),
             ),
@@ -1153,7 +1160,7 @@ class _DailyCelebration extends StatelessWidget {
             textAlign: TextAlign.center,
             style: GameText.body(palette),
           ),
-          const SizedBox(height: GameTokens.spaceMd),
+          const SizedBox(height: GameTokens.spaceSm),
           GameCard(
             padding: const EdgeInsets.symmetric(
               horizontal: GameTokens.space2xs,
@@ -1216,6 +1223,13 @@ class _DailyCelebration extends StatelessWidget {
                     style: GameText.numeric(GameText.label(palette)),
                   ),
               ],
+            ),
+          ] else if (id.checkpoint == null) ...[
+            const SizedBox(height: GameTokens.spaceSm),
+            Text(
+              'Today’s reward already collected',
+              textAlign: TextAlign.center,
+              style: GameText.caption(palette),
             ),
           ],
         ],
@@ -1772,54 +1786,45 @@ class _AttackResults extends StatelessWidget {
               Text('points', style: GameText.caption(p)),
             ],
           ),
-          stats: [
-            StatTile(
-              value: '${results.solved}',
-              label: 'Puzzles solved',
-              icon: Icons.check_circle_outline_rounded,
-              highlight: results.newBest,
-            ),
-            StatTile(
-              value: '+${results.coins}',
-              label: 'Coins earned',
-              asset: SemanticAsset.coin,
-            ),
-          ],
+          summary: StatGroupCard(
+            items: [
+              StatItem(
+                value: '${results.solved}',
+                label: 'Puzzles solved',
+                icon: Icons.check_circle_outline_rounded,
+                highlight: results.newBest,
+              ),
+              StatItem(
+                value: '+${results.coins}',
+                label: 'Coins earned',
+                asset: SemanticAsset.coin,
+              ),
+            ],
+          ),
           rewards: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: StatTile(
-                        value: time(average),
-                        label: 'Average puzzle',
-                        icon: Icons.schedule_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: GameTokens.gap),
-                    Expanded(
-                      child: StatTile(
-                        value: time(fastest),
-                        label: 'Fastest puzzle',
-                        icon: Icons.bolt_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: GameTokens.gap),
-                    Expanded(
-                      child: StatTile(
-                        value: '${results.previousBest}',
-                        label: 'Previous best',
-                        icon: Icons.emoji_events_outlined,
-                      ),
-                    ),
-                  ],
-                ),
+              StatGroupCard(
+                items: [
+                  StatItem(
+                    value: time(average),
+                    label: 'Average puzzle',
+                    icon: Icons.schedule_rounded,
+                  ),
+                  StatItem(
+                    value: time(fastest),
+                    label: 'Fastest puzzle',
+                    icon: Icons.bolt_rounded,
+                  ),
+                  StatItem(
+                    value: '${results.previousBest}',
+                    label: 'Previous best',
+                    icon: Icons.emoji_events_outlined,
+                  ),
+                ],
               ),
               if (recent.isNotEmpty) ...[
-                const SizedBox(height: GameTokens.spaceMd),
+                const SizedBox(height: GameTokens.spaceSm),
                 AchievementBanner(
                   title: recent.length == 1
                       ? recent.last.name
@@ -1837,60 +1842,67 @@ class _AttackResults extends StatelessWidget {
               ],
             ],
           ),
-          actions: [
-            GameButton(
+          navigation: ResultNavigation(
+            primary: GameButton(
               label: 'Play again',
               icon: Icons.replay_rounded,
               onPressed: model.openAttack,
             ),
-            if (results.canRank &&
-                PlayGames.enabled &&
-                PlayGames.timeAttackBoard(results.minutes) != null)
-              GameButton(
-                label: 'Submit to Play Games',
-                icon: Icons.leaderboard_outlined,
-                variant: GameButtonVariant.secondary,
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final signedIn =
-                      await PlayGames.isSignedIn() || await PlayGames.signIn();
-                  final posted =
-                      signedIn &&
-                      await PlayGames.submitTimeAttackScore(
-                        results.minutes,
-                        results.score,
-                      );
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        posted
-                            ? 'Score submitted.'
-                            : 'Score submission unavailable.',
+            secondary: [
+              if (results.canRank &&
+                  PlayGames.enabled &&
+                  PlayGames.timeAttackBoard(results.minutes) != null)
+                GameButton(
+                  label: 'Submit score',
+                  icon: Icons.leaderboard_outlined,
+                  compact: true,
+                  variant: GameButtonVariant.secondary,
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final signedIn =
+                        await PlayGames.isSignedIn() || await PlayGames.signIn();
+                    final posted =
+                        signedIn &&
+                        await PlayGames.submitTimeAttackScore(
+                          results.minutes,
+                          results.score,
+                        );
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          posted
+                              ? 'Score submitted.'
+                              : 'Score submission unavailable.',
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            GameButton(
-              label: 'Share score',
-              icon: Icons.share_outlined,
-              variant: GameButtonVariant.secondary,
-              onPressed: () => const ShareDestinationService().open(
-                ShareResult.attack(
-                  score: results.score,
-                  puzzles: results.solved,
-                  newBest: results.newBest,
+                    );
+                  },
                 ),
-                ShareDestination.android,
+              GameButton(
+                label: 'Share score',
+                icon: Icons.share_outlined,
+                compact: true,
+                variant: GameButtonVariant.secondary,
+                onPressed: () => const ShareDestinationService().open(
+                  ShareResult.attack(
+                    score: results.score,
+                    puzzles: results.solved,
+                    newBest: results.newBest,
+                  ),
+                  ShareDestination.android,
+                ),
               ),
-            ),
-            GameButton(
-              label: 'Return Home',
-              variant: GameButtonVariant.tertiary,
-              onPressed: () =>
-                  Navigator.of(context).popUntil((route) => route.isFirst),
-            ),
-          ],
+              GameButton(
+                label: 'Home',
+                icon: Icons.home_outlined,
+                compact: true,
+                variant: GameButtonVariant.secondary,
+                semanticLabel: 'Return Home',
+                onPressed: () =>
+                    Navigator.of(context).popUntil((route) => route.isFirst),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -294,7 +294,7 @@ Future<void> _screens(
     await tester.ensureVisible(find.text('Stop'));
     await tester.tap(find.text('Stop'));
     await shot('multiplier-stopped');
-    final watch = find.textContaining('Watch ad for +');
+    final watch = find.textContaining('Watch ad · +');
     rewardAds.available = false;
     await tester.ensureVisible(watch);
     await tester.tap(watch);
@@ -304,7 +304,7 @@ Future<void> _screens(
     await tester.ensureVisible(watch);
     await tester.tap(watch);
     await shot('multiplier-rewarded');
-    expect(find.textContaining('ad bonus →'), findsOneWidget);
+    expect(find.textContaining('bonus coins'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
     model.dispose();

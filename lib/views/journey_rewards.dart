@@ -30,7 +30,7 @@ class _CompletionBonusState extends State<CompletionBonus>
     duration: const Duration(milliseconds: 1750),
   );
   bool _busy = false;
-  bool _unavailable = false;
+  String? _message;
   var _visiblePosition = 0.0;
   var _reduced = false;
 
@@ -80,14 +80,16 @@ class _CompletionBonusState extends State<CompletionBonus>
     if (reward == null) return;
     setState(() {
       _busy = true;
-      _unavailable = false;
+      _message = null;
     });
     var shown = false;
+    var attempted = false;
     try {
       if (model.onlineReady && _current && !ads.videoReady) {
         await ads.prepare(canPresent: () => _current && model.onlineReady);
       }
       if (model.onlineReady && _current && ads.videoReady) {
+        attempted = true;
         shown = await ads.watchVideo(
           reward,
           waitForReward: true,
@@ -98,7 +100,11 @@ class _CompletionBonusState extends State<CompletionBonus>
       if (mounted) {
         setState(() {
           _busy = false;
-          _unavailable = !shown;
+          _message = shown
+              ? null
+              : attempted
+              ? 'Ad not completed. Try again or continue.'
+              : 'Video unavailable. Try again or continue.';
         });
       }
     }
@@ -124,22 +130,61 @@ class _CompletionBonusState extends State<CompletionBonus>
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
+    final palette = context.palette;
+    final collected = model.completionBonusCoins;
+    if (collected > 0) {
+      // Collected: no track, heading or ad button, and no leftover space.
+      final multiplier = model.completionCoins > 0
+          ? collected ~/ model.completionCoins + 1
+          : model.selectedMultiplier ?? accessibleMultiplier;
+      return _BonusCard(
+        palette: palette,
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              const CoinMark(size: 20),
+              const SizedBox(width: GameTokens.spaceXs),
+              Expanded(
+                child: Text(
+                  '$multiplier× bonus collected! $collected extra coins added.',
+                  style: GameText.numeric(GameText.label(palette)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (!model.canMultiplyCompletion) return const SizedBox.shrink();
     final ads = context.read<AdService>();
-    final palette = context.palette;
     final selected = model.selectedMultiplier;
     final mult = selected ?? accessibleMultiplier;
     final extra = economy.completionBonusCoins(
       mult,
       coins: model.completionCoins,
     );
-    final total = model.completionCoins + extra;
     final buying = context.watch<BillingService>().buying;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+    final stopped = selected != null || _reduced;
+    return _BonusCard(
+      palette: palette,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('Bonus multiplier', style: GameText.label(palette)),
+                ),
+              ),
+              Text('Optional', style: GameText.caption(palette)),
+            ],
+          ),
           if (!_reduced) ...[
+            const SizedBox(height: GameTokens.space2xs),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: selected == null ? _stopAtCurrent : null,
@@ -157,55 +202,59 @@ class _CompletionBonusState extends State<CompletionBonus>
                 },
               ),
             ),
-            if (selected == null) ...[
-              const SizedBox(height: 10),
-              GameButton(
-                label: 'Stop',
-                variant: GameButtonVariant.secondary,
-                icon: Icons.touch_app_rounded,
-                onPressed: _stopAtCurrent,
-              ),
-            ],
           ],
-          if (selected != null || _reduced) ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CoinMark(size: 18),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    '$mult× bonus · +$extra coins ($total total)',
-                    style: GameText.numeric(
-                      GameText.label(
-                        palette,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            GameButton(
-              label: _busy ? 'Preparing…' : 'Watch ad for +$extra coins',
-              variant: GameButtonVariant.rewarded,
-              loading: _busy,
-              onPressed: _busy || buying ? null : () => _claim(ads),
-            ),
-            if (_unavailable)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
+          const SizedBox(height: GameTokens.space2xs),
+          Row(
+            children: [
+              Expanded(
                 child: Text(
-                  'Video unavailable. Try again or continue.',
-                  style: GameText.caption(palette),
+                  stopped
+                      ? '$mult× bonus · $extra extra coins'
+                      : 'Stop the marker for up to 4× extra coins.',
+                  style: stopped
+                      ? GameText.numeric(GameText.label(palette))
+                      : GameText.caption(palette),
                 ),
               ),
-          ],
+              const SizedBox(width: GameTokens.spaceXs),
+              if (!stopped)
+                GameButton(
+                  label: 'Stop',
+                  compact: true,
+                  expand: false,
+                  variant: GameButtonVariant.secondary,
+                  onPressed: _stopAtCurrent,
+                )
+              else
+                GameButton(
+                  label: _busy ? 'Preparing…' : 'Watch ad · +$extra coins',
+                  compact: true,
+                  expand: false,
+                  variant: GameButtonVariant.rewarded,
+                  loading: _busy,
+                  onPressed: _busy || buying ? null : () => _claim(ads),
+                ),
+            ],
+          ),
+          if (_message != null)
+            Padding(
+              padding: const EdgeInsets.only(top: GameTokens.space2xs),
+              child: Text(_message!, style: GameText.caption(palette)),
+            ),
         ],
       ),
     );
   }
+}
+
+class _BonusCard extends StatelessWidget {
+  const _BonusCard({required this.palette, required this.child});
+  final BoardPalette palette;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      GameCard(padding: const EdgeInsets.all(10), child: child);
 }
 
 class _MultiplierTrack extends StatelessWidget {
@@ -230,7 +279,7 @@ class _MultiplierTrack extends StatelessWidget {
           constraints.maxWidth - 10.0,
         );
         return SizedBox(
-          height: 60,
+          height: 48,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -632,6 +681,94 @@ class _BottomUpClipper extends CustomClipper<Rect> {
       old.bottomFraction != bottomFraction;
 }
 
+/// Compact horizontal mystery-discovery progress for the level-complete screen:
+/// a small masked artwork with stable bounds, the percentage, a bar and one
+/// short line. A freshly earned discovery is shown by [DiscoveryRow] instead.
+class MysteryDiscoveryCard extends StatelessWidget {
+  const MysteryDiscoveryCard({
+    required this.model,
+    required this.palette,
+    super.key,
+  });
+
+  final AppModel model;
+  final BoardPalette palette;
+
+  static const double _art = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = (model.discoveryStartPercent ?? model.discoveryPercent) / 100;
+    final end = model.discoveryPercent / 100;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(
+        'discovery-${model.activeId?.level}-${model.discoveryPercent}',
+      ),
+      tween: Tween(begin: start, end: end),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 520),
+      curve: Curves.easeOutCubic,
+      builder: (context, progress, _) {
+        final percent = (progress * 100).round();
+        final clears = model.discoveryPercent * discoveryInterval ~/ 100;
+        final left = discoveryInterval - clears;
+        final text = left == discoveryInterval
+            ? 'A new mystery starts. Clear $left levels to reveal it.'
+            : left == 1
+            ? 'One more level reveals it.'
+            : '$left more levels reveal it.';
+        return GameCard(
+          padding: const EdgeInsets.all(10),
+          semanticLabel: 'Mystery discovery, $percent percent. $text',
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: _art,
+                child: ProgressiveDiscoveryArt(
+                  item: model.upcomingDiscoveryItem,
+                  palette: palette,
+                  progress: progress,
+                  size: _art,
+                ),
+              ),
+              const SizedBox(width: GameTokens.spaceSm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Mystery discovery',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GameText.label(palette),
+                          ),
+                        ),
+                        Text(
+                          '$percent%',
+                          style: GameText.numeric(GameText.label(palette)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    GameBar(value: progress, height: 6),
+                    const SizedBox(height: 6),
+                    Text(text, style: GameText.caption(palette)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class DiscoveryRow extends StatefulWidget {
   const DiscoveryRow(
     this.discovery, {
@@ -668,7 +805,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
         ? model.equippedTip == tip
         : theme != null && model.theme == theme;
     final art = SizedBox.square(
-      dimension: widget.reveal ? 156 : 52,
+      dimension: widget.reveal ? 112 : 52,
       child: tip != null
           ? TipArtwork(tip: tip, palette: palette)
           : boost != null

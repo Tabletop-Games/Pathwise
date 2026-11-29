@@ -197,6 +197,7 @@ class GameButton extends StatelessWidget {
     this.affordable = true,
     this.loading = false,
     this.expand = true,
+    this.compact = false,
     this.semanticLabel,
     super.key,
   });
@@ -212,12 +213,17 @@ class GameButton extends StatelessWidget {
   final bool affordable;
   final bool loading;
   final bool expand;
+
+  /// A 40dp pill for dense rows and cards. The tappable area is still at least
+  /// 48dp tall, so the touch target never shrinks.
+  final bool compact;
   final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final enabled = onPressed != null && !loading;
+    final fontSize = compact ? 14.0 : 16.0;
     final purchaseBlocked = variant == GameButtonVariant.purchase && !affordable;
     final (Color fill, Color ink, Color? border) = switch (variant) {
       GameButtonVariant.primary || GameButtonVariant.purchase when enabled &&
@@ -262,7 +268,7 @@ class GameButton extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: ink,
-              fontSize: 16,
+              fontSize: fontSize,
               fontWeight: FontWeight.w800,
               height: 1.1,
             ),
@@ -270,14 +276,14 @@ class GameButton extends StatelessWidget {
         ),
         if (variant == GameButtonVariant.purchase && price != null) ...[
           const SizedBox(width: GameTokens.spaceXs),
-          const CoinMark(size: 18),
+          CoinMark(size: compact ? 16 : 18),
           const SizedBox(width: 4),
           Text(
             '$price',
             style: GameText.numeric(
               TextStyle(
                 color: ink,
-                fontSize: 16,
+                fontSize: fontSize,
                 fontWeight: FontWeight.w800,
                 height: 1.1,
               ),
@@ -290,6 +296,65 @@ class GameButton extends StatelessWidget {
         (variant == GameButtonVariant.purchase && price != null
             ? '$label, $price coins'
             : label);
+    if (compact) {
+      return Semantics(
+        button: true,
+        enabled: enabled,
+        label: spoken,
+        excludeSemantics: true,
+        onTap: enabled ? onPressed : null,
+        child: _fillWidth(
+          expand,
+          Align(
+            widthFactor: expand ? null : 1,
+            child: Material(
+              color: Colors.transparent,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: !enabled
+                    ? null
+                    : () {
+                        playUiFeedback(context);
+                        onPressed!();
+                      },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: GameTokens.minTouch,
+                    minWidth: GameTokens.minTouch,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: GameTokens.spaceSm,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        gradient: filled
+                            ? LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [p.buttonTop, p.buttonBottom],
+                              )
+                            : null,
+                        color: filled ? null : fill,
+                        border: border == null
+                            ? null
+                            : Border.all(color: border),
+                      ),
+                      child: Center(widthFactor: 1, child: content),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       button: true,
       enabled: enabled,
@@ -407,15 +472,14 @@ class GameProgressBar extends StatelessWidget {
   }
 }
 
-/// A compact value-over-label tile for results and profile summaries.
-class StatTile extends StatelessWidget {
-  const StatTile({
+/// One value in a [StatGroupCard].
+class StatItem {
+  const StatItem({
     required this.value,
     required this.label,
     this.asset,
     this.icon,
     this.highlight = false,
-    super.key,
   });
 
   final String value;
@@ -425,47 +489,96 @@ class StatTile extends StatelessWidget {
 
   /// Marks a new best or other notable value with the route colour.
   final bool highlight;
+}
+
+/// One compact horizontal card holding two to four related values separated
+/// by hairline dividers, for results and profile summaries. Replaces a row of
+/// separate stat tiles. Digits are tabular.
+class StatGroupCard extends StatelessWidget {
+  const StatGroupCard({required this.items, super.key});
+
+  final List<StatItem> items;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Semantics(
-      label: '$label, $value',
-      excludeSemantics: true,
-      child: GameCard(
-        selected: highlight,
-        padding: const EdgeInsets.symmetric(
-          horizontal: GameTokens.spaceSm,
-          vertical: GameTokens.spaceSm,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return GameCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GameTokens.spaceSm,
+        vertical: GameTokens.spaceXs,
+      ),
+      semanticLabel: items.map((i) => '${i.label}, ${i.value}').join('. '),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (asset != null)
-              SemanticAssetImage(asset!, size: 28)
-            else if (icon != null)
-              Icon(icon, size: 24, color: p.route),
-            if (asset != null || icon != null)
-              const SizedBox(height: GameTokens.space2xs),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                maxLines: 1,
-                style: GameText.numeric(GameText.title(p)),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: GameText.caption(p),
-            ),
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: GameTokens.spaceXs,
+                  ),
+                  child: VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: p.cardEdge,
+                  ),
+                ),
+              Expanded(child: _StatGroupItem(items[i])),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _StatGroupItem extends StatelessWidget {
+  const _StatGroupItem(this.item);
+  final StatItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (item.asset != null) ...[
+          SemanticAssetImage(item.asset!, size: 26),
+          const SizedBox(width: GameTokens.spaceXs),
+        ] else if (item.icon != null) ...[
+          Icon(item.icon, size: 22, color: p.route),
+          const SizedBox(width: GameTokens.spaceXs),
+        ],
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  item.value,
+                  maxLines: 1,
+                  style: GameText.numeric(
+                    GameText.heading(p).copyWith(
+                      color: item.highlight ? p.route : p.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              Text(
+                item.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GameText.caption(p),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -562,20 +675,66 @@ class AchievementBanner extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Results scaffold
+// Result navigation and scaffold
 // ---------------------------------------------------------------------------
 
+/// The action area of an end-of-round screen: one full-width [primary] action
+/// and, below it, compact [secondary] actions side by side (two per line, one
+/// per line at very large text). Used by Campaign, Daily and Time Attack.
+class ResultNavigation extends StatelessWidget {
+  const ResultNavigation({
+    required this.primary,
+    this.secondary = const [],
+    super.key,
+  });
+
+  final Widget primary;
+
+  /// Build these with `GameButton(compact: true, variant: secondary)`.
+  final List<Widget> secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(14) > 19;
+    final perLine = large ? 1 : 2;
+    final lines = <List<Widget>>[
+      for (var i = 0; i < secondary.length; i += perLine)
+        secondary.sublist(i, (i + perLine).clamp(0, secondary.length)),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        primary,
+        for (final line in lines) ...[
+          const SizedBox(height: GameTokens.gap),
+          Row(
+            children: [
+              for (var i = 0; i < line.length; i++) ...[
+                if (i > 0) const SizedBox(width: GameTokens.gap),
+                Expanded(child: line[i]),
+              ],
+              if (line.length == 1 && perLine == 2) const Spacer(),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// Layout for end-of-round screens (level complete, Daily, Time Attack): a
-/// celebratory [hero] (stars, art), [title], optional [subtitle], a row of
-/// [stats], optional [rewards], and [actions] pinned at the bottom with the
-/// primary action first. Content scrolls; actions stay reachable.
+/// celebratory [hero], [title], optional [subtitle], a [summary] (usually a
+/// [StatGroupCard]) and [rewards], with [navigation] pinned at the bottom.
+/// Content scrolls and takes its height from its children, so it fits a small
+/// phone at the default text scale and scrolls at larger scales.
 class ResultsScaffold extends StatelessWidget {
   const ResultsScaffold({
     required this.title,
-    required this.actions,
+    required this.navigation,
     this.subtitle,
     this.hero,
-    this.stats = const [],
+    this.summary,
     this.rewards,
     super.key,
   });
@@ -583,11 +742,11 @@ class ResultsScaffold extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? hero;
-  final List<StatTile> stats;
+  final Widget? summary;
   final Widget? rewards;
 
-  /// Usually a [GameButton.primary] followed by a secondary or tertiary one.
-  final List<Widget> actions;
+  /// Usually a [ResultNavigation].
+  final Widget navigation;
 
   @override
   Widget build(BuildContext context) {
@@ -599,13 +758,18 @@ class ResultsScaffold extends StatelessWidget {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(GameTokens.margin),
+                padding: const EdgeInsets.fromLTRB(
+                  GameTokens.margin,
+                  GameTokens.spaceSm,
+                  GameTokens.margin,
+                  GameTokens.spaceXs,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (hero != null) ...[
                       Center(child: hero),
-                      const SizedBox(height: GameTokens.spaceMd),
+                      const SizedBox(height: GameTokens.spaceXs),
                     ],
                     Semantics(
                       header: true,
@@ -617,29 +781,19 @@ class ResultsScaffold extends StatelessWidget {
                       ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: GameTokens.spaceXs),
+                      const SizedBox(height: GameTokens.space2xs),
                       Text(
                         subtitle!,
                         textAlign: TextAlign.center,
                         style: GameText.body(p),
                       ),
                     ],
-                    if (stats.isNotEmpty) ...[
-                      const SizedBox(height: GameTokens.spaceLg),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < stats.length; i++) ...[
-                              if (i > 0) const SizedBox(width: GameTokens.gap),
-                              Expanded(child: stats[i]),
-                            ],
-                          ],
-                        ),
-                      ),
+                    if (summary != null) ...[
+                      const SizedBox(height: GameTokens.spaceSm),
+                      summary!,
                     ],
                     if (rewards != null) ...[
-                      const SizedBox(height: GameTokens.spaceMd),
+                      const SizedBox(height: GameTokens.spaceSm),
                       rewards!,
                     ],
                   ],
@@ -650,25 +804,16 @@ class ResultsScaffold extends StatelessWidget {
               top: false,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .5,
+                  maxHeight: MediaQuery.sizeOf(context).height * .4,
                 ),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
                     GameTokens.margin,
                     GameTokens.spaceXs,
                     GameTokens.margin,
-                    GameTokens.spaceMd,
+                    GameTokens.spaceSm,
                   ),
-                  child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < actions.length; i++) ...[
-                      if (i > 0) const SizedBox(height: GameTokens.spaceXs),
-                      actions[i],
-                    ],
-                  ],
-                ),
+                  child: navigation,
                 ),
               ),
             ),
@@ -725,7 +870,22 @@ class WeeklyCalendarCell extends StatelessWidget {
       WeeklyCellState.upcoming => 'upcoming',
     };
     final Widget mark = switch (state) {
-      WeeklyCellState.done => Icon(Icons.check_rounded, size: 20, color: ink),
+      WeeklyCellState.done => Stack(
+        alignment: Alignment.center,
+        children: [
+          Text(
+            dayNumber == null ? '' : '$dayNumber',
+            style: GameText.numeric(
+              TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+          ),
+          Positioned(
+            right: 1,
+            bottom: 1,
+            child: Icon(Icons.check_circle_rounded, size: 13, color: ink),
+          ),
+        ],
+      ),
       WeeklyCellState.frozen => const SemanticAssetImage(
         SemanticAsset.freeze,
         size: 22,

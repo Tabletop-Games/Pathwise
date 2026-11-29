@@ -292,8 +292,8 @@ void main() {
     complete(model);
     await model.flush();
     await tester.pump();
-    await tester.ensureVisible(find.text('Return to Journey'));
-    await tester.tap(find.text('Return to Journey'));
+    await tester.ensureVisible(_journeyButton());
+    await tester.tap(_journeyButton());
     await tester.pumpAndSettle();
     expect(find.byType(CampaignJourneyView), findsOneWidget);
     await tester.pageBack();
@@ -802,7 +802,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Claim chapter reward'), findsNothing);
 
-    final returnToLevels = find.text('Return to Journey');
+    final returnToLevels = _journeyButton();
     await tester.ensureVisible(returnToLevels);
     await tester.tap(returnToLevels);
     await tester.pumpAndSettle();
@@ -1083,3 +1083,9 @@ void main() {
     },
   );
 }
+
+Finder _journeyButton() => find.byWidgetPredicate(
+  (w) =>
+      w is GameButton &&
+      (w.label == 'Journey' || w.label == 'Return to Journey'),
+);

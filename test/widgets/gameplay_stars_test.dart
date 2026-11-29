@@ -6,6 +6,7 @@ import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/logic/star_rating.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:provider/provider.dart';
@@ -135,7 +136,7 @@ void main() {
           expect(find.textContaining('star bonus'), findsNothing);
           expect(find.text('Next level'), findsOneWidget);
           expect(find.text('Replay'), findsOneWidget);
-          expect(find.text('Return to Journey'), findsOneWidget);
+          expect(_journeyButton(), findsOneWidget);
 
           await tester.pumpWidget(const SizedBox.shrink());
           app.dispose();
@@ -146,3 +147,9 @@ void main() {
     },
   );
 }
+
+Finder _journeyButton() => find.byWidgetPredicate(
+  (w) =>
+      w is GameButton &&
+      (w.label == 'Journey' || w.label == 'Return to Journey'),
+);
