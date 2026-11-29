@@ -79,6 +79,10 @@ class BillingService extends ChangeNotifier {
   bool _disposed = false;
   bool _buying = false;
   final products = <ProductDetails>[];
+  final _pending = <String>{};
+
+  /// True while Google Play reports this product's payment as pending.
+  bool isPending(String productId) => _pending.contains(productId);
   String? message;
 
   bool get enabled =>
@@ -256,6 +260,11 @@ class BillingService extends ChangeNotifier {
         },
       );
       _buying = false;
+      if (outcome == BillingOutcome.pending) {
+        _pending.add(purchase.productID);
+      } else {
+        _pending.remove(purchase.productID);
+      }
       if (outcome == BillingOutcome.retry && token.isNotEmpty) {
         _retry[token] = purchase;
       } else {

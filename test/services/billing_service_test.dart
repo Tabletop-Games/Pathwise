@@ -47,7 +47,7 @@ void main() {
   });
 
   test(
-    'the product catalogue has five ascending coin packs and three upgrades',
+    'the product catalogue has five ascending coin packs and six permanent products',
     () {
       final packs = [
         for (final entry in storeProducts.entries)
@@ -57,11 +57,18 @@ void main() {
       expect([
         for (final pack in packs) pack.value.coins,
       ], orderedEquals([500, 1250, 3000, 7500, 18000]));
-      expect({for (final id in storeProducts.keys) id}, hasLength(8));
+      expect({for (final id in storeProducts.keys) id}, hasLength(11));
       for (final pack in packs) {
         expect(consumable(pack.key), isTrue, reason: pack.key);
       }
-      for (final id in [themePassProduct, removeAdsProduct, premiumProduct]) {
+      for (final id in [
+        themePassProduct,
+        removeAdsProduct,
+        premiumProduct,
+        pathTipsProduct,
+        cosmeticsProduct,
+        completePremiumProduct,
+      ]) {
         expect(storeProducts.containsKey(id), isTrue, reason: id);
         expect(consumable(id), isFalse, reason: id);
       }

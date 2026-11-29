@@ -70,14 +70,20 @@ void main() {
       find.text('Purchases are unavailable on this build.'),
       findsOneWidget,
     );
-    // Packs are shown with an unavailable price, never an invented one.
-    expect(find.text('Price unavailable'), findsWidgets);
+    // Packs show no invented price and no repeated unavailable buttons.
+    expect(find.text('Price unavailable'), findsNothing);
     expect(find.text('500'), findsOneWidget);
     await tester.tap(find.text('Premium'));
     await tester.pumpAndSettle();
     // Premium is both the tab label and the card title.
     expect(find.text('Premium'), findsNWidgets(2));
-    for (final title in ['Themes Forever', 'Remove Ads']) {
+    for (final title in [
+      'Complete Premium',
+      'Themes Forever',
+      'Remove Ads',
+      'Path Tips Forever',
+      'Complete Cosmetics',
+    ]) {
       expect(find.text(title), findsOneWidget);
     }
     await tester.pumpWidget(const SizedBox.shrink());

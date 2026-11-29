@@ -121,11 +121,12 @@ Discovery selectMysteryReward({
   required Set<PathTip> ownedTips,
   required Set<PathwiseTheme> ownedThemes,
   required bool hasThemePass,
+  bool hasTipPass = false,
   int salt = 0,
 }) {
   final eligibleTips = [
     for (final tip in PathTip.values)
-      if (tip.price > 0 && !ownedTips.contains(tip))
+      if (tip.price > 0 && !hasTipPass && !ownedTips.contains(tip))
         (item: tip, weight: mysteryTipWeight(tip)),
   ];
   final eligibleThemes = hasThemePass

@@ -256,13 +256,15 @@ class GameButton extends StatelessWidget {
           const SemanticAssetImage(SemanticAsset.videoReward, size: 22)
         else if (icon != null)
           Icon(icon, size: 20, color: ink),
-        if (loading ||
-            icon != null ||
-            variant == GameButtonVariant.rewarded) ...[
+        if (label.isNotEmpty &&
+            (loading ||
+                icon != null ||
+                variant == GameButtonVariant.rewarded)) ...[
           const SizedBox(width: GameTokens.spaceXs),
         ],
-        Flexible(
-          child: Text(
+        if (label.isNotEmpty)
+          Flexible(
+            child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -275,7 +277,7 @@ class GameButton extends StatelessWidget {
           ),
         ),
         if (variant == GameButtonVariant.purchase && price != null) ...[
-          const SizedBox(width: GameTokens.spaceXs),
+          if (label.isNotEmpty) const SizedBox(width: GameTokens.spaceXs),
           CoinMark(size: compact ? 16 : 18),
           const SizedBox(width: 4),
           Text(
@@ -870,6 +872,128 @@ class ResultsScaffold extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cosmetic grid card
+// ---------------------------------------------------------------------------
+
+/// [locked] costs coins, [owned] can be equipped, [equipped] is in use.
+enum CosmeticStatus { locked, owned, equipped }
+
+/// Number of grid columns for [CosmeticGridCard]: three on an ordinary phone
+/// at the default text scale, two when the width is narrow or text is large.
+int cosmeticColumns(BuildContext context, double width) {
+  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+  return width >= 330 && scale <= 1.15 ? 3 : 2;
+}
+
+/// Grid height for one [CosmeticGridCard] cell of [cellWidth]. It grows with
+/// the text scale, so nothing is clipped at large text.
+double cosmeticExtent(BuildContext context, double cellWidth) {
+  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+  return cellWidth * .86 + 112 * scale.clamp(1.0, 2.0);
+}
+
+/// The one grid card for Themes and Path tips: a preview, the name, optional
+/// [meta], and a single compact control. Tapping the preview calls
+/// [onPreview] and never equips or buys. [onAction] equips an owned item or
+/// buys (and equips) a locked one.
+class CosmeticGridCard extends StatelessWidget {
+  const CosmeticGridCard({
+    required this.name,
+    required this.preview,
+    required this.status,
+    required this.onPreview,
+    required this.onAction,
+    this.price = 0,
+    this.affordable = true,
+    this.meta,
+    super.key,
+  });
+
+  final String name;
+  final Widget preview;
+  final CosmeticStatus status;
+  final VoidCallback onPreview;
+
+  /// Null disables the control, for example while a purchase is in flight.
+  final VoidCallback? onAction;
+  final int price;
+  final bool affordable;
+  final String? meta;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return GameCard(
+      selected: status == CosmeticStatus.equipped,
+      padding: const EdgeInsets.all(8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 110;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: 'Preview $name',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onPreview,
+                    child: preview,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GameText.label(p).copyWith(fontWeight: FontWeight.w800),
+              ),
+              if (meta != null)
+                Text(
+                  meta!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: GameText.caption(p),
+                ),
+              const SizedBox(height: 6),
+              switch (status) {
+                CosmeticStatus.equipped => GameButton(
+                  label: 'Equipped',
+                  compact: true,
+                  variant: GameButtonVariant.secondary,
+                  onPressed: null,
+                  semanticLabel: '$name equipped',
+                ),
+                CosmeticStatus.owned => GameButton(
+                  label: 'Equip',
+                  compact: true,
+                  variant: GameButtonVariant.secondary,
+                  onPressed: onAction,
+                  semanticLabel: 'Equip $name',
+                ),
+                CosmeticStatus.locked => GameButton(
+                  label: narrow ? '' : 'Buy',
+                  compact: true,
+                  variant: GameButtonVariant.purchase,
+                  price: price,
+                  affordable: affordable,
+                  onPressed: onAction,
+                  semanticLabel: 'Buy and equip $name for $price coins',
+                ),
+              },
+            ],
+          );
+        },
       ),
     );
   }

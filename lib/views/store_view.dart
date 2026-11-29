@@ -9,6 +9,7 @@ import '../logic/social_sharing.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/economy.dart';
+import '../model/entitlements.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
@@ -163,98 +164,75 @@ class _StoreViewState extends State<StoreView> {
     );
   }
 
-  // ---- Themes ---------------------------------------------------------------
+  // ---- Themes and path tips -------------------------------------------------
 
-  /// Two columns on phones, three on wide screens. Cards stay a fixed height
-  /// per width so the grid never reflows when ownership changes.
-  int _columns(double width) => width >= 560 ? 3 : 2;
-
-  double _cardExtent(BuildContext context, double width, int columns) {
-    final cell = (width - 24 - (columns - 1) * 8) / columns;
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    return cell * .82 + 124 + ((scale - 1).clamp(0.0, 1.2) * 90);
-  }
-
-  Widget _themesGrid(AppModel model) => LayoutBuilder(
+  /// A scrolling grid of [CosmeticGridCard]s. Columns follow the width and the
+  /// text scale and the row height follows the text scale, so nothing clips.
+  Widget _cosmeticGrid({
+    required Key storageKey,
+    required ScrollController controller,
+    required int count,
+    required Widget Function(int index) itemBuilder,
+  }) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = _columns(constraints.maxWidth);
-      final themes = List<PathwiseTheme>.of(PathwiseTheme.values)
-        ..sort((a, b) {
-          final byPrice = economy
-              .themePrice(a)
-              .compareTo(economy.themePrice(b));
-          if (byPrice != 0) return byPrice;
-          final aOwned = model.ownsTheme(a) ? 0 : 1;
-          final bOwned = model.ownsTheme(b) ? 0 : 1;
-          final byOwned = aOwned.compareTo(bOwned);
-          if (byOwned != 0) return byOwned;
-          return a.label.compareTo(b.label);
-        });
+      final columns = cosmeticColumns(context, constraints.maxWidth);
+      final cell = (constraints.maxWidth - 24 - (columns - 1) * 8) / columns;
       return GridView.builder(
-        key: const PageStorageKey('store-themes'),
-        controller: _tabScrolls[0],
+        key: storageKey,
+        controller: controller,
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-        itemCount: themes.length,
+        itemCount: count,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
           crossAxisSpacing: 8,
           mainAxisSpacing: 8,
-          mainAxisExtent: _cardExtent(context, constraints.maxWidth, columns),
+          mainAxisExtent: cosmeticExtent(context, cell),
         ),
-        itemBuilder: (context, index) {
-          final theme = themes[index];
-          final candidate = BoardPalette.palettes[theme]!;
-          final owned = model.ownsTheme(theme);
-          final equipped = model.theme == theme;
-          return GameCard(
-            key: ValueKey('theme-card-${theme.name}'),
-            selected: equipped,
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: 'Preview ${theme.label}',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _themePreview(model, theme),
-                      child: _thumb(candidate, model.equippedTip),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  theme.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: GameText.label(context.palette).copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                _cosmeticAction(
-                  equipped: equipped,
-                  owned: owned,
-                  price: economy.themePrice(theme),
-                  balance: model.coinBalance,
-                  name: theme.label,
-                  compact: _cellWidth(constraints.maxWidth, columns) < 190,
-                  onApply: () => model.setTheme(theme),
-                  onBuy: () => _buyTheme(model, theme),
-                ),
-              ],
-            ),
-          );
-        },
+        itemBuilder: (context, index) => itemBuilder(index),
       );
     },
   );
 
-  double _cellWidth(double width, int columns) =>
-      (width - 24 - (columns - 1) * 8) / columns;
+  Widget _themesGrid(AppModel model) {
+    final themes = List<PathwiseTheme>.of(PathwiseTheme.values)
+      ..sort((a, b) {
+        final byPrice = economy.themePrice(a).compareTo(economy.themePrice(b));
+        if (byPrice != 0) return byPrice;
+        final aOwned = model.ownsTheme(a) ? 0 : 1;
+        final bOwned = model.ownsTheme(b) ? 0 : 1;
+        final byOwned = aOwned.compareTo(bOwned);
+        if (byOwned != 0) return byOwned;
+        return a.label.compareTo(b.label);
+      });
+    return _cosmeticGrid(
+      storageKey: const PageStorageKey('store-themes'),
+      controller: _tabScrolls[0],
+      count: themes.length,
+      itemBuilder: (index) {
+        final theme = themes[index];
+        final owned = model.ownsTheme(theme);
+        final price = economy.themePrice(theme);
+        return CosmeticGridCard(
+          key: ValueKey('theme-card-${theme.name}'),
+          name: theme.label,
+          preview: _thumb(BoardPalette.palettes[theme]!, model.equippedTip),
+          status: model.theme == theme
+              ? CosmeticStatus.equipped
+              : owned
+              ? CosmeticStatus.owned
+              : CosmeticStatus.locked,
+          price: price,
+          affordable: model.coinBalance >= price,
+          onPreview: () => _themePreview(model, theme),
+          onAction: _busy
+              ? null
+              : owned
+              ? () => model.setTheme(theme)
+              : () => _buyTheme(model, theme),
+        );
+      },
+    );
+  }
 
   /// Board-only thumbnail. It shows the candidate theme's real Level 1 board
   /// and no invented controls.
@@ -271,116 +249,30 @@ class _StoreViewState extends State<StoreView> {
     ),
   );
 
-  /// One action per card. Locked items say "Buy & equip" with the price
-  /// because buying equips immediately; narrow cards drop to "Buy" so the
-  /// price always fits. Owned items say Apply, the active one says Equipped.
-  Widget _cosmeticAction({
-    required bool equipped,
-    required bool owned,
-    required int price,
-    required int balance,
-    required String name,
-    required VoidCallback onApply,
-    required VoidCallback? onBuy,
-    bool compact = false,
-  }) {
-    if (equipped) {
-      return GameButton(
-        label: 'Equipped',
-        icon: Icons.check_rounded,
-        variant: GameButtonVariant.secondary,
-        onPressed: null,
-        semanticLabel: '$name equipped',
-      );
-    }
-    if (owned) {
-      return GameButton(
-        label: 'Apply',
-        variant: GameButtonVariant.secondary,
-        onPressed: _busy ? null : onApply,
-        semanticLabel: 'Apply $name',
-      );
-    }
-    return GameButton(
-      label: compact ? 'Buy' : 'Buy & equip',
-      variant: GameButtonVariant.purchase,
-      price: price,
-      affordable: balance >= price,
-      onPressed: _busy ? null : onBuy,
-      semanticLabel: 'Buy and equip $name for $price coins',
-    );
-  }
-
-  // ---- Path tips ------------------------------------------------------------
-
-  Widget _tipsGrid(AppModel model, BoardPalette palette) => LayoutBuilder(
-    builder: (context, constraints) {
-      final columns = _columns(constraints.maxWidth);
-      return GridView.builder(
-        key: const PageStorageKey('store-tips'),
-        controller: _tabScrolls[1],
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-        itemCount: PathTip.values.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          mainAxisExtent:
-              _cardExtent(context, constraints.maxWidth, columns) + 14,
-        ),
-        itemBuilder: (context, index) {
-          final tip = PathTip.values[index];
-          final equipped = model.equippedTip == tip;
-          return GameCard(
-            key: ValueKey('tip-card-${tip.name}'),
-            selected: equipped,
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: 'Preview ${tip.label}',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _tipPreview(model, tip),
-                      child: _tipBox(tip, palette),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  tip.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: GameText.label(palette).copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  economy.tipRarity(tip),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: GameText.caption(palette),
-                ),
-                const SizedBox(height: 6),
-                _cosmeticAction(
-                  equipped: equipped,
-                  owned: model.ownsTip(tip),
-                  price: tip.price,
-                  balance: model.coinBalance,
-                  name: tip.label,
-                  compact: _cellWidth(constraints.maxWidth, columns) < 190,
-                  onApply: () => _equipTip(model, tip),
-                  onBuy: () => _buyTip(model, tip),
-                ),
-              ],
-            ),
-          );
-        },
+  Widget _tipsGrid(AppModel model, BoardPalette palette) => _cosmeticGrid(
+    storageKey: const PageStorageKey('store-tips'),
+    controller: _tabScrolls[1],
+    count: PathTip.values.length,
+    itemBuilder: (index) {
+      final tip = PathTip.values[index];
+      final owned = model.ownsTip(tip);
+      return CosmeticGridCard(
+        key: ValueKey('tip-card-${tip.name}'),
+        name: tip.label,
+        preview: _tipBox(tip, palette),
+        status: model.equippedTip == tip
+            ? CosmeticStatus.equipped
+            : owned
+            ? CosmeticStatus.owned
+            : CosmeticStatus.locked,
+        price: tip.price,
+        affordable: model.coinBalance >= tip.price,
+        onPreview: () => _tipPreview(model, tip),
+        onAction: _busy
+            ? null
+            : owned
+            ? () => _equipTip(model, tip)
+            : () => _buyTip(model, tip),
       );
     },
   );
@@ -462,12 +354,16 @@ class _StoreViewState extends State<StoreView> {
     if (!ads.enabled || !canEarn) {
       button = GameButton(
         label: allClaimed ? 'Back tomorrow' : 'Unavailable',
+        compact: true,
+        expand: false,
         variant: GameButtonVariant.secondary,
         onPressed: null,
       );
     } else if (ads.videoReady) {
       button = GameButton(
-        label: 'Watch video',
+        label: 'Watch ad',
+        compact: true,
+        expand: false,
         variant: GameButtonVariant.rewarded,
         loading: _watching,
         onPressed: _watching ? null : () => _watchCoinVideo(model, ads),
@@ -476,6 +372,8 @@ class _StoreViewState extends State<StoreView> {
     } else {
       button = GameButton(
         label: 'Load video',
+        compact: true,
+        expand: false,
         variant: GameButtonVariant.secondary,
         loading: _watching,
         onPressed: _watching ? null : () => _prepareVideo(ads),
@@ -486,7 +384,7 @@ class _StoreViewState extends State<StoreView> {
       highlight: true,
       child: GameCard(
         key: const ValueKey('free-coins'),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         color: highContrast
             ? palette.cardTop
             : Color.lerp(
@@ -496,98 +394,70 @@ class _StoreViewState extends State<StoreView> {
               ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const _SectionLabel('Free coins'),
-            const SizedBox(height: 12),
             Row(
               children: [
-                SemanticAssetImage(
-                  bonus
-                      ? SemanticAsset.coinPackSilver
-                      : SemanticAsset.coinPackBronze,
-                  size: 72,
-                  fallback: const CoinMark(size: 48),
+                const SemanticAssetImage(
+                  SemanticAsset.coin,
+                  size: 40,
+                  fallback: CoinMark(size: 36),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      RewardAmount(reward, size: 38),
-                      const SizedBox(height: 4),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Free coins',
+                          style: GameText.caption(palette),
+                        ),
+                      ),
+                      Text(
+                        '+${economy.rewardedAdCoins} coins',
+                        style: GameText.numeric(GameText.title(palette)),
+                      ),
                       Semantics(
                         liveRegion: true,
                         child: Text(
-                          '$watched of $perDay rewards claimed today',
-                          style: GameText.numeric(
-                            TextStyle(
-                              color: palette.ink,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
+                          '$watched of $perDay claimed today',
+                          style: GameText.numeric(GameText.caption(palette)),
                         ),
                       ),
-                      if (bonus) ...[
-                        const SizedBox(height: 4),
-                        Semantics(
-                          label:
-                              '${economy.rewardedAdCoins} reward plus ${economy.coinAdMilestoneBonus} bonus',
-                          excludeSemantics: true,
-                          child: Row(
-                            children: [
-                              const SemanticAssetImage(
-                                SemanticAsset.mysteryDiscovery,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  '${economy.rewardedAdCoins} + ${economy.coinAdMilestoneBonus} bonus',
-                                  style: TextStyle(
-                                    color: palette.mutedInk,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                button,
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    claimed
+                        ? '${_ordinalWord(milestone)} video bonus · claimed'
+                        : '${_ordinalWord(milestone)} video bonus · +${economy.coinAdMilestoneBonus} coins',
+                    style: GameText.numeric(GameText.label(palette)),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ProgressPips(
-                done: claimed ? milestone : watched.clamp(0, milestone - 1),
-                total: milestone,
-                finalReward: !claimed,
-                semanticLabel: claimed
-                    ? 'Bonus claimed'
-                    : '$watched of $milestone videos for a ${economy.coinAdMilestoneBonus} coin bonus',
-              ),
+            const SizedBox(height: 6),
+            SegmentIndicator(
+              filled: claimed ? milestone : watched.clamp(0, milestone),
+              total: milestone,
+              semanticLabel: claimed
+                  ? 'Bonus claimed'
+                  : '$watched of $milestone videos for a ${economy.coinAdMilestoneBonus} coin bonus',
             ),
-            const SizedBox(height: 4),
-            Text(
-              claimed
-                  ? 'Today\u2019s ${economy.coinAdMilestoneBonus} coin bonus is claimed.'
-                  : 'The $milestone${_ordinalSuffix(milestone)} video today adds a ${economy.coinAdMilestoneBonus} coin bonus.',
-              style: TextStyle(color: palette.mutedInk, fontSize: 12.5),
-            ),
-            const SizedBox(height: 12),
-            button,
             if (reason != null) ...[
               const SizedBox(height: 8),
-              Text(
-                reason,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: palette.mutedInk, fontSize: 12.5),
-              ),
+              Text(reason, style: GameText.caption(palette)),
             ],
           ],
         ),
@@ -638,40 +508,48 @@ class _StoreViewState extends State<StoreView> {
     }
   }
 
+  /// Every coin pack in two columns. An odd final pack spans the full width.
   Widget _packGrid(
     AppModel model,
     BillingService billing,
     String? recommended,
   ) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: coinPackOrder.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        mainAxisExtent:
-            184.0 +
-            ((MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.2) *
-                100),
-      ),
-      itemBuilder: (context, index) {
-        final id = coinPackOrder[index];
-        final entry = storeProducts[id]!;
-        final tier = entry.label.split(' · ').first;
-        return _PackCard(
-          key: ValueKey('pack-$id'),
-          tier: tier,
-          coins: entry.coins,
-          asset: semanticAssetForCoinPack(id),
-          artSize: 44.0 + index * 8,
-          product: billing.products.where((p) => p.id == id).firstOrNull,
-          highlight: id == recommended,
-          enabled: billing.enabled && !billing.buying && !model.storageError,
-          onBuy: (product) => billing.buy(product),
-        );
-      },
+    Widget card(int index, {bool wide = false}) {
+      final id = coinPackOrder[index];
+      final entry = storeProducts[id]!;
+      return _PackCard(
+        key: ValueKey('pack-$id'),
+        tier: entry.label.split(' · ').first,
+        coins: entry.coins,
+        asset: semanticAssetForCoinPack(id),
+        wide: wide,
+        product: billing.products.where((p) => p.id == id).firstOrNull,
+        highlight: id == recommended,
+        enabled: billing.enabled && !billing.buying && !model.storageError,
+        onBuy: (product) => billing.buy(product),
+      );
+    }
+
+    final count = coinPackOrder.length;
+    return Column(
+      children: [
+        for (var i = 0; i < count; i += 2) ...[
+          if (i > 0) const SizedBox(height: 8),
+          if (i + 1 < count)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: card(i)),
+                  const SizedBox(width: 8),
+                  Expanded(child: card(i + 1)),
+                ],
+              ),
+            )
+          else
+            card(i, wide: true),
+        ],
+      ],
     );
   }
 
@@ -682,63 +560,89 @@ class _StoreViewState extends State<StoreView> {
     BillingService billing,
     BoardPalette palette,
   ) {
-    ProductDetails? details(String id) =>
-        billing.products.where((p) => p.id == id).firstOrNull;
+    final owned = model.ownedProducts;
     final buyable = billing.enabled && !billing.buying && !model.storageError;
+    Widget product({
+      required String id,
+      required SemanticAsset asset,
+      required IconData icon,
+      required String title,
+      required String description,
+      bool featured = false,
+      String? extra,
+    }) => _ProductCard(
+      key: ValueKey('upgrade-$id'),
+      asset: asset,
+      fallbackIcon: icon,
+      title: title,
+      description: description,
+      extra: extra,
+      featured: featured,
+      status: productStatus(id, owned),
+      note: overlapNote(id, owned),
+      pending: billing.isPending(id),
+      details: billing.products.where((p) => p.id == id).firstOrNull,
+      enabled: buyable,
+      onBuy: billing.buy,
+    );
     return ListView(
       key: const PageStorageKey('store-upgrades'),
       controller: _tabScrolls[3],
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       children: [
-        _UpgradeCard(
-          key: const ValueKey('upgrade-premium'),
-          asset: SemanticAsset.premium,
-          fallbackIcon: Icons.workspace_premium_rounded,
-          title: 'Premium',
+        product(
+          id: completePremiumProduct,
+          asset: SemanticAsset.completePremium,
+          icon: Icons.workspace_premium_rounded,
+          title: 'Complete Premium',
+          description: 'All cosmetics and no banner or exit ads.',
           featured: true,
-          owned: model.premium,
-          ownedLabel: 'Owned',
-          product: details(premiumProduct),
-          enabled: buyable,
-          benefits: [
-            'Every current and future theme',
-            'No banner or exit ads',
-            '${_formatCoins(economy.premiumBonus)} bonus coins, once',
-            'Optional reward videos stay available',
-          ],
-          onBuy: billing.buy,
         ),
-        const SizedBox(height: 10),
-        _UpgradeCard(
-          key: const ValueKey('upgrade-themes'),
-          asset: SemanticAsset.themesForever,
-          fallbackIcon: Icons.palette_outlined,
-          title: 'Themes Forever',
-          owned: model.hasThemePass,
-          ownedLabel: model.premium ? 'In Premium' : 'Owned',
-          product: details(themePassProduct),
-          enabled: buyable,
-          benefits: const [
-            'Every current and future theme',
-            'Path tips are not included',
-          ],
-          onBuy: billing.buy,
-        ),
-        const SizedBox(height: 10),
-        _UpgradeCard(
-          key: const ValueKey('upgrade-ads'),
+        const _SectionLabel('Individual upgrades'),
+        const SizedBox(height: 6),
+        product(
+          id: removeAdsProduct,
           asset: SemanticAsset.removeAds,
-          fallbackIcon: Icons.block_rounded,
+          icon: Icons.block_rounded,
           title: 'Remove Ads',
-          owned: model.adFree,
-          ownedLabel: model.premium ? 'In Premium' : 'Owned',
-          product: details(removeAdsProduct),
-          enabled: buyable,
-          benefits: const [
-            'No banner or exit ads',
-            'Optional reward videos stay available',
-          ],
-          onBuy: billing.buy,
+          description:
+              'No banner or exit ads. Optional reward videos remain available.',
+        ),
+        const SizedBox(height: 8),
+        product(
+          id: themePassProduct,
+          asset: SemanticAsset.themesForever,
+          icon: Icons.palette_outlined,
+          title: 'Themes Forever',
+          description: 'Unlock every current and future theme.',
+        ),
+        const SizedBox(height: 8),
+        product(
+          id: pathTipsProduct,
+          asset: SemanticAsset.pathTipsForever,
+          icon: Icons.route_outlined,
+          title: 'Path Tips Forever',
+          description: 'Unlock every current and future path tip.',
+        ),
+        const SizedBox(height: 12),
+        const _SectionLabel('Bundles'),
+        const SizedBox(height: 6),
+        product(
+          id: cosmeticsProduct,
+          asset: SemanticAsset.completeCosmetics,
+          icon: Icons.auto_awesome_outlined,
+          title: 'Complete Cosmetics',
+          description: 'All current and future themes and path tips.',
+        ),
+        const SizedBox(height: 8),
+        product(
+          id: premiumProduct,
+          asset: SemanticAsset.premium,
+          icon: Icons.workspace_premium_outlined,
+          title: 'Premium',
+          description: 'Every current and future theme and no banner or exit ads.',
+          extra:
+              '${_formatCoins(economy.premiumBonus)} bonus coins, once. Path tips are not included.',
         ),
         const SizedBox(height: 14),
         _BillingStatus(billing: billing),
@@ -782,10 +686,11 @@ class _StoreViewState extends State<StoreView> {
         children: [
           for (final line in [
             'One-time purchases, not subscriptions.',
-            'Remove Ads removes automatic ads and banners. Optional rewarded videos remain available.',
-            'Themes Forever unlocks every current and future theme. It does not include tips.',
-            'Premium includes Themes Forever and Remove Ads, plus a one-time ${economy.premiumBonus} coin bonus.',
-            'Use Restore purchases to recover permanent upgrades on a new device.',
+            'Remove Ads removes banner and exit ads. Optional rewarded videos remain available.',
+            'Themes Forever unlocks every current and future theme. Path Tips Forever unlocks every current and future path tip.',
+            'Complete Cosmetics includes both. Complete Premium adds Remove Ads and has no coin bonus.',
+            'Premium includes Themes Forever and Remove Ads, plus a one-time ${economy.premiumBonus} coin bonus that is never granted again on restore.',
+            'Things you bought with coins stay yours. Use Restore purchases to recover permanent upgrades on a new device.',
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -865,7 +770,7 @@ class _StoreViewState extends State<StoreView> {
                 if (model.theme != theme)
                   if (owned)
                     GameButton(
-                      label: 'Apply',
+                      label: 'Equip',
                       expand: false,
                       onPressed: () {
                         model.setTheme(theme);
@@ -946,7 +851,7 @@ class _StoreViewState extends State<StoreView> {
           if (model.equippedTip != tip)
             if (owned)
               GameButton(
-                label: 'Apply',
+                label: 'Equip',
                 expand: false,
                 onPressed: () {
                   Navigator.pop(dialog);
@@ -1199,14 +1104,14 @@ class _ShortfallBanner extends StatelessWidget {
 bool _isSignalPalette(BoardPalette p) =>
     p == BoardPalette.palettes[PathwiseTheme.signal];
 
-String _ordinalSuffix(int n) => switch (n % 100) {
-  11 || 12 || 13 => 'th',
-  _ => switch (n % 10) {
-    1 => 'st',
-    2 => 'nd',
-    3 => 'rd',
-    _ => 'th',
-  },
+String _ordinalWord(int n) => switch (n) {
+  1 => 'First',
+  2 => 'Second',
+  3 => 'Third',
+  4 => 'Fourth',
+  5 => 'Fifth',
+  6 => 'Sixth',
+  _ => '${n}th',
 };
 
 Widget _accentHighlightCard({
@@ -1240,10 +1145,10 @@ class _PackCard extends StatelessWidget {
     required this.tier,
     required this.coins,
     required this.asset,
-    required this.artSize,
     required this.product,
     required this.enabled,
     required this.onBuy,
+    this.wide = false,
     this.highlight = false,
     super.key,
   });
@@ -1251,203 +1156,225 @@ class _PackCard extends StatelessWidget {
   final String tier;
   final int coins;
   final SemanticAsset asset;
-  final double artSize;
   final ProductDetails? product;
-  final bool highlight, enabled;
+  final bool highlight, enabled, wide;
   final void Function(ProductDetails) onBuy;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final details = product;
+    final art = SemanticAssetImage(
+      asset,
+      size: 44,
+      fallback: const CoinMark(size: 32),
+    );
+    final title = Text(
+      highlight ? '$tier \u00b7 Best fit' : tier,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: GameText.caption(p),
+    );
+    final amount = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CoinMark(size: 16),
+        const SizedBox(width: 5),
+        Text(
+          _formatCoins(coins),
+          style: GameText.numeric(GameText.title(p)),
+        ),
+      ],
+    );
+    // A pack without a Google Play price shows no button. The one shared
+    // message above the packs explains why.
+    final Widget? button = details == null
+        ? null
+        : GameButton(
+            label: details.price,
+            compact: true,
+            expand: !wide,
+            variant: enabled
+                ? GameButtonVariant.primary
+                : GameButtonVariant.secondary,
+            onPressed: enabled ? () => onBuy(details) : null,
+            semanticLabel: 'Buy $coins coins for ${details.price}',
+          );
     return GameCard(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+      padding: const EdgeInsets.all(10),
       selected: highlight,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SemanticAssetImage(
-                  asset,
-                  size: artSize,
-                  fallback: CoinMark(size: artSize * .7),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            highlight ? '$tier \u00b7 Best fit' : tier,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GameText.caption(p),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const CoinMark(size: 18),
-              const SizedBox(width: 5),
-              Text(
-                _formatCoins(coins),
-                style: GameText.numeric(
-                  TextStyle(
-                    color: p.ink,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 19,
-                    height: 1.1,
+      semanticLabel: details == null ? '$tier, $coins coins' : null,
+      child: wide
+          ? Row(
+              children: [
+                art,
+                const SizedBox(width: GameTokens.spaceSm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [title, amount],
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (details == null)
-            const GameButton(
-              label: 'Price unavailable',
-              variant: GameButtonVariant.secondary,
-              onPressed: null,
+                if (button != null) button,
+              ],
             )
-          else
-            GameButton(
-              label: details.price,
-              variant: enabled
-                  ? GameButtonVariant.primary
-                  : GameButtonVariant.secondary,
-              onPressed: enabled ? () => onBuy(details) : null,
-              semanticLabel: 'Buy $coins coins for ${details.price}',
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: art),
+                const SizedBox(height: 4),
+                Center(child: title),
+                Center(child: amount),
+                if (button != null) ...[const SizedBox(height: 8), button],
+              ],
             ),
-        ],
-      ),
     );
   }
 }
 
-class _UpgradeCard extends StatelessWidget {
-  const _UpgradeCard({
+/// One permanent product in the Premium tab: art, title, one concise line,
+/// the overlap note when part of it is already owned, and either a price
+/// button or its current status.
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
     required this.asset,
     required this.fallbackIcon,
     required this.title,
-    required this.owned,
-    required this.ownedLabel,
-    required this.product,
+    required this.description,
+    required this.status,
+    required this.details,
     required this.enabled,
-    required this.benefits,
+    required this.pending,
     required this.onBuy,
+    this.note,
+    this.extra,
     this.featured = false,
     super.key,
   });
 
   final SemanticAsset asset;
   final IconData fallbackIcon;
-  final String title, ownedLabel;
-  final bool owned, enabled, featured;
-  final ProductDetails? product;
-  final List<String> benefits;
+  final String title, description;
+  final String? note, extra;
+  final ProductStatus status;
+  final ProductDetails? details;
+  final bool enabled, pending, featured;
   final void Function(ProductDetails) onBuy;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final details = product;
     final highContrast = _isSignalPalette(p);
-    final Widget button;
-    if (owned) {
-      button = GameButton(
-        label: ownedLabel,
-        icon: Icons.check_rounded,
-        variant: GameButtonVariant.secondary,
-        onPressed: null,
-        semanticLabel: '$title, $ownedLabel',
-      );
-    } else if (details == null) {
-      button = const GameButton(
-        label: 'Price unavailable',
-        variant: GameButtonVariant.secondary,
-        onPressed: null,
-      );
-    } else {
-      button = GameButton(
-        label: details.price,
-        variant: enabled
-            ? GameButtonVariant.primary
-            : GameButtonVariant.secondary,
-        onPressed: enabled ? () => onBuy(details) : null,
-        semanticLabel: 'Buy $title for ${details.price}',
-      );
-    }
+    final product = details;
+    final String? statusText = switch (status) {
+      ProductStatus.owned => 'Owned',
+      ProductStatus.included => 'Included with your purchase',
+      ProductStatus.alreadyCovered => 'Already covered',
+      ProductStatus.available =>
+        pending
+            ? 'Pending'
+            : product == null
+            ? 'Unavailable'
+            : null,
+    };
+    final Widget? button = statusText == null
+        ? GameButton(
+            label: product!.price,
+            compact: true,
+            expand: false,
+            variant: enabled
+                ? GameButtonVariant.primary
+                : GameButtonVariant.secondary,
+            onPressed: enabled ? () => onBuy(product) : null,
+            semanticLabel: 'Buy $title for ${product.price}',
+          )
+        : null;
+    final settled = status != ProductStatus.available;
     return _accentHighlightCard(
       palette: p,
       highlight: featured,
       child: GameCard(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         selected: featured && !highContrast,
         color: featured
             ? (highContrast
                   ? p.cardTop
                   : Color.lerp(p.card, p.accent, p.dark ? .12 : .16))
             : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: p.quiet,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: SemanticAssetImage(
-                      asset,
-                      size: featured ? 56 : 48,
-                      fallback: Icon(
-                        fallbackIcon,
-                        size: featured ? 40 : 34,
-                        color: p.route,
-                      ),
-                    ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.quiet,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: SemanticAssetImage(
+                  asset,
+                  size: featured ? 48 : 40,
+                  fallback: Icon(
+                    fallbackIcon,
+                    size: featured ? 36 : 30,
+                    color: p.route,
                   ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Semantics(
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
                     header: true,
                     child: Text(
                       title,
-                      style: TextStyle(
-                        color: p.ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: featured ? 21 : 18,
-                      ),
+                      style: featured
+                          ? GameText.title(p)
+                          : GameText.heading(p),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            for (final benefit in benefits)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.check_rounded, size: 18, color: p.route),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(benefit, style: GameText.body(p)),
+                  Text(description, style: GameText.caption(p)),
+                  if (extra != null)
+                    Text(extra!, style: GameText.caption(p)),
+                  if (note != null)
+                    Text(
+                      note!,
+                      style: GameText.caption(p).copyWith(color: p.ink),
                     ),
-                  ],
-                ),
+                  if (statusText != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (settled) ...[
+                            const SemanticAssetImage(
+                              SemanticAsset.check,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              statusText,
+                              style: GameText.label(p).copyWith(
+                                color: settled ? p.route : p.mutedInk,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
-            const SizedBox(height: 8),
-            button,
+            ),
+            if (button != null) ...[const SizedBox(width: 8), button],
           ],
         ),
       ),

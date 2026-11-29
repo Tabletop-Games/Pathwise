@@ -20,6 +20,7 @@ import '../logic/sound_service.dart';
 import '../logic/star_rating.dart';
 import 'economy.dart';
 import 'economy_activity.dart';
+import 'entitlements.dart';
 import 'fortune.dart';
 import 'game_state.dart';
 import 'journey.dart';
@@ -201,6 +202,9 @@ class AppModel extends ChangeNotifier
         PathwiseTheme.values.where((theme) => owned.contains(theme.name)),
       );
     }
+    for (final (key, product) in _permanentKeys) {
+      if (snapshot[key] == true) _permanent.add(product);
+    }
     final tips = snapshot['ownedTips'];
     if (tips is List)
       _ownedTips.addAll(tips.map(PathTip.fromId).whereType<PathTip>());
@@ -210,11 +214,7 @@ class AppModel extends ChangeNotifier
       if (_wallet.contains('tip/${tip.name}')) _ownedTips.add(tip);
     }
     final savedTip = PathTip.fromId(snapshot['equippedTip']);
-    if (savedTip != null && _ownedTips.contains(savedTip))
-      _equippedTip = savedTip;
-    _themePass = snapshot['themePass'] == true;
-    _removeAds = snapshot['removeAds'] == true;
-    _premium = snapshot['premium'] == true;
+    if (savedTip != null && ownsTip(savedTip)) _equippedTip = savedTip;
     if (!ownsTheme(_prefs.theme)) _prefs.theme = PathwiseTheme.field;
     final savedSecret = snapshot['billingProfile'];
     if (savedSecret is String &&
@@ -849,8 +849,11 @@ class AppModel extends ChangeNotifier
   final _ownedTips = <PathTip>{PathTip.classic};
   PathTip _equippedTip = PathTip.classic;
   bool _tipMutation = false;
-  PathTip get equippedTip => _equippedTip;
-  bool ownsTip(PathTip tip) => _ownedTips.contains(tip);
+
+  /// The equipped tip, or the starter when the equipped one is no longer
+  /// accessible, for example after a refund removed Path Tips Forever.
+  PathTip get equippedTip => ownsTip(_equippedTip) ? _equippedTip : PathTip.classic;
+  bool ownsTip(PathTip tip) => hasPathTipPass || _ownedTips.contains(tip);
 
   /// Coin debit and ownership are persisted together in the same snapshot.
   Future<bool> buyTip(PathTip tip) async {
@@ -901,11 +904,24 @@ class AppModel extends ChangeNotifier
     }
   }
 
-  bool _themePass = false;
-  bool _removeAds = false;
-  bool _premium = false;
-  bool get adFree => _removeAds || _premium;
-  bool get premium => _premium;
+  /// Permanent entitlement products the player owns (see
+  /// `entitlements.dart`). Individually bought cosmetics live in `_owned` and
+  /// `_ownedTips` and are never removed when a product here is revoked.
+  final _permanent = <String>{};
+  static const _permanentKeys = <(String, String)>[
+    ('themePass', themePassProduct),
+    ('removeAds', removeAdsProduct),
+    ('premium', premiumProduct),
+    ('pathTipsPass', pathTipsProduct),
+    ('cosmeticsPass', cosmeticsProduct),
+    ('completePremium', completePremiumProduct),
+  ];
+
+  /// The single resolution of what the player's purchases allow.
+  Set<Capability> get capabilities => effectiveCapabilities(_permanent);
+  Set<String> get ownedProducts => Set.unmodifiable(_permanent);
+  bool get adFree => capabilities.contains(Capability.removeBannerAndExitAds);
+  bool get premium => _permanent.contains(premiumProduct);
   String? _billingProfile;
   int _highestUnlocked = 1;
   int _levelsSolved = 0;
@@ -1034,6 +1050,7 @@ class AppModel extends ChangeNotifier
       ownedTips: _ownedTips,
       ownedThemes: _owned,
       hasThemePass: hasThemePass,
+      hasTipPass: hasPathTipPass,
     );
     return chosen.item;
   }
@@ -1073,6 +1090,7 @@ class AppModel extends ChangeNotifier
           ownedTips: _ownedTips,
           ownedThemes: _owned,
           hasThemePass: hasThemePass,
+          hasTipPass: hasPathTipPass,
           salt: 97,
         )
       : discovery;
@@ -1325,7 +1343,7 @@ class AppModel extends ChangeNotifier
     AchievementMetric.themes: _owned
         .where((theme) => economy.themePrice(theme) > 0)
         .length,
-    AchievementMetric.tips: _ownedTips.length - 1,
+    AchievementMetric.tips: ownedTipsCount - 1,
     AchievementMetric.crates: progression.legendary,
   };
 
@@ -1430,7 +1448,8 @@ class AppModel extends ChangeNotifier
       _results.values.where((value) => value.unassisted).length;
   int get levelsSolved => _levelsSolved;
   int get highestUnlocked => _highestUnlocked;
-  int get ownedTipsCount => _ownedTips.length;
+  int get ownedTipsCount =>
+      hasPathTipPass ? PathTip.values.length : _ownedTips.length;
   int get researchRankCount => Research.values.fold(
     0,
     (sum, item) => sum + (progression.ranks[item.name] ?? 0),
@@ -1469,7 +1488,8 @@ class AppModel extends ChangeNotifier
   bool ownsTheme(PathwiseTheme theme) => hasThemePass || _owned.contains(theme);
   int get ownedThemes =>
       hasThemePass ? PathwiseTheme.values.length : _owned.length;
-  bool get hasThemePass => _themePass || _premium;
+  bool get hasThemePass => capabilities.contains(Capability.allThemes);
+  bool get hasPathTipPass => capabilities.contains(Capability.allPathTips);
   bool hasAchievement(Achievement achievement) =>
       _wallet.contains('achievement/${achievement.name}');
   int get longestStreak => _longestStreak;
@@ -1704,26 +1724,53 @@ class AppModel extends ChangeNotifier
     return await flush() ? _billingProfile : null;
   }
 
+  /// Applies a verified Google Play product by ID through
+  /// [applyVerifiedPurchase]. The only place that maps a product to its grant.
+  Future<bool> applyVerifiedProduct(String grant, String product) =>
+      applyVerifiedPurchase(
+        grant,
+        coins: storeProducts[product]?.coins ?? 0,
+        themes: product == themePassProduct,
+        removeAds: product == removeAdsProduct,
+        bundle: product == premiumProduct,
+        pathTips: product == pathTipsProduct,
+        cosmetics: product == cosmeticsProduct,
+        completePremium: product == completePremiumProduct,
+      );
+
   Future<bool> applyVerifiedPurchase(
     String grant, {
     required int coins,
     required bool themes,
     bool removeAds = false,
     bool bundle = false,
+    bool pathTips = false,
+    bool cosmetics = false,
+    bool completePremium = false,
   }) async {
     if (_disposed ||
         storageError ||
-        (coins <= 0 && !themes && !removeAds && !bundle)) {
+        (coins <= 0 &&
+            !themes &&
+            !removeAds &&
+            !bundle &&
+            !pathTips &&
+            !cosmetics &&
+            !completePremium)) {
       return false;
     }
-    final prevThemePass = _themePass;
-    final prevRemoveAds = _removeAds;
-    final prevPremium = _premium;
+    final prevPermanent = Set<String>.of(_permanent);
     final walletSnap = _wallet.snapshot();
-    if (themes) _themePass = true;
-    if (removeAds) _removeAds = true;
+    if (themes) _permanent.add(themePassProduct);
+    if (removeAds) _permanent.add(removeAdsProduct);
+    if (pathTips) _permanent.add(pathTipsProduct);
+    if (cosmetics) _permanent.add(cosmeticsProduct);
+    if (completePremium) _permanent.add(completePremiumProduct);
     if (bundle) {
-      _premium = true;
+      _permanent.add(premiumProduct);
+      // The ledger ID makes the one-time bonus idempotent: a restore or a
+      // repeated verification never grants it again. Complete Premium has
+      // no coin grant.
       _wallet.add(
         'premium/bonus',
         'Premium bonus',
@@ -1731,13 +1778,14 @@ class AppModel extends ChangeNotifier
         _today(),
       );
     }
-    if (coins > 0)
+    if (coins > 0) {
       _wallet.add('purchase/$grant', 'Google Play coin pack', coins, _today());
+    }
     _awardAchievements();
     if (!await flush()) {
-      _themePass = prevThemePass;
-      _removeAds = prevRemoveAds;
-      _premium = prevPremium;
+      _permanent
+        ..clear()
+        ..addAll(prevPermanent);
       _wallet.restore(walletSnap);
       return false;
     }
@@ -2656,14 +2704,13 @@ class AppModel extends ChangeNotifier
         'milliseconds': stamp.milliseconds,
       },
     'attackHistory': [for (final run in attackHistory) run.toJson()],
-    'removeAds': _removeAds,
-    'premium': _premium,
+    for (final (key, product) in _permanentKeys)
+      key: _permanent.contains(product),
     'preferences': _prefs.toJson(),
     'ledger': _wallet.toJson(),
     'ownedThemes': [for (final theme in _owned) theme.name],
     'ownedTips': [for (final tip in _ownedTips) tip.name],
     'equippedTip': _equippedTip.name,
-    'themePass': _themePass,
     'billingProfile': _billingProfile,
     'playMilliseconds': _playMilliseconds,
     'highestUnlocked': _highestUnlocked,
@@ -2682,17 +2729,18 @@ class AppModel extends ChangeNotifier
   /// Adopts ownership shown by Google Play. Permanent entitlements follow the
   /// store's record rather than the cloud save, so a refund removes them.
   void reconcileOwnedProducts(Set<String> owned) {
+    final next = owned.intersection(entitlementProducts);
     final changed =
-        _themePass != owned.contains(themePassProduct) ||
-        _removeAds != owned.contains(removeAdsProduct) ||
-        _premium != owned.contains(premiumProduct);
-    _themePass = owned.contains(themePassProduct);
-    _removeAds = owned.contains(removeAdsProduct);
-    _premium = owned.contains(premiumProduct);
-    if (changed) {
-      notifyListeners();
-      unawaited(flush());
-    }
+        next.length != _permanent.length || !_permanent.containsAll(next);
+    if (!changed) return;
+    _permanent
+      ..clear()
+      ..addAll(next);
+    // Cosmetics bought one by one stay owned. Only a selection that is no
+    // longer accessible falls back to a safe default.
+    if (!ownsTheme(_prefs.theme)) _prefs.theme = PathwiseTheme.field;
+    notifyListeners();
+    unawaited(flush());
   }
 
   @override

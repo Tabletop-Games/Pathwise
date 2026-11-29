@@ -70,7 +70,7 @@ The OAuth client that Play Games sign-in uses is created automatically for the P
 ## 5. Billing (Play Console owner, Manual)
 
 1. Play Console → Monetize with Play → Products → In-app products. Create the eight products with these exact IDs:
-   `pathwise_coins_500`, `pathwise_coins_1250`, `pathwise_coins_3000`, `pathwise_coins_7500`, `pathwise_coins_18000`, `pathwise_remove_ads`, `pathwise_themes_forever`, `pathwise_premium`.
+   `pathwise_coins_500`, `pathwise_coins_1250`, `pathwise_coins_3000`, `pathwise_coins_7500`, `pathwise_coins_18000`, `pathwise_remove_ads`, `pathwise_themes_forever`, `pathwise_premium`, `pathwise_path_tips_forever`, `pathwise_complete_cosmetics`, `pathwise_complete_premium` (see [billing-product-handoff.md](billing-product-handoff.md)).
 2. The five coin packs are consumable. The other three are non-consumable (one-time) products.
 3. Activate each product and set prices. The app shows the price returned by Play. Do not put prices in the code.
 4. Monetization setup → copy the **licensing public key** into `PATHWISE_PLAY_BILLING_PUBLIC_KEY`. The app uses it to verify purchase signatures on the device.

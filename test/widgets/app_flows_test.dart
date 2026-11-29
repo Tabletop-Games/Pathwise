@@ -592,7 +592,7 @@ void main() {
     final blackwater = find.byKey(const ValueKey('theme-card-blackwater'));
     await tester.ensureVisible(blackwater);
     await tester.tap(
-      find.descendant(of: blackwater, matching: find.text('Apply')),
+      find.descendant(of: blackwater, matching: find.text('Equip')),
     );
     await tester.pumpAndSettle();
     expect(model.theme.label, 'Blackwater');

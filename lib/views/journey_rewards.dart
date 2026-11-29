@@ -886,7 +886,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                     const SizedBox(height: 6),
                     if (equipped)
                       ActionPill(
-                        label: _justApplied ? 'Applied' : 'Equipped',
+                        label: 'Equipped',
                         icon: _justApplied
                             ? Icons.check_circle_rounded
                             : Icons.check_rounded,
@@ -894,7 +894,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                       )
                     else
                       ActionPill(
-                        label: 'Apply',
+                        label: 'Equip',
                         tone: ActionTone.primary,
                         onTap: () async {
                           if (tip != null) {

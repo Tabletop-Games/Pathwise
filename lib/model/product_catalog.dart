@@ -1,6 +1,9 @@
 const themePassProduct = 'pathwise_themes_forever';
 const removeAdsProduct = 'pathwise_remove_ads';
 const premiumProduct = 'pathwise_premium';
+const pathTipsProduct = 'pathwise_path_tips_forever';
+const cosmeticsProduct = 'pathwise_complete_cosmetics';
+const completePremiumProduct = 'pathwise_complete_premium';
 
 const storeProducts = {
   'pathwise_coins_500': (label: 'Starter · 500 coins', coins: 500),
@@ -11,6 +14,9 @@ const storeProducts = {
   themePassProduct: (label: 'All themes forever', coins: 0),
   removeAdsProduct: (label: 'Remove Ads', coins: 0),
   premiumProduct: (label: 'Pathwise Premium', coins: 0),
+  pathTipsProduct: (label: 'Path Tips Forever', coins: 0),
+  cosmeticsProduct: (label: 'Complete Cosmetics', coins: 0),
+  completePremiumProduct: (label: 'Complete Premium', coins: 0),
 };
 
 bool consumable(String product) => (storeProducts[product]?.coins ?? 0) > 0;
