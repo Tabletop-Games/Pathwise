@@ -2,12 +2,24 @@ import '../logic/ad_service.dart';
 import '../model/app_model.dart';
 import '../model/game_state.dart';
 
+/// Where today's Daily Challenge stands, for the Home card.
+enum DailyStatus { notStarted, inProgress, completed }
+
 /// Presentation logic for the Home screen and puzzle launch/exit coordination.
 class HomeViewModel {
   HomeViewModel({required this.model, required this.ads});
 
   final AppModel model;
   final AdService ads;
+
+  /// Daily card state: a stored result is completed, an open attempt is in
+  /// progress, anything else has not started.
+  DailyStatus dailyStatus({required bool hasResult, required PuzzleId current}) =>
+      hasResult
+      ? DailyStatus.completed
+      : model.hasAttempt(current)
+      ? DailyStatus.inProgress
+      : DailyStatus.notStarted;
 
   bool canOpenPuzzle(PuzzleId id) {
     if (model.activeId != null) return false;

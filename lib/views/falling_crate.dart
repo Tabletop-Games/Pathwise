@@ -8,6 +8,7 @@ import '../logic/ad_service.dart';
 import '../model/app_model.dart';
 import '../model/progression.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../viewmodels/crate_viewmodel.dart';
 
@@ -174,22 +175,28 @@ class _CrateRewardState extends State<_CrateReward> {
         child: GameArt(ArtKind.crate, size: 84),
       ),
       title: 'Supply crate',
+      body: 'Watch a video to open it, or skip and keep playing.',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Center(child: RewardAmount(widget.crate.coins, size: 40)),
-          if (_error case final message?)
-            Padding(
+          // Reserved height so an error never resizes the dialog.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  message,
+                  _error ?? '',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: context.palette.mutedInk),
+                  style: GameText.label(
+                    context.palette,
+                  ).copyWith(color: context.palette.mutedInk),
                 ),
               ),
             ),
+          ),
         ],
       ),
       actions: [
@@ -217,15 +224,18 @@ class _CrateRewardState extends State<_CrateReward> {
                   },
           ),
         ],
-        ActionPill(
+        GameButton(
           label: 'Not now',
-          onTap: _busy ? null : () => Navigator.of(context).pop(),
+          variant: GameButtonVariant.tertiary,
+          expand: false,
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
         ),
-        ActionPill(
+        GameButton(
           label: _busy ? 'Working…' : 'Watch',
-          icon: _busy ? null : Icons.play_arrow_rounded,
-          tone: ActionTone.primary,
-          onTap: _busy ? null : _claim,
+          variant: GameButtonVariant.rewarded,
+          expand: false,
+          loading: _busy,
+          onPressed: _claim,
         ),
       ],
     ),

@@ -8,7 +8,7 @@ import '../logic/level_one.dart';
 import '../logic/mechanic_tutorials.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
-import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';
 import 'mechanic_tutorial_view.dart';
@@ -77,12 +77,23 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
     final theme = context.select((AppModel model) => model.theme);
     final palette = BoardPalette.palettes[theme]!;
     final started = _game.length > 1;
+    final instruction = complete
+        ? 'You covered every tile and reached the last number.'
+        : started
+        ? 'Keep dragging to the outlined tile.'
+        : 'Touch 1 and drag down to the outlined tile.';
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Demo'),
+        title: const Text('How to play'),
         actions: [
           if (!complete)
             TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(
+                  GameTokens.minTouch,
+                  GameTokens.minTouch,
+                ),
+              ),
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Skip'),
             ),
@@ -98,21 +109,32 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                Text(
-                  complete ? 'Level 1 solved!' : 'Draw one continuous route',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 8),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    complete
-                        ? 'You covered every tile and reached the last number.'
-                        : started
-                        ? 'Keep dragging to the outlined tile.'
-                        : 'Touch 1 and drag down to the outlined tile.',
-                    textAlign: TextAlign.center,
+                // The text block keeps a fixed minimum height so the board
+                // does not move when the instruction changes.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 88),
+                  child: Column(
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          complete
+                              ? 'Level 1 solved!'
+                              : 'Draw one continuous route',
+                          textAlign: TextAlign.center,
+                          style: GameText.title(palette),
+                        ),
+                      ),
+                      const SizedBox(height: GameTokens.spaceXs),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          instruction,
+                          textAlign: TextAlign.center,
+                          style: GameText.body(palette),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -129,50 +151,53 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (complete)
-                  Center(
-                    child: ActionPill(
-                      label: 'Done',
-                      tone: ActionTone.primary,
-                      onTap: () => Navigator.of(context).pop(),
-                    ),
-                  )
-                else ...[
-                  const Text(
+                if (complete) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.celebration_rounded, color: palette.accent),
+                      const SizedBox(width: GameTokens.spaceXs),
+                      Text(
+                        'Nicely done. You are ready for the Journey.',
+                        style: GameText.label(palette),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: GameTokens.spaceSm),
+                  GameButton(
+                    label: 'Done',
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ] else ...[
+                  Text(
                     'Cover every tile and visit the numbers in order. '
                     'Drag back along your route to undo.',
                     textAlign: TextAlign.center,
+                    style: GameText.body(palette),
                   ),
-                  if (started)
-                    Center(
-                      child: ActionPill(
-                        label: 'Restart demo',
-                        icon: Icons.restart_alt_rounded,
-                        onTap: () =>
-                            setState(() => _game = GameController(_board)),
-                      ),
-                    ),
+                  const SizedBox(height: GameTokens.spaceSm),
+                  GameButton(
+                    label: 'Restart demo',
+                    icon: Icons.restart_alt_rounded,
+                    variant: GameButtonVariant.secondary,
+                    onPressed: started
+                        ? () => setState(() => _game = GameController(_board))
+                        : null,
+                  ),
                 ],
                 if (context
                     .watch<AppModel>()
                     .acknowledgedMechanics
                     .isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Text(
-                    'Practice mechanics',
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                    ),
-                  ),
+                  Text('Practice mechanics', style: GameText.heading(palette)),
                   const SizedBox(height: 6),
                   for (final mechanic in MechanicTutorial.values)
                     if (context.read<AppModel>().acknowledgedMechanics.contains(
                       mechanic.id,
                     ))
                       ListTile(
-                        leading: GameArt(ArtKind.research, size: 28),
+                        leading: MechanicEmblem(mechanic, size: 28),
                         title: Text(switch (mechanic) {
                           MechanicTutorial.walls => 'Walls',
                           MechanicTutorial.ice => 'Ice',

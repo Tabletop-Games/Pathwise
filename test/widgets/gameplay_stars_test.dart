@@ -135,7 +135,7 @@ void main() {
           expect(find.textContaining('star bonus'), findsNothing);
           expect(find.text('Next level'), findsOneWidget);
           expect(find.text('Replay'), findsOneWidget);
-          expect(find.text('Return to Levels'), findsOneWidget);
+          expect(find.text('Return to Journey'), findsOneWidget);
 
           await tester.pumpWidget(const SizedBox.shrink());
           app.dispose();

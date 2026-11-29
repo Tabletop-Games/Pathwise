@@ -13,6 +13,7 @@ import '../../model/app_themes.dart';
 import '../../model/path_tips.dart';
 import '../../model/user_preferences.dart';
 import '../../ui/art/game_assets.dart';
+import '../../ui/game_components.dart';
 import '../../ui/game_ui.dart';
 import 'tip_art.dart';
 
@@ -1004,19 +1005,8 @@ class BoardRulesButton extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                description,
-                                style: TextStyle(
-                                  color: palette.mutedInk,
-                                  fontSize: 13,
-                                ),
-                              ),
+                              Text(title, style: GameText.heading(palette)),
+                              Text(description, style: GameText.body(palette)),
                             ],
                           ),
                         ),
@@ -1027,13 +1017,16 @@ class BoardRulesButton extends StatelessWidget {
             ],
           ),
           actions: [
-            ActionPill(
+            GameButton(
               label: 'Done',
-              tone: ActionTone.primary,
-              onTap: () => Navigator.pop(dialog),
+              expand: false,
+              onPressed: () => Navigator.pop(dialog),
             ),
           ],
         ),
+      ),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(GameTokens.minTouch, GameTokens.minTouch),
       ),
       icon: const Icon(Icons.help_outline_rounded, size: 18),
       label: const Text('Board rules'),

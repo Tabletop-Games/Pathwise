@@ -60,6 +60,14 @@ All in `lib/ui/game_components.dart`, theme-aware, 48dp touch targets, and safe 
 
 New screens use these instead of private copies. If a screen needs a variation, extend the shared component.
 
+## Screen rules in use
+
+- Results (campaign level, Daily checkpoint) use `ResultsScaffold`: earned rewards first, then the mystery discovery, then the optional multiplier bonus labelled "Optional bonus", then the achievement banner. Actions in order: Next level, Replay, Share, Return to Journey (tertiary). Navigation never waits for an ad.
+- Home: one primary action (Continue · Level N) in the campaign hero with chapter progress. The Daily card states its status in text (Not started, In progress, Completed) with `CheckpointIndicator`s. The Fortune Wheel shortcut shows free spin, a countdown or Unavailable. Progress and Explore cards are tappable over their whole surface and carry a spoken label.
+- Gameplay: the hint message and board-rules button sit in a fixed-height status line so the board never moves. Timers and counters use tabular figures.
+- Onboarding and mechanic tutorials keep a reserved text area above the board; Restart is secondary and always present (disabled until it applies); Skip has a 48dp target. `MechanicEmblem` shows the mechanic with a vector fallback.
+- Rewarded actions (crate, mystery discovery, multiplier bonus) use `GameButtonVariant.rewarded`; the alternative is always a visible tertiary or secondary action.
+
 ## Themes and accessibility
 
 `test/model/theme_contrast_test.dart` checks every palette in `PathwiseTheme.values`. Text must reach 4.5:1 and meaningful graphics 3:1 against the colour actually behind them. Cosmetic artwork in the Store is shown as it is; only the tip on the board gets a contrast halo, and only on the High Contrast and AMOLED themes.

@@ -56,7 +56,7 @@ void main() {
       tester.widget<PuzzleBoard>(find.byType(PuzzleBoard)).showNextCheckpoint,
       isFalse,
     );
-    expect(find.text('Restart demo'), findsNothing);
+    expect(find.text('Restart demo'), findsOneWidget);
     final board = levelOneBoard;
     final route = board.solution;
     expect(route[1], route.first + board.puzzle.size);

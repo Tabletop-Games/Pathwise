@@ -8,8 +8,33 @@ import '../logic/mechanic_tutorials.dart';
 import '../logic/puzzle.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
+import '../ui/art/game_assets.dart';
+import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';
+
+/// Mechanic emblem with a vector fallback while the art is a placeholder.
+class MechanicEmblem extends StatelessWidget {
+  const MechanicEmblem(this.mechanic, {this.size = 32, super.key});
+  final MechanicTutorial mechanic;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (mechanic) {
+      MechanicTutorial.walls => Icons.view_week_rounded,
+      MechanicTutorial.ice => Icons.ac_unit_rounded,
+      MechanicTutorial.gate => Icons.vpn_key_rounded,
+      MechanicTutorial.portal => Icons.radio_button_checked_rounded,
+    };
+    return SemanticAssetImage(
+      semanticAssetForMechanic(mechanic),
+      size: size,
+      fallback: Icon(icon, size: size * .8, color: context.palette.route),
+    );
+  }
+}
 
 /// An isolated practice session: its controller never writes a player attempt.
 class MechanicTutorialView extends StatefulWidget {
@@ -174,9 +199,12 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
       appBar: AppBar(
         title: const Text('New mechanic'),
         actions: [
-          ActionPill(
-            label: 'Skip tutorial',
-            onTap: busy ? null : () => done(true),
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(GameTokens.minTouch, GameTokens.minTouch),
+            ),
+            onPressed: busy ? null : () => done(true),
+            child: const Text('Skip tutorial'),
           ),
           const SizedBox(width: 8),
         ],
@@ -192,21 +220,22 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
                     children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: palette.ink,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 22,
+                      MechanicEmblem(widget.mechanic, size: 40),
+                      const SizedBox(width: GameTokens.spaceSm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(title, style: GameText.title(palette)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(explanation, style: GameText.body(palette)),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        explanation,
-                        style: TextStyle(color: palette.mutedInk),
                       ),
                     ],
                   ),
@@ -223,35 +252,34 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      complete ? 'Well done!' : instruction,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: complete ? palette.route : palette.ink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                  // Fixed minimum height keeps the board and buttons from
+                  // jumping when the instruction text changes length.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 72),
+                    child: Center(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          complete ? 'Well done!' : instruction,
+                          textAlign: TextAlign.center,
+                          style: GameText.heading(palette).copyWith(
+                            color: complete ? palette.route : palette.ink,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      ActionPill(
-                        label: 'Restart demo',
-                        icon: Icons.restart_alt_rounded,
-                        onTap: busy ? null : () => setState(reset),
-                      ),
-                      ActionPill(
-                        label: busy ? 'Saving…' : 'Continue',
-                        tone: ActionTone.primary,
-                        onTap: complete && !busy ? () => done(false) : null,
-                      ),
-                    ],
+                  GameButton(
+                    label: busy ? 'Saving…' : 'Continue',
+                    onPressed: complete && !busy ? () => done(false) : null,
+                  ),
+                  const SizedBox(height: GameTokens.spaceXs),
+                  GameButton(
+                    label: 'Restart demo',
+                    icon: Icons.restart_alt_rounded,
+                    variant: GameButtonVariant.secondary,
+                    onPressed: busy ? null : () => setState(reset),
                   ),
                 ],
               );

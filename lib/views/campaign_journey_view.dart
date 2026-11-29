@@ -11,6 +11,7 @@ import '../model/journey.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/chapter_reward_dialog.dart';
 import 'main_menu_view.dart';
@@ -200,21 +201,38 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
         child: SafeArea(
           child: Column(
             children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 550),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GameTokens.margin,
+                    GameTokens.space2xs,
+                    GameTokens.margin,
+                    GameTokens.spaceXs,
+                  ),
+                  child: GameProgressBar(
+                    value:
+                        model.chapterClears(chapterFor(highest)) / chapterSize,
+                    label:
+                        'Chapter ${chapterFor(highest) + 1} · ${chapterName(chapterFor(highest))}',
+                    valueLabel:
+                        'Level $highest · ${model.chapterClears(chapterFor(highest))} / $chapterSize',
+                  ),
+                ),
+              ),
               if (treasureCount > 0)
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 550),
                   child: ListTile(
                     minTileHeight: 56,
                     leading: GameArt(ArtKind.treasure, size: 34),
-                    title: Text('Treasures · $treasureCount'),
-                    trailing: Text(
-                      'Claim',
-                      style: TextStyle(
-                        color: palette.ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                      ),
+                    title: Text(
+                      treasureCount == 1
+                          ? 'Chapter treasure ready'
+                          : '$treasureCount chapter treasures ready',
+                      style: GameText.label(palette),
                     ),
+                    trailing: Text('Claim', style: GameText.label(palette)),
                     onTap: () => showChapterTreasures(context),
                   ),
                 ),
@@ -407,7 +425,7 @@ class _JourneyNode extends StatelessWidget {
     final semanticsLabel = current
         ? 'Level $level, current'
         : !playable
-        ? 'Level $level, locked'
+        ? 'Level $level, locked. Clear level ${level - 1} to unlock'
         : completed
         ? 'Level $level, completed, $stars of 3 stars'
         : 'Level $level';
@@ -483,11 +501,9 @@ class _JourneyNode extends StatelessWidget {
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: ink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
+                          style: GameText.caption(
+                            palette,
+                          ).copyWith(color: ink, fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -573,11 +589,13 @@ class _JourneyNode extends StatelessWidget {
                                   child: Text(
                                     '$level',
                                     maxLines: 1,
-                                    style: TextStyle(
-                                      color: numberInk,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 17,
-                                      height: 1.05,
+                                    style: GameText.numeric(
+                                      TextStyle(
+                                        color: numberInk,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 17,
+                                        height: 1.05,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -753,7 +771,7 @@ class _ChapterHeaderStop extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Levels ${chapter * chapterSize + 1}–${chapterEnd(chapter)}',
+                      'Levels ${chapter * chapterSize + 1}–${chapterEnd(chapter)} · ${context.read<AppModel>().chapterClears(chapter)} / $chapterSize cleared',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -788,8 +806,8 @@ class _ChestStop extends StatelessWidget {
     final status = claimed
         ? 'Treasure claimed'
         : ready
-        ? 'Treasure ready'
-        : '$clears / $chapterSize puzzles';
+        ? 'Treasure ready · tap to open'
+        : 'Locked · $clears / $chapterSize cleared';
 
     void onTap() {
       if (ready) {
@@ -945,10 +963,12 @@ Future<void> showChapterTreasures(BuildContext context) async {
           itemBuilder: (context, index) => index == 0
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(
-                    'Chapter treasures',
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Chapter treasures',
+                      style: GameText.title(palette),
+                    ),
                   ),
                 )
               : Padding(
@@ -966,11 +986,7 @@ Future<void> showChapterTreasures(BuildContext context) async {
                         Expanded(
                           child: Text(
                             chapterName(pending[index - 1]),
-                            style: TextStyle(
-                              color: palette.ink,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                            ),
+                            style: GameText.heading(palette),
                           ),
                         ),
                         ActionPill(

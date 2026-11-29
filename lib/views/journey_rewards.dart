@@ -10,6 +10,7 @@ import '../model/economy.dart';
 import '../model/journey.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';
 import 'components/tip_art.dart';
@@ -158,11 +159,11 @@ class _CompletionBonusState extends State<CompletionBonus>
             ),
             if (selected == null) ...[
               const SizedBox(height: 10),
-              ActionPill(
+              GameButton(
                 label: 'Stop',
-                tone: ActionTone.primary,
+                variant: GameButtonVariant.secondary,
                 icon: Icons.touch_app_rounded,
-                onTap: _stopAtCurrent,
+                onPressed: _stopAtCurrent,
               ),
             ],
           ],
@@ -176,28 +177,28 @@ class _CompletionBonusState extends State<CompletionBonus>
                 Flexible(
                   child: Text(
                     '$mult× bonus · +$extra coins ($total total)',
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                    style: GameText.numeric(
+                      GameText.label(
+                        palette,
+                      ).copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            ActionPill(
+            GameButton(
               label: _busy ? 'Preparing…' : 'Watch ad for +$extra coins',
-              tone: ActionTone.primary,
-              icon: Icons.play_circle_filled_rounded,
-              onTap: _busy || buying ? null : () => _claim(ads),
+              variant: GameButtonVariant.rewarded,
+              loading: _busy,
+              onPressed: _busy || buying ? null : () => _claim(ads),
             ),
             if (_unavailable)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   'Video unavailable. Try again or continue.',
-                  style: TextStyle(color: palette.mutedInk, fontSize: 12),
+                  style: GameText.caption(palette),
                 ),
               ),
           ],
@@ -775,7 +776,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                   ],
                 ] else ...[
                   const SizedBox(height: 6),
-                  ActionPill(
+                  GameButton(
                     label: _busy
                         ? 'Loading video…'
                         : !model.onlineReady
@@ -783,9 +784,10 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                         : _unavailable
                         ? 'Video unavailable · retry'
                         : 'Watch to claim',
-                    tone: ActionTone.primary,
-                    icon: _busy ? null : Icons.play_circle_filled_rounded,
-                    onTap: !_busy && !billing.buying && !model.storageError
+                    variant: GameButtonVariant.rewarded,
+                    expand: false,
+                    loading: _busy,
+                    onPressed: !_busy && !billing.buying && !model.storageError
                         ? () async {
                             final callback = model.mysteryRewardCallback();
                             if (callback == null) return;

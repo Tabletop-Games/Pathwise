@@ -16,6 +16,7 @@ import '../model/user_preferences.dart';
 import '../ui/art/control_art.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../viewmodels/home_viewmodel.dart';
 import 'campaign_journey_view.dart';
@@ -246,6 +247,7 @@ class _MainMenuViewState extends State<MainMenuView>
       ),
     );
     final model = context.read<AppModel>();
+    final vm = HomeViewModel(model: model, ads: context.read<AdService>());
     final achievementCounters = model.achievementCounters;
     final availableAchievements = nativeAchievements
         .where(
@@ -302,11 +304,9 @@ class _MainMenuViewState extends State<MainMenuView>
                       child: Text(
                         'Pathwise',
                         maxLines: 1,
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.8,
-                            ),
+                        style: GameText.display(
+                          palette,
+                        ).copyWith(letterSpacing: -0.8),
                       ),
                     ),
                   ),
@@ -383,6 +383,7 @@ class _MainMenuViewState extends State<MainMenuView>
                             key: const ValueKey('wheel-tile'),
                             palette: palette,
                             spinReady: spinReady,
+                            unavailable: model.storageError,
                             waitSeconds: model.fortuneWait,
                             onTap: _openWheel,
                           ),
@@ -436,6 +437,10 @@ class _MainMenuViewState extends State<MainMenuView>
                     _DailyCard(
                       palette: palette,
                       done: dailyDone,
+                      status: vm.dailyStatus(
+                        hasResult: result != null,
+                        current: currentDaily,
+                      ),
                       time: result == null
                           ? null
                           : formatTime(
@@ -458,12 +463,9 @@ class _MainMenuViewState extends State<MainMenuView>
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    'Your progress',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Semantics(
+                    header: true,
+                    child: Text('Your progress', style: GameText.heading(palette)),
                   ),
                   const SizedBox(height: 10),
                   _ShortcutRow(
@@ -471,7 +473,8 @@ class _MainMenuViewState extends State<MainMenuView>
                       _ActivityTile(
                         palette: palette,
                         title: 'Journey',
-                        subtitle: '${model.levelsSolved} solved',
+                        subtitle:
+                            'Level ${model.highestUnlocked} · ${model.levelsSolved} solved',
                         icon: _UiArtIcon(
                           assetPath: 'assets/art/ui/compass.webp',
                           fallback: GameArt(ArtKind.levels, size: 32),
@@ -483,8 +486,8 @@ class _MainMenuViewState extends State<MainMenuView>
                         palette: palette,
                         title: 'Achievements',
                         subtitle: availableAchievements == 0
-                            ? 'Rewards'
-                            : '$availableAchievements ready',
+                            ? 'No rewards waiting'
+                            : '$availableAchievements to claim',
                         icon: const GameArt(ArtKind.trophy, size: 34),
                         onTap: () => Navigator.push<void>(
                           context,
@@ -496,12 +499,9 @@ class _MainMenuViewState extends State<MainMenuView>
                     ],
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    'Explore',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Semantics(
+                    header: true,
+                    child: Text('Explore', style: GameText.heading(palette)),
                   ),
                   const SizedBox(height: 10),
                   _StoreCard(
@@ -517,7 +517,7 @@ class _MainMenuViewState extends State<MainMenuView>
                         palette: palette,
                         title: 'Research',
                         subtitle: researched > 0
-                            ? '$researched unlocked'
+                            ? '$researched upgrades unlocked'
                             : 'Permanent upgrades',
                         icon: GameArt(ArtKind.research, size: 30),
                         onTap: () => Navigator.of(context).push<void>(
@@ -531,9 +531,9 @@ class _MainMenuViewState extends State<MainMenuView>
                         title: 'Boosts',
                         featured: active > 0,
                         subtitle: active > 0
-                            ? '$active on'
+                            ? '$active active'
                             : owned > 0
-                            ? '$owned ready'
+                            ? '$owned ready to use'
                             : '2×–4× multipliers',
                         icon: GameArt(ArtKind.bolt, size: 30),
                         onTap: () => Navigator.of(context).push<void>(
@@ -659,36 +659,13 @@ class _CampaignHeroCard extends StatelessWidget {
                             chapterNameText,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(
-                                  color: palette.ink,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.12,
-                                ),
+                            style: GameText.title(palette),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            '$chapterProgress / $chapterSize puzzles',
-                            style: TextStyle(
-                              color: palette.mutedInk,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              GameTokens.pillRadius,
-                            ),
-                            child: LinearProgressIndicator(
-                              minHeight: 8,
-                              value: (chapterProgress / chapterSize).clamp(
-                                0.0,
-                                1.0,
-                              ),
-                              backgroundColor: palette.track,
-                              color: palette.route,
-                            ),
+                          GameProgressBar(
+                            value: chapterProgress / chapterSize,
+                            label: 'Chapter progress',
+                            valueLabel: '$chapterProgress / $chapterSize puzzles',
                           ),
                         ],
                       ),
@@ -710,9 +687,9 @@ class _CampaignHeroCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: _TactilePlayButton(
-              palette: palette,
+            child: GameButton(
               label: playLabel,
+              icon: Icons.play_arrow_rounded,
               onPressed: onPlay,
             ),
           ),
@@ -720,52 +697,6 @@ class _CampaignHeroCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _TactilePlayButton extends StatelessWidget {
-  const _TactilePlayButton({
-    required this.palette,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final BoardPalette palette;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [palette.buttonTop, palette.buttonBottom],
-      ),
-      borderRadius: BorderRadius.circular(14),
-      boxShadow: [
-        BoxShadow(
-          color: palette.route.withValues(alpha: palette.dark ? .14 : .12),
-          blurRadius: 6,
-          offset: const Offset(0, 2),
-        ),
-      ],
-    ),
-    child: FilledButton.icon(
-      style: FilledButton.styleFrom(
-        backgroundColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        foregroundColor: palette.onRoute,
-        minimumSize: const Size.fromHeight(54),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      onPressed: onPressed,
-      icon: const PathIcon(ControlGlyph.play),
-      label: Text(
-        label,
-        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-      ),
-    ),
-  );
 }
 
 class _PendingTreasureBanner extends StatelessWidget {
@@ -790,12 +721,10 @@ class _PendingTreasureBanner extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            'Chapter treasures · $count',
-            style: TextStyle(
-              color: palette.ink,
-              fontWeight: FontWeight.w800,
-              fontSize: 15,
-            ),
+            count == 1
+                ? 'Chapter treasure ready to claim'
+                : '$count chapter treasures ready to claim',
+            style: GameText.label(palette).copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         ActionPill(label: 'Claim', tone: ActionTone.primary, onTap: onTap),
@@ -854,6 +783,7 @@ class _ActivityTile extends StatelessWidget {
   Widget build(BuildContext context) => GameCard(
     selected: featured,
     onTap: onTap,
+    semanticLabel: subtitle == null ? title : '$title. $subtitle',
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
     child: Row(
       children: [
@@ -1055,6 +985,7 @@ class _DailyCard extends StatelessWidget {
   const _DailyCard({
     required this.palette,
     required this.done,
+    required this.status,
     required this.time,
     required this.action,
     required this.onTap,
@@ -1062,13 +993,21 @@ class _DailyCard extends StatelessWidget {
 
   final BoardPalette palette;
   final int done;
+  final DailyStatus status;
   final String? time;
   final String action;
   final VoidCallback onTap;
 
+  String get statusText => switch (status) {
+    DailyStatus.completed => 'Completed${time == null ? '' : ' in $time'}',
+    DailyStatus.inProgress => 'In progress, $done of $dailyCheckpointCount',
+    DailyStatus.notStarted => 'Not started, $dailyCheckpointCount puzzles',
+  };
+
   @override
   Widget build(BuildContext context) => GameCard(
     onTap: onTap,
+    semanticLabel: 'Daily challenge. $statusText. $action',
     padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
     child: LayoutBuilder(
       builder: (context, constraints) {
@@ -1085,31 +1024,23 @@ class _DailyCard extends StatelessWidget {
               child: Text(
                 'Daily challenge',
                 maxLines: 1,
-                style: TextStyle(
-                  color: palette.ink,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  height: 1.1,
+                style: GameText.heading(palette),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              statusText,
+              style: GameText.numeric(
+                GameText.caption(palette).copyWith(
+                  color: status == DailyStatus.completed
+                      ? palette.route
+                      : palette.mutedInk,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 4,
-              children: [
-                _OnRoutePips(done: done, palette: palette),
-                if (time != null)
-                  Text(
-                    time!,
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-              ],
-            ),
+            _OnRoutePips(done: done, palette: palette),
           ],
         );
         final pill = ActionPill(
@@ -1153,24 +1084,20 @@ class _OnRoutePips extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: '$done of $dailyCheckpointCount puzzles solved today',
     excludeSemantics: true,
+    container: true,
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < dailyCheckpointCount; i++) ...[
           if (i > 0) const SizedBox(width: 6),
-          Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: i < done ? palette.accent : Colors.transparent,
-              border: Border.all(
-                color: i < done
-                    ? palette.accent
-                    : palette.route.withValues(alpha: .6),
-                width: 2,
-              ),
-            ),
+          CheckpointIndicator(
+            number: i + 1,
+            size: 22,
+            state: i < done
+                ? CheckpointState.reached
+                : i == done
+                ? CheckpointState.current
+                : CheckpointState.upcoming,
           ),
         ],
       ],
@@ -1195,6 +1122,9 @@ class _TimeAttackCard extends StatelessWidget {
   Widget build(BuildContext context) => GameCard(
     selected: running,
     onTap: onTap,
+    semanticLabel: running
+        ? 'Time Attack. Run in progress. Resume'
+        : 'Time Attack. ${best > 0 ? 'Best $best points' : 'Not played yet'}. Start',
     padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
     child: Row(
       children: [
@@ -1206,19 +1136,15 @@ class _TimeAttackCard extends StatelessWidget {
             children: [
               Text(
                 'Time Attack',
-                style: TextStyle(
-                  color: palette.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 17,
-                ),
+                style: GameText.heading(palette),
               ),
               const SizedBox(height: 2),
               Text(
                 running
                     ? 'Run in progress'
                     : best > 0
-                    ? 'Best $best'
-                    : '1 · 3 · 5 min rush',
+                    ? 'Best $best pts'
+                    : '1, 3 or 5 minute rush',
                 style: TextStyle(
                   color: running ? palette.route : palette.mutedInk,
                   fontWeight: FontWeight.w600,
@@ -1248,6 +1174,7 @@ class _StoreCard extends StatelessWidget {
   Widget build(BuildContext context) => GameCard(
     key: const ValueKey('store-card'),
     onTap: onTap,
+    semanticLabel: 'Store. Themes, tips and more',
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     child: Row(
       children: [
@@ -1259,11 +1186,7 @@ class _StoreCard extends StatelessWidget {
             children: [
               Text(
                 'Store',
-                style: TextStyle(
-                  color: palette.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 17,
-                ),
+                style: GameText.heading(palette),
               ),
               const SizedBox(height: 2),
               Text(
@@ -1287,6 +1210,7 @@ class _WheelCard extends StatefulWidget {
   const _WheelCard({
     required this.palette,
     required this.spinReady,
+    required this.unavailable,
     required this.waitSeconds,
     required this.onTap,
     super.key,
@@ -1294,6 +1218,7 @@ class _WheelCard extends StatefulWidget {
 
   final BoardPalette palette;
   final bool spinReady;
+  final bool unavailable;
   final int waitSeconds;
   final VoidCallback onTap;
 
@@ -1342,12 +1267,14 @@ class _WheelCardState extends State<_WheelCard> {
     final ready = widget.spinReady || wait == 0;
     return Semantics(
       button: true,
-      label: ready
+      label: widget.unavailable
+          ? 'Fortune Wheel, unavailable'
+          : ready
           ? 'Fortune Wheel, free spin ready'
           : 'Fortune Wheel, ${fortuneCountdown(wait)}',
       child: GameCard(
-        selected: ready,
-        onTap: widget.onTap,
+        selected: ready && !widget.unavailable,
+        onTap: widget.unavailable ? null : widget.onTap,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1374,15 +1301,21 @@ class _WheelCardState extends State<_WheelCard> {
                     ),
                   ),
                   Text(
-                    ready ? 'Free spin' : fortuneCountdown(wait),
+                    widget.unavailable
+                        ? 'Unavailable'
+                        : ready
+                        ? 'Free spin'
+                        : fortuneCountdown(wait),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: ready
-                          ? widget.palette.route
-                          : widget.palette.mutedInk,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11,
+                    style: GameText.numeric(
+                      TextStyle(
+                        color: ready && !widget.unavailable
+                            ? widget.palette.route
+                            : widget.palette.mutedInk,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                 ],
@@ -1489,9 +1422,9 @@ class _AttackSetup extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 6),
-                  _TactilePlayButton(
-                    palette: palette,
+                  GameButton(
                     label: running ? 'Resume' : 'Play',
+                    icon: Icons.play_arrow_rounded,
                     onPressed: () => openPuzzle(
                       context,
                       const PuzzleId.attack('start/0'),

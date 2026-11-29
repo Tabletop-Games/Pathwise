@@ -5,6 +5,7 @@ import '../../model/app_model.dart';
 import '../../model/app_themes.dart';
 import '../../model/journey.dart';
 import '../../ui/game_art.dart';
+import '../../ui/game_components.dart';
 import '../../ui/game_ui.dart';
 
 Future<void> showChapterReward(BuildContext context, int chapter) =>
@@ -83,7 +84,9 @@ class _ChapterRewardDialogState extends State<_ChapterRewardDialog> {
       title: chapterName(widget.chapter),
       body: _claimed
           ? 'Chapter ${widget.chapter + 1} treasure claimed!'
-          : 'Chapter ${widget.chapter + 1} treasure',
+          : ready
+          ? 'Chapter ${widget.chapter + 1} treasure'
+          : 'Chapter ${widget.chapter + 1} treasure is not available right now.',
       child: Wrap(
         alignment: WrapAlignment.center,
         spacing: 8,
@@ -103,17 +106,25 @@ class _ChapterRewardDialogState extends State<_ChapterRewardDialog> {
       ),
       actions: [
         if (_claimed)
-          ActionPill(
+          GameButton(
             label: 'Done',
-            tone: ActionTone.primary,
-            onTap: () => Navigator.pop(context),
+            expand: false,
+            onPressed: () => Navigator.pop(context),
           )
-        else
-          ActionPill(
-            label: _claiming ? 'Opening...' : 'Claim treasure',
-            tone: ActionTone.primary,
-            onTap: ready && !_claiming ? _claim : null,
+        else ...[
+          GameButton(
+            label: 'Not now',
+            variant: GameButtonVariant.tertiary,
+            expand: false,
+            onPressed: _claiming ? null : () => Navigator.pop(context),
           ),
+          GameButton(
+            label: _claiming ? 'Opening...' : 'Claim treasure',
+            expand: false,
+            loading: _claiming,
+            onPressed: ready ? _claim : null,
+          ),
+        ],
       ],
     );
   }
@@ -145,10 +156,8 @@ class _RewardChip extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: TextStyle(
-            color: palette.ink,
-            fontWeight: FontWeight.w800,
-            fontSize: 13,
+          style: GameText.numeric(
+            GameText.label(palette).copyWith(fontWeight: FontWeight.w800),
           ),
         ),
       ],

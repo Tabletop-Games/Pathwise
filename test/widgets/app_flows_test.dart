@@ -291,8 +291,8 @@ void main() {
     complete(model);
     await model.flush();
     await tester.pump();
-    await tester.ensureVisible(find.text('Return to Levels'));
-    await tester.tap(find.text('Return to Levels'));
+    await tester.ensureVisible(find.text('Return to Journey'));
+    await tester.tap(find.text('Return to Journey'));
     await tester.pumpAndSettle();
     expect(find.byType(CampaignJourneyView), findsOneWidget);
     await tester.pageBack();
@@ -801,7 +801,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Claim chapter reward'), findsNothing);
 
-    final returnToLevels = find.text('Return to Levels');
+    final returnToLevels = find.text('Return to Journey');
     await tester.ensureVisible(returnToLevels);
     await tester.tap(returnToLevels);
     await tester.pumpAndSettle();
@@ -828,8 +828,8 @@ void main() {
     await tester.scrollUntilVisible(find.text('Journey'), 200);
     await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
-    expect(find.text('Treasures · 2'), findsOneWidget);
-    await tester.tap(find.text('Treasures · 2'));
+    expect(find.text('2 chapter treasures ready'), findsOneWidget);
+    await tester.tap(find.text('2 chapter treasures ready'));
     await tester.pumpAndSettle();
     expect(find.text('Chapter treasures'), findsOneWidget);
     expect(find.text(chapterName(0)).hitTestable(), findsOneWidget);
@@ -864,7 +864,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
     );
-    await tester.tap(find.text('Chapter treasures · 2'));
+    await tester.tap(find.text('2 chapter treasures ready to claim'));
     await tester.pumpAndSettle();
     expect(find.text('Chapter treasures'), findsNothing);
     expect(find.text('Chapter 1 treasure'), findsOneWidget);
@@ -874,8 +874,8 @@ void main() {
     expect(model.pendingChapterChests, [1]);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(find.text('Chapter treasures · 1'), findsOneWidget);
-    await tester.tap(find.text('Chapter treasures · 1'));
+    expect(find.text('Chapter treasure ready to claim'), findsOneWidget);
+    await tester.tap(find.text('Chapter treasure ready to claim'));
     await tester.pumpAndSettle();
     expect(find.text('Chapter 2 treasure'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
