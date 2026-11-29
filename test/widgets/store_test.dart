@@ -184,9 +184,9 @@ void main() {
       expect(
         (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
             .crossAxisCount,
-        size.width >= 560 ? 4 : 3,
+        size.width >= 560 ? 3 : 2,
       );
-      await tester.tap(find.text('Tips'));
+      await tester.tap(find.text('Path tips'));
       await tester.pumpAndSettle();
       final tips = tester.widget<GridView>(
         find.byKey(const PageStorageKey('store-tips')),
@@ -194,7 +194,7 @@ void main() {
       expect(
         (tips.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
             .crossAxisCount,
-        size.width >= 560 ? 4 : 3,
+        size.width >= 560 ? 3 : 2,
       );
       expect(find.byType(TipArtwork), findsWidgets);
       final card = find.byKey(const ValueKey('tip-card-crystal'));

@@ -422,7 +422,7 @@ void main() {
         expect(upgrade, findsWidgets);
         await tester.tap(upgrade.first);
         await tester.pumpAndSettle();
-        expect(find.textContaining('1/'), findsOneWidget);
+        expect(find.textContaining('Rank 1 /'), findsOneWidget);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         await tester.pageBack();

@@ -25,6 +25,6 @@ The Store sells coin packs (consumable) and three permanent upgrades through Goo
 | Themes Forever | Unlocks every current and future theme (not tips) |
 | Premium | Remove Ads, Themes Forever and a one-time 1,000-coin bonus |
 
-The app verifies the Play-signed purchase on the device against the configured licensing public key, checks package, product and token, saves the grant (keyed by a hash of the purchase token) and only then consumes or acknowledges it. Pending and cancelled purchases never grant. On start the app asks Google Play which permanent products the account owns and sets entitlements to match, so refunds and reinstalls are reconciled. Consumed coin packs cannot be rebuilt from Billing after save loss. If billing is unavailable the Store shows the packs with an unavailable price, never an invented one.
+The app verifies the Play-signed purchase on the device against the configured licensing public key, checks package, product and token, saves the grant (keyed by a hash of the purchase token) and only then consumes or acknowledges it. Pending and cancelled purchases never grant. On start the app asks Google Play which permanent products the account owns and sets entitlements to match, so refunds and reinstalls are reconciled. Consumed coin packs cannot be rebuilt from Billing after save loss. If billing is unavailable the Store shows the packs as "Price unavailable", never an invented one.
 
 Product IDs are in `lib/model/product_catalog.dart`.

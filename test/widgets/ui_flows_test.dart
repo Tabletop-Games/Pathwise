@@ -41,7 +41,7 @@ void main() {
     model.dispose();
   });
 
-  testWidgets('Coins and Upgrades stay visible without billing', (
+  testWidgets('Coins and Premium stay visible without billing', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -71,11 +71,13 @@ void main() {
       findsOneWidget,
     );
     // Packs are shown with an unavailable price, never an invented one.
-    expect(find.text('Unavailable'), findsWidgets);
+    expect(find.text('Price unavailable'), findsWidgets);
     expect(find.text('500'), findsOneWidget);
-    await tester.tap(find.text('Upgrades'));
+    await tester.tap(find.text('Premium'));
     await tester.pumpAndSettle();
-    for (final title in ['Premium', 'Themes Forever', 'Remove Ads']) {
+    // Premium is both the tab label and the card title.
+    expect(find.text('Premium'), findsNWidgets(2));
+    for (final title in ['Themes Forever', 'Remove Ads']) {
       expect(find.text(title), findsOneWidget);
     }
     await tester.pumpWidget(const SizedBox.shrink());

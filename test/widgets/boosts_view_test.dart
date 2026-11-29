@@ -101,7 +101,7 @@ void main() {
 
     final quickCharge = _shop(Boost.doubleTen);
     expect(
-      find.descendant(of: quickCharge, matching: find.text('2× · 5m 36s')),
+      find.descendant(of: quickCharge, matching: find.text('2× coins for 5m 36s (+12% from research)')),
       findsOneWidget,
     );
     expect(

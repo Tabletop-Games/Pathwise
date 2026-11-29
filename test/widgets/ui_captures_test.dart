@@ -247,7 +247,7 @@ Future<void> _screens(
   }
 
   await screen('store-themes', () => const StoreView());
-  await screen('store-tips', () => const StoreView(), after: () => tab('Tips'));
+  await screen('store-tips', () => const StoreView(), after: () => tab('Path tips'));
   await screen(
     'store-coins',
     () => const StoreView(),
@@ -256,7 +256,7 @@ Future<void> _screens(
   await screen(
     'store-upgrades',
     () => const StoreView(),
-    after: () => tab('Upgrades'),
+    after: () => tab('Premium'),
   );
   if (only == null) {
     final model = _model(theme);
@@ -488,7 +488,7 @@ Future<void> _screens(
     'tip-preview',
     () => const StoreView(),
     after: () async {
-      await tab('Tips');
+      await tab('Path tips');
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('tip-card-crystal')),
