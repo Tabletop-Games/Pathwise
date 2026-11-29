@@ -1238,109 +1238,103 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
         final canEarn = model.canEarnHintAd;
         final p = dialog.palette;
         final watchLabel = !ads.enabled
-            ? 'Unavailable'
+            ? 'Ad hint unavailable'
             : !canEarn
-            ? 'Daily limit'
+            ? 'Daily ad limit reached'
             : busy
-            ? 'Preparing…'
+            ? 'Preparing video…'
             : unavailable
-            ? 'Retry'
-            : 'Watch';
-        Widget option(Widget art, Widget action) => GameCard(
-          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-          child: Row(children: [art, const Spacer(), action]),
-        );
-        Widget plusOne(ArtKind kind) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GameArt(kind, size: 36),
-            const SizedBox(width: 8),
-            Semantics(
-              label: 'One hint',
-              excludeSemantics: true,
-              child: Text(
-                '+1',
-                style: TextStyle(
-                  color: p.ink,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 22,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            GameArt(ArtKind.hint, size: 26),
-          ],
-        );
+            ? 'Try the video again'
+            : 'Watch a video for 1 hint';
+        final hintNote = !ads.enabled
+            ? 'Video hints are not available right now.'
+            : !canEarn
+            ? 'You have used today’s video hints. They come back tomorrow.'
+            : unavailable
+            ? 'No video is available right now. Try again shortly.'
+            : 'Free. The hint is added after the video finishes.';
         return GameDialog(
-          art: GameArt(ArtKind.hint, size: 64),
+          art: const SemanticAssetImage(
+            SemanticAsset.hint,
+            size: 64,
+            fallback: Icon(Icons.lightbulb_outline_rounded, size: 48),
+          ),
           title: 'Get a hint',
+          body: 'You have ${model.hintsRemaining} '
+              '${model.hintsRemaining == 1 ? 'hint' : 'hints'}.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              option(
-                plusOne(ArtKind.video),
-                ActionPill(
-                  key: const ValueKey('hint-watch'),
-                  label: watchLabel,
-                  tone: ActionTone.primary,
-                  semanticLabel: 'Watch a video for one hint. $watchLabel',
-                  onTap: !ads.enabled || !canEarn || busy
-                      ? null
-                      : () async {
+              GameButton(
+                key: const ValueKey('hint-watch'),
+                variant: GameButtonVariant.rewarded,
+                label: watchLabel,
+                loading: busy,
+                semanticLabel: 'Watch a video for one hint. $watchLabel',
+                onPressed: !ads.enabled || !canEarn || busy
+                    ? null
+                    : () async {
+                        refresh(() {
+                          busy = true;
+                          unavailable = false;
+                        });
+                        if (!ads.readyFor(RewardPlacement.hint) &&
+                            model.onlineReady &&
+                            current()) {
+                          await ads.prepare(canPresent: current);
+                        }
+                        if (!current()) return;
+                        final shown = await ads.watchVideo(
+                          model.grantHintAd,
+                          placement: RewardPlacement.hint,
+                          canPresent: () => current() && model.canEarnHintAd,
+                          waitForReward: true,
+                        );
+                        if (!current()) return;
+                        if (shown) {
+                          Navigator.pop(dialog);
+                        } else {
                           refresh(() {
-                            busy = true;
-                            unavailable = false;
+                            busy = false;
+                            unavailable = true;
                           });
-                          if (!ads.readyFor(RewardPlacement.hint) &&
-                              model.onlineReady &&
-                              current()) {
-                            await ads.prepare(canPresent: current);
-                          }
-                          if (!current()) return;
-                          final shown = await ads.watchVideo(
-                            model.grantHintAd,
-                            placement: RewardPlacement.hint,
-                            canPresent: () => current() && model.canEarnHintAd,
-                            waitForReward: true,
-                          );
-                          if (!current()) return;
-                          if (shown) {
-                            Navigator.pop(dialog);
-                          } else {
-                            refresh(() {
-                              busy = false;
-                              unavailable = true;
-                            });
-                          }
-                        },
+                        }
+                      },
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  hintNote,
+                  textAlign: TextAlign.center,
+                  style: GameText.caption(p),
                 ),
               ),
-              if (unavailable)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Ad unavailable. Try again shortly.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: p.mutedInk, fontSize: 13),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              option(
-                plusOne(ArtKind.coin),
-                PricePill(
-                  key: const ValueKey('hint-buy'),
-                  price: economy.hintPrice,
-                  affordable: shortfall <= 0,
-                  semanticLabel: shortfall > 0
-                      ? 'Buy a hint for ${economy.hintPrice} coins. $shortfall more coins needed'
-                      : 'Buy a hint for ${economy.hintPrice} coins',
-                  onTap: busy
-                      ? null
-                      : () => Navigator.pop(
-                          dialog,
-                          shortfall > 0 ? 'insufficient' : 'coins',
-                        ),
+              const SizedBox(height: GameTokens.spaceSm),
+              GameButton(
+                key: const ValueKey('hint-buy'),
+                variant: GameButtonVariant.purchase,
+                label: 'Buy 1 hint',
+                price: economy.hintPrice,
+                affordable: shortfall <= 0,
+                semanticLabel: shortfall > 0
+                    ? 'Buy a hint for ${economy.hintPrice} coins. $shortfall more coins needed'
+                    : 'Buy a hint for ${economy.hintPrice} coins',
+                onPressed: busy
+                    ? null
+                    : () => Navigator.pop(
+                        dialog,
+                        shortfall > 0 ? 'insufficient' : 'coins',
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  shortfall > 0
+                      ? 'You need $shortfall more ${shortfall == 1 ? 'coin' : 'coins'}.'
+                      : 'You have ${model.coinBalance} coins.',
+                  textAlign: TextAlign.center,
+                  style: GameText.caption(p),
                 ),
               ),
             ],

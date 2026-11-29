@@ -5,6 +5,7 @@ import '../cloud/cloud_save_format.dart';
 import '../cloud/cloud_sync_service.dart';
 import '../ui/art/control_art.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 
 String _when(DateTime? time) {
@@ -21,14 +22,16 @@ String _when(DateTime? time) {
 String _statusLine(CloudSyncService cloud) => switch (cloud.status) {
   CloudSyncStatus.unsupported => 'Cloud save isn’t available on this device.',
   CloudSyncStatus.signedOut =>
-    'Not signed in. Sign in to protect your progress and coins.',
+    'Not signed in. Progress is saved on this device only. Sign in to back it up.',
   CloudSyncStatus.idle =>
-    cloud.signedIn ? 'Connected to ${cloud.providerName}.' : 'Not signed in.',
+    cloud.signedIn
+        ? 'Backed up with ${cloud.providerName}.'
+        : 'Not signed in. Progress is saved on this device only.',
   CloudSyncStatus.syncing => 'Syncing your progress…',
   CloudSyncStatus.waitingForNetwork =>
-    'Waiting for an internet connection to sync.',
+    'Offline. Your progress will sync when a connection is available.',
   CloudSyncStatus.conflict =>
-    'Your device and the cloud have different progress. Choose which to keep.',
+    'This device and the cloud have different progress. Choose which to keep.',
   CloudSyncStatus.damaged =>
     cloud.message ?? 'Your cloud save could not be read.',
   CloudSyncStatus.error => cloud.message ?? 'Sync failed. Try again later.',
@@ -47,14 +50,17 @@ class CloudSaveSection extends StatelessWidget {
     if (cloud == null) return const SizedBox.shrink();
     if (compact) {
       final status = switch (cloud.status) {
-        CloudSyncStatus.unsupported => 'Unavailable',
-        CloudSyncStatus.signedOut => 'Not signed in',
+        CloudSyncStatus.unsupported => 'Unavailable on this device',
+        CloudSyncStatus.signedOut => 'Not signed in. Saved on this device',
         CloudSyncStatus.idle =>
-          cloud.signedIn ? _when(cloud.lastSynced) : 'Not signed in',
+          cloud.signedIn
+              ? _when(cloud.lastSynced)
+              : 'Not signed in. Saved on this device',
         CloudSyncStatus.syncing => 'Syncing…',
-        CloudSyncStatus.waitingForNetwork => 'Waiting for connection',
-        CloudSyncStatus.conflict => 'Choose progress to keep',
-        CloudSyncStatus.damaged || CloudSyncStatus.error => 'Needs attention',
+        CloudSyncStatus.waitingForNetwork => 'Offline. Will sync later',
+        CloudSyncStatus.conflict => 'Choose which progress to keep',
+        CloudSyncStatus.damaged => 'Cloud save could not be read',
+        CloudSyncStatus.error => 'Sync failed. Open to try again',
       };
       return ListTile(
         key: const ValueKey('cloud-save-entry'),
@@ -68,7 +74,7 @@ class CloudSaveSection extends StatelessWidget {
               appBar: AppBar(title: const Text('Cloud save')),
               body: const SafeArea(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(16),
+                  padding: EdgeInsets.all(GameTokens.spaceMd),
                   child: CloudSaveSection(),
                 ),
               ),
@@ -88,21 +94,25 @@ class CloudSaveSection extends StatelessWidget {
         ),
         title: const Text('Cloud save'),
         subtitle: Text(
-          '${_statusLine(cloud)}\n${_when(cloud.lastSynced)}',
+          cloud.signedIn
+              ? '${_statusLine(cloud)}\n${_when(cloud.lastSynced)}'
+              : _statusLine(cloud),
           style: TextStyle(color: p.mutedInk),
         ),
         isThreeLine: true,
       ),
       if (cloud.status != CloudSyncStatus.unsupported && !cloud.signedIn)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: ActionPill(
-              label: 'Sign in to save progress',
-              tone: ActionTone.primary,
-              onTap: busy ? null : cloud.signIn,
-            ),
+          padding: const EdgeInsets.fromLTRB(
+            GameTokens.spaceMd,
+            0,
+            GameTokens.spaceMd,
+            GameTokens.spaceSm,
+          ),
+          child: GameButton(
+            label: 'Sign in to back up progress',
+            loading: busy,
+            onPressed: busy ? null : cloud.signIn,
           ),
         ),
       if (cloud.signedIn) ...[
@@ -110,6 +120,7 @@ class CloudSaveSection extends StatelessWidget {
           key: const ValueKey('cloud-sync-now'),
           leading: const Icon(Icons.sync),
           title: const Text('Sync now'),
+          subtitle: busy ? const Text('Syncing…') : null,
           enabled: !busy,
           onTap: busy ? null : () => cloud.syncNow(),
         ),

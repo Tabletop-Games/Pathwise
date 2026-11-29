@@ -421,7 +421,7 @@ Future<void> _screens(
     'achievements',
     () => const StatisticsView(),
     after: () async {
-      await tester.scrollUntilVisible(find.text('Pathwise Achievements'), 220);
+      await tester.scrollUntilVisible(find.text('Milestones'), 220);
     },
   );
   await screen('settings', () => const SettingsView());

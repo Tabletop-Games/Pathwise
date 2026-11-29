@@ -145,7 +145,7 @@ void main() {
       findsNothing,
     );
     await tester.tap(
-      find.descendant(of: card, matching: find.text('Claim 10')),
+      find.descendant(of: card, matching: find.text('Claim 10 coins')),
     );
     await tester.pump();
     expect(

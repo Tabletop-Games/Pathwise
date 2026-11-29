@@ -8,6 +8,7 @@ import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/journey.dart';
 import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/user_preferences.dart';
+import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/brand_mark.dart';
@@ -48,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlayGamesView), findsOneWidget);
     expect(find.text('First Steps'), findsOneWidget);
-    final claim = find.text('Claim 10').first;
+    final claim = find.text('Claim 10 coins').first;
     await tester.ensureVisible(claim);
     await tester.tap(claim);
     await tester.pumpAndSettle();
@@ -341,7 +342,7 @@ void main() {
       expect(find.text('+${model.coinBalance - 50}'), findsOneWidget);
       expect(find.text('${model.coinBalance}'), findsOneWidget);
       expect(find.text('Free spin'), findsNothing);
-      expect(find.textContaining(RegExp(r'^\d+h \d+m$')), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')), findsOneWidget);
       final balance = model.coinBalance;
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -354,7 +355,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Free spin'), findsNothing);
-      expect(find.textContaining(RegExp(r'^\d+h \d+m$')), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')), findsOneWidget);
       expect(model.coinBalance, balance);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -474,7 +475,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Statistics'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Pathwise Achievements'), 200);
+    await tester.scrollUntilVisible(find.text('Milestones'), 200);
     check();
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -552,9 +553,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Get a hint'), findsOneWidget);
       final adButton = find.byKey(const ValueKey('hint-watch'));
-      expect(tester.widget<ActionPill>(adButton).onTap, isNull);
-      expect(find.text('Unavailable'), findsOneWidget);
-      final buy = tester.widget<PricePill>(
+      expect(tester.widget<GameButton>(adButton).onPressed, isNull);
+      expect(find.text('Ad hint unavailable'), findsOneWidget);
+      final buy = tester.widget<GameButton>(
         find.byKey(const ValueKey('hint-buy')),
       );
       expect(buy.price, 80);

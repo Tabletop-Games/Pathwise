@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../logic/mechanic_tutorials.dart';
 import '../../model/economy.dart';
+import '../../model/native_achievements.dart';
 import '../../model/path_tips.dart';
 import '../../model/progression.dart';
 import '../../model/user_preferences.dart';
@@ -257,6 +258,22 @@ AchievementCategory achievementCategory(Achievement achievement) =>
 
 SemanticAsset semanticAssetForAchievement(Achievement achievement) =>
     achievementCategory(achievement).asset;
+
+/// Category art for a Play Games achievement, chosen by what it counts.
+SemanticAsset semanticAssetForAchievementMetric(AchievementMetric metric) =>
+    switch (metric) {
+      AchievementMetric.solves => SemanticAsset.achievementProgress,
+      AchievementMetric.threeStar => SemanticAsset.achievementTrophy,
+      AchievementMetric.hintFree ||
+      AchievementMetric.precision => SemanticAsset.achievementSkill,
+      AchievementMetric.daily => SemanticAsset.achievementStreak,
+      AchievementMetric.attackFinished ||
+      AchievementMetric.attackScore => SemanticAsset.achievementTime,
+      AchievementMetric.research => SemanticAsset.achievementResearch,
+      AchievementMetric.themes ||
+      AchievementMetric.tips => SemanticAsset.achievementCollection,
+      AchievementMetric.crates => SemanticAsset.achievementSupply,
+    };
 
 /// Normalized visible vertical bounds `(top, bottom)` inside each 192x192 tip
 /// PNG (excluding transparent padding) so bottom-to-top discovery reveals map

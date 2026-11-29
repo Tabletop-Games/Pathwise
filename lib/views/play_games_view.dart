@@ -11,7 +11,9 @@ import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/economy.dart';
 import '../model/native_achievements.dart';
+import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 
 class PlayGamesView extends StatefulWidget {
@@ -22,6 +24,7 @@ class PlayGamesView extends StatefulWidget {
 
 class _PlayGamesViewState extends State<PlayGamesView> {
   bool _busy = false;
+  bool _claiming = false;
   String _message = '';
   final _recentlyClaimed = <String>{};
   final _claimTimers = <Timer>[];
@@ -102,111 +105,210 @@ class _PlayGamesViewState extends State<PlayGamesView> {
               (item.earned(counters) || sync.confirmed(item)),
         )
         .toList();
+    final palette = BoardPalette.palettes[model.theme]!;
+    final earnedCount = ready.length + completed.length;
+    final total = visible.length;
     return Scaffold(
       appBar: AppBar(title: const Text('Achievements')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            if (sync.enabled) ...[
-              FilledButton(
-                onPressed: _busy
-                    ? null
-                    : () => _run(
-                        () async => switch (await sync.openNative()) {
-                          NativeAchievementScreen.opened => '',
-                          NativeAchievementScreen.signInUnavailable => 'Play Games sign-in is unavailable. You can keep earning achievements here',
-                          NativeAchievementScreen.unavailable =>
-                            'Google Play’s achievement screen could not open',
-                        },
+      body: AtmosphericBackdrop(
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: GameTokens.contentWidth),
+              child: ListView(
+                padding: const EdgeInsets.all(GameTokens.spaceMd),
+                children: [
+                  GameCard(
+                    padding: const EdgeInsets.all(GameTokens.spaceMd),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const SemanticAssetImage(
+                              SemanticAsset.achievementTrophy,
+                              size: 48,
+                              fallback: Icon(Icons.emoji_events_rounded),
+                            ),
+                            const SizedBox(width: GameTokens.spaceSm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '$earnedCount of $total earned',
+                                    style: GameText.numeric(
+                                      GameText.title(palette),
+                                    ),
+                                  ),
+                                  Text(
+                                    ready.isEmpty
+                                        ? 'Nothing to claim right now'
+                                        : '${ready.length} ready to claim',
+                                    style: GameText.body(palette),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: GameTokens.spaceSm),
+                        GameProgressBar(
+                          value: total == 0 ? 0 : earnedCount / total,
+                          height: 8,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: GameTokens.spaceSm),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _message.isNotEmpty
+                          ? _message
+                          : sync.configuredCount == 0 || !sync.enabled
+                          ? 'Saved on this device · Play Games unavailable'
+                          : switch (sync.status) {
+                              AchievementSyncStatus.syncing =>
+                                'Checking Google Play progress…',
+                              AchievementSyncStatus.confirmed =>
+                                _accountMessage(sync),
+                              _ =>
+                                'Google Play is unavailable. Local progress is saved for syncing.',
+                            },
+                      style: GameText.caption(palette),
+                    ),
+                  ),
+                  for (final section in [
+                    ('Ready to claim', ready),
+                    ('In progress', inProgress),
+                    ('Completed', completed),
+                  ])
+                    if (section.$2.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          0,
+                          GameTokens.spaceMd,
+                          0,
+                          GameTokens.spaceXs,
+                        ),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            '${section.$1} (${section.$2.length})',
+                            style: GameText.heading(palette),
+                          ),
+                        ),
                       ),
-                child: const Text('Open Google Play Achievements'),
+                      for (final item in section.$2)
+                        _AchievementCard(
+                          key: ValueKey(item.id),
+                          item: item,
+                          model: model,
+                          sync: sync,
+                          celebrating: _recentlyClaimed.contains(item.id),
+                          claiming: _claiming,
+                          onClaim: () => _claim(item),
+                        ),
+                    ],
+                  if (sync.enabled) ...[
+                    const SizedBox(height: GameTokens.spaceLg),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Google Play Games',
+                        style: GameText.heading(palette),
+                      ),
+                    ),
+                    const SizedBox(height: GameTokens.spaceXs),
+                    GameButton(
+                      variant: GameButtonVariant.secondary,
+                      label: 'Open Google Play Achievements',
+                      onPressed: _busy
+                          ? null
+                          : () => _run(
+                              () async => switch (await sync.openNative()) {
+                                NativeAchievementScreen.opened => '',
+                                NativeAchievementScreen.signInUnavailable =>
+                                  'Play Games sign-in is unavailable. You can keep earning achievements here',
+                                NativeAchievementScreen.unavailable =>
+                                  'Google Play’s achievement screen could not open',
+                              },
+                            ),
+                    ),
+                    if (sync.configuredCount > 0) ...[
+                      const SizedBox(height: GameTokens.spaceXs),
+                      GameButton(
+                        variant: GameButtonVariant.secondary,
+                        label: 'Sync Progress',
+                        onPressed:
+                            _busy ||
+                                sync.status == AchievementSyncStatus.syncing
+                            ? null
+                            : () => _run(() async {
+                                await sync.refresh();
+                                return '';
+                              }),
+                      ),
+                    ],
+                    for (final board in PlayGames.boards.entries) ...[
+                      const SizedBox(height: GameTokens.spaceXs),
+                      GameButton(
+                        variant: GameButtonVariant.secondary,
+                        label: board.key,
+                        onPressed: _busy
+                            ? null
+                            : () => _run(() async {
+                                if (!await PlayGames.isSignedIn() &&
+                                    !await PlayGames.signIn()) {
+                                  return 'Sign in to Play Games to view this leaderboard.';
+                                }
+                                return await PlayGames.openLeaderboard(
+                                      board.value,
+                                    )
+                                    ? ''
+                                    : 'Leaderboard unavailable.';
+                              }),
+                      ),
+                    ],
+                  ],
+                ],
               ),
-              if (sync.configuredCount > 0)
-                OutlinedButton(
-                  onPressed:
-                      _busy || sync.status == AchievementSyncStatus.syncing
-                      ? null
-                      : () => _run(() async {
-                          await sync.refresh();
-                          return '';
-                        }),
-                  child: const Text('Sync Progress'),
-                ),
-              for (final board in PlayGames.boards.entries)
-                OutlinedButton(
-                  onPressed: _busy
-                      ? null
-                      : () => _run(() async {
-                          if (!await PlayGames.isSignedIn() &&
-                              !await PlayGames.signIn()) {
-                            return 'Sign in to Play Games to view this leaderboard.';
-                          }
-                          return await PlayGames.openLeaderboard(board.value)
-                              ? ''
-                              : 'Leaderboard unavailable.';
-                        }),
-                  child: Text(board.key),
-                ),
-            ],
-            if (_message.isNotEmpty)
-              Semantics(liveRegion: true, child: Text(_message)),
-            Text(
-              sync.configuredCount == 0 || !sync.enabled
-                  ? 'Saved on this device · Play Games unavailable'
-                  : switch (sync.status) {
-                      AchievementSyncStatus.syncing =>
-                        'Checking Google Play progress…',
-                      AchievementSyncStatus.confirmed => _accountMessage(sync),
-                      _ => 'Google Play is unavailable. Local progress is saved for syncing.',
-                    },
             ),
-            const SizedBox(height: 12),
-            for (final section in [
-              ('Ready to claim', ready),
-              ('In progress', inProgress),
-              ('Completed', completed),
-            ])
-              if (section.$2.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
-                  child: Text(
-                    section.$1,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ),
-                for (final item in section.$2)
-                  _AchievementCard(
-                    key: ValueKey(item.id),
-                    item: item,
-                    model: model,
-                    sync: sync,
-                    celebrating: _recentlyClaimed.contains(item.id),
-                    onClaim: () async {
-                      setState(() => _recentlyClaimed.add(item.id));
-                      final success = await model.claimNativeAchievementReward(
-                        item,
-                      );
-                      if (!mounted) return;
-                      if (success && !MediaQuery.disableAnimationsOf(context)) {
-                        _claimTimers.add(
-                          Timer(const Duration(milliseconds: 900), () {
-                            if (mounted) {
-                              setState(() => _recentlyClaimed.remove(item.id));
-                            }
-                          }),
-                        );
-                      } else {
-                        setState(() => _recentlyClaimed.remove(item.id));
-                      }
-                    },
-                  ),
-              ],
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  /// Ignores a second tap while a claim is in flight so one reward is never
+  /// requested twice. The wallet ledger remains the source of truth.
+  Future<void> _claim(NativeAchievement item) async {
+    if (_claiming) return;
+    final model = context.read<AppModel>();
+    setState(() {
+      _claiming = true;
+      _recentlyClaimed.add(item.id);
+    });
+    var success = false;
+    try {
+      success = await model.claimNativeAchievementReward(item);
+    } finally {
+      if (mounted) {
+        setState(() => _claiming = false);
+      }
+    }
+    if (!mounted) return;
+    if (success && !MediaQuery.disableAnimationsOf(context)) {
+      _claimTimers.add(
+        Timer(const Duration(milliseconds: 900), () {
+          if (mounted) setState(() => _recentlyClaimed.remove(item.id));
+        }),
+      );
+    } else {
+      setState(() => _recentlyClaimed.remove(item.id));
+    }
   }
 }
 
@@ -216,6 +318,7 @@ class _AchievementCard extends StatelessWidget {
     required this.model,
     required this.sync,
     required this.celebrating,
+    required this.claiming,
     required this.onClaim,
     super.key,
   });
@@ -224,7 +327,20 @@ class _AchievementCard extends StatelessWidget {
   final AppModel model;
   final AchievementSync sync;
   final bool celebrating;
+  final bool claiming;
   final Future<void> Function() onClaim;
+
+  Widget _icon(BoardPalette palette) => item.metric == AchievementMetric.tips
+      ? const SemanticAssetImage.path(
+          'assets/art/tips/rabbit.webp',
+          size: 44,
+          fallback: Icon(Icons.emoji_events_rounded),
+        )
+      : SemanticAssetImage(
+          semanticAssetForAchievementMetric(item.metric),
+          size: 44,
+          fallback: Icon(Icons.emoji_events_rounded, color: palette.route),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -239,77 +355,38 @@ class _AchievementCard extends StatelessWidget {
       sync.confirmedSteps(item),
     ).clamp(0, item.target);
     final reward = economy.nativeAchievementCoins(item);
-    final inlineClaim =
-        local &&
-        !claimed &&
-        MediaQuery.sizeOf(context).width >= 360 &&
-        MediaQuery.textScalerOf(context).scale(13) <= 16;
-    final claimButton = FilledButton(
-      onPressed: model.storageError ? null : onClaim,
-      style: FilledButton.styleFrom(
-        backgroundColor: palette.route,
-        foregroundColor: palette.onRoute,
-        minimumSize: const Size(0, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        visualDensity: VisualDensity.compact,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const GameArt(ArtKind.coin, size: 18),
-          const SizedBox(width: 4),
-          Text('Claim $reward'),
-        ],
-      ),
-    );
-
-    final status = local
-        ? ''
+    final claimable = local && !claimed;
+    final status = claimed
+        ? (celebrating ? 'Reward claimed' : 'Claimed')
+        : local
+        ? 'Ready to claim'
         : confirmed
         ? 'Unlocked on Google Play'
-        : '$progress / ${item.target}';
+        : '$progress of ${item.target}';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: GameTokens.spaceXs),
       child: GameCard(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        selected: claimable,
+        semanticLabel:
+            '${item.name}. ${item.description}. $status. $reward coins',
+        padding: const EdgeInsets.all(GameTokens.spaceSm),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                if (item.metric == AchievementMetric.tips)
-                  Image.asset(
-                    'assets/art/tips/rabbit.webp',
-                    width: 28,
-                    height: 28,
-                    cacheWidth: 96,
-                  )
-                else
-                  GameArt(switch (item.metric) {
-                    AchievementMetric.solves ||
-                    AchievementMetric.threeStar => ArtKind.levels,
-                    AchievementMetric.hintFree ||
-                    AchievementMetric.precision => ArtKind.hint,
-                    AchievementMetric.daily => ArtKind.calendar,
-                    AchievementMetric.attackFinished ||
-                    AchievementMetric.attackScore => ArtKind.timer,
-                    AchievementMetric.research => ArtKind.research,
-                    AchievementMetric.themes => ArtKind.brush,
-                    AchievementMetric.tips => ArtKind.levels,
-                    AchievementMetric.crates => ArtKind.crate,
-                  }, size: 28),
-                const SizedBox(width: 8),
+                Opacity(opacity: earned ? 1 : .6, child: _icon(palette)),
+                const SizedBox(width: GameTokens.spaceSm),
                 Expanded(
-                  child: Text(
-                    item.name,
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.name, style: GameText.heading(palette)),
+                      const SizedBox(height: 2),
+                      Text(item.description, style: GameText.body(palette)),
+                    ],
                   ),
                 ),
-                if (inlineClaim) ...[const SizedBox(width: 6), claimButton],
                 if (claimed)
                   IconButton(
                     tooltip: 'Share achievement',
@@ -321,65 +398,49 @@ class _AchievementCard extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 3),
-            Text(
-              item.description,
-              style: TextStyle(color: palette.mutedInk, fontSize: 13),
-            ),
-            if (claimed && celebrating) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Reward claimed!',
-                style: TextStyle(
-                  color: palette.route,
-                  fontWeight: FontWeight.w800,
-                ),
+            if (!earned) ...[
+              const SizedBox(height: GameTokens.spaceXs),
+              GameProgressBar(
+                value: progress / item.target,
+                valueLabel: status,
+                height: 6,
               ),
-            ],
-            if (!claimed && !inlineClaim) ...[
-              const SizedBox(height: 10),
-              if (!earned) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress / item.target,
-                    minHeight: 5,
-                    backgroundColor: palette.quiet,
-                    color: palette.route,
-                  ),
-                ),
-                const SizedBox(height: 6),
-              ],
+            ] else if (!claimable) ...[
+              const SizedBox(height: GameTokens.spaceXs),
               Row(
                 children: [
+                  const SemanticAssetImage(SemanticAsset.check, size: 20),
+                  const SizedBox(width: GameTokens.spaceXs),
                   Expanded(
                     child: Text(
                       status,
-                      style: TextStyle(
-                        color: local && !claimed
-                            ? palette.route
-                            : palette.mutedInk,
-                        fontWeight: local && !claimed
-                            ? FontWeight.w700
-                            : FontWeight.w600,
-                        fontSize: 12,
-                      ),
+                      style: GameText.label(
+                        palette,
+                      ).copyWith(color: palette.route),
                     ),
                   ),
-                  if (local && !claimed)
-                    claimButton
-                  else if (!claimed)
-                    Text(
-                      '$reward coins',
-                      style: TextStyle(
-                        color: palette.ink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
+                  if (!claimed) Text('$reward coins'),
                 ],
               ),
             ],
+            if (claimable) ...[
+              const SizedBox(height: GameTokens.spaceXs),
+              GameButton(
+                label: 'Claim $reward coins',
+                loading: claiming && celebrating,
+                onPressed: model.storageError || claiming
+                    ? null
+                    : () => unawaited(onClaim()),
+              ),
+            ],
+            if (!earned)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Reward: $reward coins',
+                  style: GameText.caption(palette),
+                ),
+              ),
           ],
         ),
       ),

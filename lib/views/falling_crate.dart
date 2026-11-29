@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../logic/ad_service.dart';
 import '../model/app_model.dart';
 import '../model/progression.dart';
+import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
@@ -106,7 +107,11 @@ class _FallingCrateState extends State<FallingCrate>
             tooltip: 'Catch supply crate',
             onPressed: _catchCrate,
             padding: EdgeInsets.zero,
-            icon: GameArt(ArtKind.crate, size: _size),
+            icon: const SemanticAssetImage(
+              SemanticAsset.supplyCrate,
+              size: _size,
+              fallback: Icon(Icons.inventory_2_rounded),
+            ),
             constraints: const BoxConstraints.tightFor(
               width: _size,
               height: _size,
@@ -149,8 +154,8 @@ class _CrateRewardState extends State<_CrateReward> {
         setState(() {
           _busy = false;
           _error = result.shown
-              ? 'Video ended without a reward. Try again.'
-              : 'Video unavailable. Try again.';
+              ? 'The video ended before the reward was ready. No coins were added. Try again.'
+              : 'No video is available right now. Try again shortly.';
         });
       }
     }
@@ -172,14 +177,25 @@ class _CrateRewardState extends State<_CrateReward> {
         curve: Curves.easeOut,
         builder: (context, scale, child) =>
             Transform.scale(scale: scale, child: child),
-        child: GameArt(ArtKind.crate, size: 84),
+        child: const SemanticAssetImage(
+          SemanticAsset.supplyCrate,
+          size: 84,
+          fallback: Icon(Icons.inventory_2_rounded, size: 56),
+        ),
       ),
       title: 'Supply crate',
-      body: 'Watch a video to open it, or skip and keep playing.',
+      body: 'Optional bonus: watch a video to open this crate. You only earn the coins after the video finishes. Skipping costs nothing.',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Center(child: RewardAmount(widget.crate.coins, size: 40)),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Reward for watching',
+              style: GameText.caption(context.palette),
+            ),
+          ),
           // Reserved height so an error never resizes the dialog.
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
@@ -206,7 +222,10 @@ class _CrateRewardState extends State<_CrateReward> {
             onTap: _busy
                 ? null
                 : () =>
-                      setState(() => _error = 'Video unavailable. Try again.'),
+                      setState(
+                    () => _error =
+                        'No video is available right now. Try again shortly.',
+                  ),
           ),
           ActionPill(
             label: 'Simulate reward',
@@ -231,7 +250,7 @@ class _CrateRewardState extends State<_CrateReward> {
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
         ),
         GameButton(
-          label: _busy ? 'Working…' : 'Watch',
+          label: _busy ? 'Opening…' : 'Watch to open',
           variant: GameButtonVariant.rewarded,
           expand: false,
           loading: _busy,

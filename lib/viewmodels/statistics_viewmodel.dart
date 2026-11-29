@@ -4,6 +4,7 @@ import '../model/app_model.dart';
 import '../model/economy.dart';
 import '../model/game_state.dart';
 import '../model/journey.dart';
+import '../model/native_achievements.dart';
 import '../model/time_attack.dart';
 import '../model/user_preferences.dart';
 
@@ -24,7 +25,7 @@ final class AchievementProgressItem {
 
   bool get inProgress => !earned && current > 0;
   double get fraction => target <= 0 ? 1.0 : (current / target).clamp(0.0, 1.0);
-  String get progressText => '$current / $target $unitLabel';
+  String get progressText => '$current of $target $unitLabel';
 }
 
 /// Pure presentation-model snapshot for [StatisticsView].
@@ -66,6 +67,9 @@ final class StatisticsSummary {
     required this.totalTips,
     required this.achievements,
     required this.unlockedAchievements,
+    required this.achievementsEarned,
+    required this.achievementsTotal,
+    required this.achievementsToClaim,
   });
 
   factory StatisticsSummary.fromModel(AppModel model) {
@@ -79,6 +83,14 @@ final class StatisticsSummary {
     final achievements = [
       for (final item in Achievement.values) _buildAchievement(model, item),
     ];
+
+    final counters = model.achievementCounters;
+    final visibleNative = nativeAchievements
+        .where((item) => !item.hidden || item.earned(counters))
+        .toList();
+    final earnedNative = visibleNative
+        .where((item) => item.earned(counters))
+        .toList();
 
     return StatisticsSummary(
       chapter: chapter,
@@ -116,6 +128,11 @@ final class StatisticsSummary {
       totalTips: PathTip.values.length,
       achievements: achievements,
       unlockedAchievements: achievements.where((a) => a.earned).length,
+      achievementsEarned: earnedNative.length,
+      achievementsTotal: visibleNative.length,
+      achievementsToClaim: earnedNative
+          .where((item) => !model.nativeAchievementRewardClaimed(item))
+          .length,
     );
   }
 
@@ -159,6 +176,12 @@ final class StatisticsSummary {
 
   final List<AchievementProgressItem> achievements;
   final int unlockedAchievements;
+
+  /// Achievements-screen (Play Games) counts, kept apart from the Pathwise
+  /// milestone list in [achievements].
+  final int achievementsEarned;
+  final int achievementsTotal;
+  final int achievementsToClaim;
 
   static AchievementProgressItem _buildAchievement(
     AppModel model,

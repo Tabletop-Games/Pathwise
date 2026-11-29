@@ -12,9 +12,9 @@ import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/economy_activity.dart';
 import '../model/fortune.dart';
-import '../ui/art/control_art.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'store_view.dart';
 
@@ -26,11 +26,11 @@ class FortuneView extends StatefulWidget {
 }
 
 class _FortuneViewState extends State<FortuneView> {
-  late final Future<FortuneCatalog> _catalog;
+  late Future<FortuneCatalog> _catalog;
   Timer? _ticker;
   FortunePrize? _reveal, _pending;
   double _rotation = 0;
-  bool _working = false, _checkingVideos = false;
+  bool _working = false, _checkingVideos = false, _saveFailed = false;
 
   @override
   void initState() {
@@ -128,6 +128,7 @@ class _FortuneViewState extends State<FortuneView> {
         rotations: reduced ? 0 : 5,
       );
       _reveal = null;
+      _saveFailed = false;
       _pending = prize;
     });
     if (reduced) WidgetsBinding.instance.addPostFrameCallback((_) => _finish());
@@ -138,17 +139,48 @@ class _FortuneViewState extends State<FortuneView> {
     final prize = _pending!;
     final model = context.read<AppModel>();
     setState(() {
-      _reveal = prize;
+      _reveal = null;
       _pending = null;
+      _saveFailed = false;
       _working = true;
     });
+    // The prize is announced only after the coins are credited and saved.
     final saved = await model.settleFortune(prize);
     if (mounted) {
-      setState(() => _working = false);
+      setState(() {
+        _working = false;
+        _saveFailed = !saved;
+        _reveal = saved ? prize : null;
+      });
       if (saved) {
         model.feedback(HapticEvent.wheelResult, SoundEvent.wheelResult);
       }
     }
+  }
+
+  Widget _resultLine(BoardPalette palette) {
+    if (_pending != null) {
+      return Text('Spinning…', style: GameText.heading(palette));
+    }
+    if (_working) {
+      return Text('Adding your coins…', style: GameText.heading(palette));
+    }
+    if (_saveFailed) {
+      return Text(
+        'Your reward could not be saved. Try again.',
+        textAlign: TextAlign.center,
+        style: GameText.body(palette),
+      );
+    }
+    final prize = _reveal;
+    if (prize == null) return const SizedBox.shrink();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        RewardAmount(prize.coins, size: 36),
+        Text('Coins added to your balance', style: GameText.caption(palette)),
+      ],
+    );
   }
 
   @override
@@ -193,19 +225,15 @@ class _FortuneViewState extends State<FortuneView> {
               builder: (context, snapshot) {
                 final catalog = snapshot.data;
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        GameArt(ArtKind.wheel, size: 72),
-                        const SizedBox(height: 12),
-                        const Text('The wheel could not be loaded.'),
-                      ],
-                    ),
+                  return GameStatePanel.error(
+                    title: 'The wheel could not be loaded',
+                    message: 'Check that the app is up to date and try again.',
+                    onAction: () =>
+                        setState(() => _catalog = loadFortuneCatalog()),
                   );
                 }
                 if (catalog == null) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const GameStatePanel.loading(title: 'Loading wheel');
                 }
                 return Align(
                   alignment: Alignment.topCenter,
@@ -275,7 +303,7 @@ class _FortuneViewState extends State<FortuneView> {
                         ),
                         const SizedBox(height: 16),
                         SizedBox(
-                          height: 48,
+                          height: 72,
                           child: Semantics(
                             liveRegion: true,
                             child: AnimatedSwitcher(
@@ -283,10 +311,13 @@ class _FortuneViewState extends State<FortuneView> {
                                   ? Duration.zero
                                   : const Duration(milliseconds: 220),
                               child: Center(
-                                key: ValueKey((_pending?.id, _reveal?.id)),
-                                child: _reveal != null && _pending == null
-                                    ? RewardAmount(_reveal!.coins, size: 40)
-                                    : const SizedBox.shrink(),
+                                key: ValueKey((
+                                  _pending?.id,
+                                  _reveal?.id,
+                                  _working,
+                                  _saveFailed,
+                                )),
+                                child: _resultLine(palette),
                               ),
                             ),
                           ),
@@ -294,52 +325,43 @@ class _FortuneViewState extends State<FortuneView> {
                         const SizedBox(height: 8),
                         _WheelSpinButton(
                           wait: wait,
+                          busy: busy,
                           canSpin: canSpin,
                           onSpin: () => _spin(catalog),
                         ),
                         if (wait < 0)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                              'The device clock is temporarily unavailable.',
+                              'Free spins are paused because the device clock is unavailable.',
                               textAlign: TextAlign.center,
+                              style: GameText.caption(palette),
                             ),
                           ),
                         if (showVideo) ...[
                           const SizedBox(height: 10),
-                          FilledButton.icon(
+                          GameButton(
                             key: const ValueKey('wheel-video'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              shape: const StadiumBorder(),
-                              backgroundColor: palette.accent,
-                              foregroundColor: palette.onAccent,
-                              disabledBackgroundColor: palette.quiet,
-                              disabledForegroundColor: palette.mutedInk,
-                              textStyle: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 16,
-                                  ),
-                            ),
+                            variant: GameButtonVariant.rewarded,
+                            loading: videoAvailable && !videoReady && !busy,
+                            label: !videoAvailable
+                                ? 'Ad spin unavailable'
+                                : (videoReady
+                                      ? 'Watch ad to spin'
+                                      : 'Loading video'),
                             onPressed: canVideoSpin
                                 ? () => _spin(catalog, video: true)
                                 : null,
-                            icon: Icon(
-                              !videoAvailable
-                                  ? Icons.block_rounded
-                                  : (videoReady
-                                        ? Icons.play_arrow_rounded
-                                        : Icons.hourglass_top_rounded),
-                            ),
-                            label: Text(
-                              !videoAvailable
-                                  ? 'Unavailable'
-                                  : (videoReady
-                                        ? 'Watch ad to spin'
-                                        : 'Loading video'),
-                            ),
                           ),
+                          if (!videoAvailable)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Ad spins are not available right now.',
+                                textAlign: TextAlign.center,
+                                style: GameText.caption(palette),
+                              ),
+                            ),
                         ],
                       ],
                     ),
@@ -450,11 +472,13 @@ class _WheelHubMedallion extends StatelessWidget {
 class _WheelSpinButton extends StatefulWidget {
   const _WheelSpinButton({
     required this.wait,
+    required this.busy,
     required this.canSpin,
     required this.onSpin,
   });
 
   final int wait;
+  final bool busy;
   final bool canSpin;
   final VoidCallback onSpin;
 
@@ -498,20 +522,16 @@ class _WheelSpinButtonState extends State<_WheelSpinButton> {
   Widget build(BuildContext context) {
     final wait = context.read<AppModel>().fortuneWait;
     final canSpin = widget.canSpin || (wait == 0 && widget.wait > 0);
-    return FilledButton.icon(
+    return GameButton(
       key: const ValueKey('wheel-spin'),
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(56),
-        shape: const StadiumBorder(),
-        textStyle: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(fontWeight: FontWeight.w700, fontSize: 17),
-      ),
+      icon: wait > 0 ? Icons.timer_outlined : Icons.rotate_right_rounded,
+      loading: widget.busy,
+      label: widget.busy
+          ? 'Spinning'
+          : wait > 0
+          ? 'Next free spin in ${fortuneCountdown(wait)}'
+          : 'Free spin',
       onPressed: canSpin ? widget.onSpin : null,
-      icon: PathIcon(
-        wait > 0 ? ControlGlyph.timer : ControlGlyph.wheel,
-        size: 22,
-      ),
-      label: Text(wait > 0 ? fortuneCountdown(wait) : 'Free spin'),
     );
   }
 }

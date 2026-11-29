@@ -11,10 +11,12 @@ import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/economy.dart';
 import '../model/game_state.dart';
+import '../model/native_achievements.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/control_art.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
+import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../viewmodels/statistics_viewmodel.dart';
 import 'cloud_save_section.dart';
@@ -23,6 +25,9 @@ import 'level_one_demo.dart';
 import 'play_games_view.dart';
 import 'puzzle_view.dart';
 import 'share_view.dart';
+
+/// Shown in Settings. Keep in step with `pubspec.yaml`.
+const _appVersion = '1.0.0';
 
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
@@ -41,14 +46,9 @@ class SettingsView extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
-            child: Text(
-              title,
-              style: TextStyle(
-                color: p.mutedInk,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-                letterSpacing: 0.4,
-              ),
+            child: Semantics(
+              header: true,
+              child: Text(title, style: GameText.label(p)),
             ),
           ),
           GameCard(
@@ -89,6 +89,9 @@ class SettingsView extends StatelessWidget {
                     SwitchListTile(
                       secondary: const PathIcon(ControlGlyph.sound),
                       title: const Text('Sound effects'),
+                      subtitle: Text(
+                        model.soundEnabled ? 'On' : 'Off. Volume is unavailable',
+                      ),
                       value: model.soundEnabled,
                       onChanged: model.setSoundEnabled,
                     ),
@@ -114,7 +117,7 @@ class SettingsView extends StatelessWidget {
                               Text(
                                 model.soundEnabled
                                     ? '$volumePercent%'
-                                    : 'Muted',
+                                    : 'Sound off',
                                 style: TextStyle(
                                   color: p.mutedInk,
                                   fontWeight: FontWeight.w700,
@@ -129,7 +132,7 @@ class SettingsView extends StatelessWidget {
                             label: 'Sound effects volume',
                             value: model.soundEnabled
                                 ? '$volumePercent percent'
-                                : 'Muted',
+                                : 'Sound effects are off',
                             child: Slider(
                               value: model.soundVolume,
                               onChanged: model.soundEnabled
@@ -164,6 +167,9 @@ class SettingsView extends StatelessWidget {
                     ),
                     SwitchListTile(
                       title: const Text('Suggest sharing achievements'),
+                      subtitle: const Text(
+                        'Offer to share when you earn an achievement',
+                      ),
                       value: model.suggestSharing,
                       onChanged: model.setSharingSuggestions,
                     ),
@@ -171,8 +177,13 @@ class SettingsView extends StatelessWidget {
                   section('Account & data', [
                     if (cloud != null) const CloudSaveSection(compact: true),
                     ListTile(
-                      leading: GameArt(ArtKind.trophy, size: 28),
-                      title: const Text('Google Play Achievements'),
+                      leading: const SemanticAssetImage(
+                        SemanticAsset.achievementTrophy,
+                        size: 28,
+                        fallback: Icon(Icons.emoji_events_outlined),
+                      ),
+                      title: const Text('Achievements'),
+                      subtitle: const Text('Rewards and Google Play sync'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.push(
                         context,
@@ -219,9 +230,17 @@ class SettingsView extends StatelessWidget {
                       ),
                     if (defaultTargetPlatform == TargetPlatform.android)
                       const _CheckForUpdates(),
+                    ListTile(
+                      leading: const Icon(Icons.tag_rounded),
+                      title: const Text('Version'),
+                      trailing: Text(
+                        _appVersion,
+                        style: GameText.numeric(GameText.label(p)),
+                      ),
+                    ),
                     AboutListTile(
                       applicationName: 'Pathwise',
-                      applicationVersion: '1.0.0',
+                      applicationVersion: _appVersion,
                       icon: const Icon(Icons.info_outline_rounded),
                       applicationIcon: BrandMark(
                         background: Theme.of(context).colorScheme.primary,
@@ -302,43 +321,19 @@ class StatisticsView extends StatelessWidget {
                     palette: palette,
                     model: model,
                   ),
+                  const SizedBox(height: 10),
+                  _AchievementsSummaryCard(summary: summary, palette: palette),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pathwise Achievements',
-                              style: TextStyle(
-                                color: palette.ink,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 20,
-                              ),
-                            ),
-                            Text(
-                              '${summary.unlockedAchievements} / ${summary.achievements.length} unlocked',
-                              style: TextStyle(
-                                color: palette.mutedInk,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ActionPill(
-                        label: 'Play Games',
-                        icon: Icons.emoji_events_outlined,
-                        semanticLabel: 'Google Play Achievements',
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => const PlayGamesView(),
-                          ),
-                        ),
-                      ),
-                    ],
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Milestones',
+                      style: GameText.heading(palette),
+                    ),
+                  ),
+                  Text(
+                    '${summary.unlockedAchievements} of ${summary.achievements.length} reached',
+                    style: GameText.caption(palette),
                   ),
                   const SizedBox(height: 8),
                   for (final item in summary.achievements)
@@ -449,10 +444,10 @@ class _KeyStatsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = [
       ('${summary.totalSolved}', 'Puzzles solved'),
-      ('${summary.hintFree}', 'Hint-free'),
-      ('${summary.totalStars}', 'Stars earned'),
-      ('${summary.dayStreak}', 'Current streak'),
-      ('${summary.longestPlayStreak}', 'Longest streak'),
+      ('${summary.hintFree}', 'Solved without hints'),
+      ('${summary.totalStars}', 'Campaign stars'),
+      ('${summary.dayStreak}', 'Day streak'),
+      ('${summary.longestPlayStreak}', 'Best day streak'),
       (formatTime(summary.playTime), 'Play time'),
     ];
     return GameCard(
@@ -492,7 +487,7 @@ class _KeyStatsGrid extends StatelessWidget {
                               style: TextStyle(
                                 color: palette.ink,
                                 fontWeight: FontWeight.w900,
-                                fontSize: 20,
+                                fontSize: 26,
                               ),
                             ),
                           ),
@@ -546,7 +541,7 @@ class _CampaignPerformanceCard extends StatelessWidget {
         children: [
           _SectionTitle(
             art: ArtKind.levels,
-            title: 'Campaign performance',
+            title: 'Campaign stars',
             trailing: '${summary.levelsSolved} completed',
             palette: palette,
           ),
@@ -555,7 +550,7 @@ class _CampaignPerformanceCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _CompactMetric(
-                  label: 'Earned stars',
+                  label: 'Stars earned',
                   value: summary.possibleStars > 0
                       ? '${summary.totalStars} / ${summary.possibleStars}'
                       : '0',
@@ -656,14 +651,14 @@ class _DailyPerformanceCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _CompactMetric(
-                  label: 'Daily streak',
+                  label: 'Consecutive Dailies',
                   value: '${summary.dailyStreak}',
                   palette: palette,
                 ),
               ),
               Expanded(
                 child: _CompactMetric(
-                  label: 'Best daily streak',
+                  label: 'Most in a row',
                   value: '${summary.longestStreak}',
                   palette: palette,
                 ),
@@ -684,6 +679,8 @@ class _DailyPerformanceCard extends StatelessWidget {
   }
 }
 
+String _score(int score) => score > 0 ? '$score' : 'No record yet';
+
 class _TimeAttackCard extends StatelessWidget {
   const _TimeAttackCard({required this.summary, required this.palette});
 
@@ -700,7 +697,9 @@ class _TimeAttackCard extends StatelessWidget {
           _SectionTitle(
             art: ArtKind.timer,
             title: 'Time Attack',
-            trailing: 'Best ${summary.attackBestScore} pts',
+            trailing: summary.attackBestScore > 0
+                ? 'Best ${summary.attackBestScore} pts'
+                : 'No record yet',
             palette: palette,
           ),
           const SizedBox(height: 10),
@@ -709,27 +708,27 @@ class _TimeAttackCard extends StatelessWidget {
               Expanded(
                 child: _CompactMetric(
                   label: '1 min best',
-                  value: '${summary.attackBest1m}',
+                  value: _score(summary.attackBest1m),
                   palette: palette,
                 ),
               ),
               Expanded(
                 child: _CompactMetric(
                   label: '3 min best',
-                  value: '${summary.attackBest3m}',
+                  value: _score(summary.attackBest3m),
                   palette: palette,
                 ),
               ),
               Expanded(
                 child: _CompactMetric(
                   label: '5 min best',
-                  value: '${summary.attackBest5m}',
+                  value: _score(summary.attackBest5m),
                   palette: palette,
                 ),
               ),
               Expanded(
                 child: _CompactMetric(
-                  label: 'Most clears',
+                  label: 'Most solved in a run',
                   value: '${summary.attackHighestClears}',
                   palette: palette,
                 ),
@@ -775,7 +774,7 @@ class _LifetimeActivityCard extends StatelessWidget {
         children: [
           _SectionTitle(
             art: ArtKind.brush,
-            title: 'Collection & activity',
+            title: 'Collection',
             palette: palette,
           ),
           const SizedBox(height: 10),
@@ -795,13 +794,6 @@ class _LifetimeActivityCard extends StatelessWidget {
                   palette: palette,
                 ),
               ),
-              Expanded(
-                child: _CompactMetric(
-                  label: 'Total play time',
-                  value: formatTime(summary.playTime),
-                  palette: palette,
-                ),
-              ),
             ],
           ),
           if (milestone != null &&
@@ -815,6 +807,54 @@ class _LifetimeActivityCard extends StatelessWidget {
               label: 'Share Level Milestone',
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AchievementsSummaryCard extends StatelessWidget {
+  const _AchievementsSummaryCard({
+    required this.summary,
+    required this.palette,
+  });
+
+  final StatisticsSummary summary;
+  final BoardPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final claimable = summary.achievementsToClaim;
+    return GameCard(
+      padding: const EdgeInsets.all(GameTokens.spaceSm),
+      semanticLabel:
+          'Achievements, ${summary.achievementsEarned} of ${summary.achievementsTotal} earned. Open Achievements',
+      onTap: () => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const PlayGamesView()),
+      ),
+      child: Row(
+        children: [
+          const SemanticAssetImage(
+            SemanticAsset.achievementTrophy,
+            size: 40,
+            fallback: Icon(Icons.emoji_events_rounded),
+          ),
+          const SizedBox(width: GameTokens.spaceSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Achievements', style: GameText.heading(palette)),
+                Text(
+                  claimable > 0
+                      ? '${summary.achievementsEarned} of ${summary.achievementsTotal} earned · $claimable to claim'
+                      : '${summary.achievementsEarned} of ${summary.achievementsTotal} earned',
+                  style: GameText.body(palette),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right, color: palette.mutedInk),
         ],
       ),
     );
@@ -1182,14 +1222,19 @@ class _NotificationSettingsSection extends StatelessWidget {
         secondary: const Icon(Icons.notifications_none_rounded),
         title: const Text('Reminders'),
         subtitle: !permitted && prefs.permissionAsked
-            ? const Text('Blocked in Android settings')
-            : null,
+            ? const Text('Notifications are off for Pathwise in Android')
+            : Text(
+                prefs.enabled && permitted
+                    ? 'On'
+                    : 'Off. Turn on for Daily and streak reminders',
+              ),
         value: prefs.enabled && permitted,
         onChanged: toggleMaster,
       ),
       if (!permitted && prefs.permissionAsked)
         ListTile(
-          title: const Text('Enable notifications in Android settings'),
+          title: const Text('Open Android notification settings'),
+          subtitle: const Text('Allow notifications to get reminders'),
           trailing: ActionPill(
             label: 'Open',
             onTap: notifications.openSystemSettings,
@@ -1257,14 +1302,9 @@ class _NotificationSettingsSection extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
-            child: Text(
-              'Notifications',
-              style: TextStyle(
-                color: palette.mutedInk,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-                letterSpacing: 0.4,
-              ),
+            child: Semantics(
+              header: true,
+              child: Text('Notifications', style: GameText.label(palette)),
             ),
           ),
           GameCard(

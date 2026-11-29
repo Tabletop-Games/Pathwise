@@ -119,13 +119,13 @@ void main() {
           );
           await tester.pump();
           expect(find.byType(ExpansionTile), findsNothing);
-          expect(find.text('Campaign performance'), findsOneWidget);
+          expect(find.text('Campaign stars'), findsOneWidget);
           await tester.scrollUntilVisible(
-            find.text('Pathwise Achievements'),
+            find.text('Milestones'),
             300,
             scrollable: find.byType(Scrollable).first,
           );
-          expect(find.text('Pathwise Achievements'), findsOneWidget);
+          expect(find.text('Milestones'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
 
@@ -171,7 +171,7 @@ void main() {
       );
       expect(find.text('Reward information'), findsNothing);
       expect(find.text('Haptic feedback'), findsOneWidget);
-      expect(find.text('Google Play Achievements'), findsOneWidget);
+      expect(find.text('Achievements'), findsOneWidget);
       expect(find.text('Check for updates'), findsOneWidget);
       expect(find.text('Ad privacy'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());

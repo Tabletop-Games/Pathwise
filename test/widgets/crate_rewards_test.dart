@@ -176,17 +176,17 @@ void main() {
         expect(find.text('+$amount'), findsOneWidget);
         expect(catchCrate, findsNothing);
         for (final feedback in [
-          'Video unavailable. Try again.',
-          'Video ended without a reward. Try again.',
+          'No video is available right now. Try again shortly.',
+          'The video ended before the reward was ready. No coins were added. Try again.',
         ]) {
-          await tester.tap(find.text('Watch'));
+          await tester.tap(find.text('Watch to open'));
           await finishDialogAnimation();
           expect(find.text(feedback), findsOneWidget);
           expect(model.coinBalance, beforeClaim);
         }
-        await tester.tap(find.text('Watch'));
+        await tester.tap(find.text('Watch to open'));
         await finishDialogAnimation();
-        expect(find.text('Watch'), findsNothing);
+        expect(find.text('Watch to open'), findsNothing);
         expect(
           model.transactions
               .singleWhere((entry) => entry.id == 'crate-ad/verified-crate')
