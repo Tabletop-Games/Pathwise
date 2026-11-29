@@ -298,7 +298,10 @@ class GameButton extends StatelessWidget {
       onTap: enabled ? onPressed : null,
       child: Align(
         widthFactor: expand ? null : 1,
-        child: Material(
+        heightFactor: 1,
+        child: _fillWidth(
+          expand,
+          Material(
           color: filled ? Colors.transparent : fill,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
@@ -318,9 +321,7 @@ class GameButton extends StatelessWidget {
                 : null,
             child: InkWell(
               onTap: !enabled
-                  ? (purchaseBlocked && onPressed != null && !loading
-                        ? onPressed
-                        : null)
+                  ? null
                   : () {
                       playUiFeedback(context);
                       onPressed!();
@@ -342,10 +343,15 @@ class GameButton extends StatelessWidget {
               ),
             ),
           ),
+          ),
         ),
       ),
     );
   }
+
+  /// Tightens the width so the whole pill, not just the label, is tappable.
+  static Widget _fillWidth(bool expand, Widget child) =>
+      expand ? SizedBox(width: double.infinity, child: child) : child;
 }
 
 // ---------------------------------------------------------------------------
@@ -642,14 +648,18 @@ class ResultsScaffold extends StatelessWidget {
             ),
             SafeArea(
               top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  GameTokens.margin,
-                  GameTokens.spaceXs,
-                  GameTokens.margin,
-                  GameTokens.spaceMd,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .5,
                 ),
-                child: Column(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    GameTokens.margin,
+                    GameTokens.spaceXs,
+                    GameTokens.margin,
+                    GameTokens.spaceMd,
+                  ),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -658,6 +668,7 @@ class ResultsScaffold extends StatelessWidget {
                       actions[i],
                     ],
                   ],
+                ),
                 ),
               ),
             ),

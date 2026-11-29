@@ -157,9 +157,12 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                     children: [
                       Icon(Icons.celebration_rounded, color: palette.accent),
                       const SizedBox(width: GameTokens.spaceXs),
-                      Text(
-                        'Nicely done. You are ready for the Journey.',
-                        style: GameText.label(palette),
+                      Flexible(
+                        child: Text(
+                          'Nicely done. You are ready for the Journey.',
+                          textAlign: TextAlign.center,
+                          style: GameText.label(palette),
+                        ),
                       ),
                     ],
                   ),

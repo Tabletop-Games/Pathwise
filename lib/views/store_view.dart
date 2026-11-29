@@ -172,7 +172,7 @@ class _StoreViewState extends State<StoreView> {
   double _cardExtent(BuildContext context, double width, int columns) {
     final cell = (width - 24 - (columns - 1) * 8) / columns;
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    return cell * .82 + 124 + (scale > 1.2 ? 36 : 0);
+    return cell * .82 + 124 + ((scale - 1).clamp(0.0, 1.2) * 90);
   }
 
   Widget _themesGrid(AppModel model) => LayoutBuilder(
@@ -653,7 +653,8 @@ class _StoreViewState extends State<StoreView> {
         crossAxisSpacing: 8,
         mainAxisExtent:
             184.0 +
-            (MediaQuery.textScalerOf(context).scale(1) > 1.2 ? 40.0 : 0.0),
+            ((MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.2) *
+                100),
       ),
       itemBuilder: (context, index) {
         final id = coinPackOrder[index];

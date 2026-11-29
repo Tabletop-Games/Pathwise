@@ -52,7 +52,7 @@ class TimeAttackResults {
   int get coins => run.coins;
   int get previousBest => run.previousBest;
   int get minutes => run.minutes;
-  bool get newBest => run.record;
+  bool get newBest => run.record && run.canRank;
   bool get canRank => run.canRank;
 
   /// Averages and fastest solve only exist once a puzzle was solved.
