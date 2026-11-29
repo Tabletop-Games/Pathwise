@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'art/game_assets.dart';
+
 /// The illustrations [GameArt] can show. Each maps to a bundled raster asset.
 enum ArtKind {
   coin,
@@ -89,5 +91,77 @@ class GameArt extends StatelessWidget {
     );
     if (semanticLabel == null) return ExcludeSemantics(child: art);
     return Semantics(image: true, label: semanticLabel, child: art);
+  }
+}
+
+/// Shows a [SemanticAsset] (or any bundled raster path, such as
+/// `tipAssetPath(tip)`) at a fixed square size. It never shows Flutter's
+/// broken-image glyph: a missing or undecodable file, and any placeholder ID,
+/// renders [fallback] (or nothing). Decorative by default; pass
+/// [semanticLabel] when the image carries meaning on its own.
+class SemanticAssetImage extends StatelessWidget {
+  const SemanticAssetImage(
+    SemanticAsset asset, {
+    this.size = 40,
+    this.semanticLabel,
+    this.fallback,
+    this.fit = BoxFit.contain,
+    super.key,
+  }) : path = null,
+       _asset = asset;
+
+  /// For art addressed by path, for example tip variants from `tipAssetPath`.
+  const SemanticAssetImage.path(
+    String this.path, {
+    this.size = 40,
+    this.semanticLabel,
+    this.fallback,
+    this.fit = BoxFit.contain,
+    super.key,
+  }) : _asset = null;
+
+  final SemanticAsset? _asset;
+  final String? path;
+  final double size;
+  final String? semanticLabel;
+
+  /// Shown instead of the image when the asset is a placeholder or fails to
+  /// load. Give it the same footprint as [size] (for example an `Icon`).
+  final Widget? fallback;
+  final BoxFit fit;
+
+  String get _path => path ?? _asset!.path;
+
+  bool get _isPlaceholder => _path == transparentPlaceholderPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = SizedBox.square(
+      dimension: size,
+      child: Center(child: fallback),
+    );
+    final Widget body;
+    if (_isPlaceholder) {
+      body = empty;
+    } else {
+      final decodePx = (size * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(24, 512);
+      body = SizedBox.square(
+        dimension: size,
+        child: Image.asset(
+          _path,
+          width: size,
+          height: size,
+          cacheWidth: decodePx,
+          cacheHeight: decodePx,
+          fit: fit,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => empty,
+        ),
+      );
+    }
+    if (semanticLabel == null) return ExcludeSemantics(child: body);
+    return Semantics(image: true, label: semanticLabel, child: body);
   }
 }

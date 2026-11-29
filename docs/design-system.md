@@ -11,8 +11,9 @@ A polished, illustrated mobile puzzle game: a large board and a campaign path in
 | Concern | Location |
 | --- | --- |
 | Palettes and themes (23, including AMOLED and High Contrast) | `lib/model/app_themes.dart`, `lib/model/user_preferences.dart` (`PathwiseTheme`) |
-| Tokens, shared widgets, dialogs | `lib/ui/game_ui.dart` (`GameTokens`, `GameCard`, `PricePill`, `ActionPill`, `GameSegmented`, `GameBar`, `ProgressPips`, `RatingStar`, `BalanceChip`, `RewardAmount`, `InfoChip`, `GameDialog`) |
-| Illustration lookup and image cache | `lib/ui/art/game_assets.dart`, `lib/ui/game_art.dart` |
+| Tokens, low-level widgets, dialog frame | `lib/ui/game_ui.dart` (`GameTokens`, `GameText`, `GameCard`, `PricePill`, `ActionPill`, `GameSegmented`, `GameBar`, `ProgressPips`, `RatingStar`, `BalanceChip`, `RewardAmount`, `InfoChip`, `GameDialog`) |
+| Screen-level shared components | `lib/ui/game_components.dart` (see below) |
+| Illustration lookup and image cache | `lib/ui/art/game_assets.dart` (`SemanticAsset` registry), `lib/ui/game_art.dart` (`GameArt`, `SemanticAssetImage`) |
 | Control glyphs | `lib/ui/art/control_art.dart` |
 | Tip artwork and board tip rendering | `lib/views/components/tip_art.dart`, `lib/views/components/puzzle_board.dart` |
 | Tip tracking | `lib/logic/tip_tracker.dart` |
@@ -25,6 +26,39 @@ A polished, illustrated mobile puzzle game: a large board and a campaign path in
 The home screen places the Fortune Wheel beside streak and hint controls, then groups campaign, Daily Challenge and Time Attack before progress shortcuts and other destinations.
 
 Journey prepares scenery for the current and neighbouring chapters while Home is visible, and prepares the platform images used by the widget image cache before navigation. Scenery is fetched as the player scrolls; the finite set of Journey textures is retained for subsequent visits.
+
+## Tokens
+
+`GameTokens` holds the spacing scale (`space2xs` 4, `spaceXs` 8, `spaceSm` 12, `spaceMd` 16, `spaceLg` 24, `spaceXl` 32), radii (`smallRadius` 12, `cardRadius` 20, `dialogRadius` 26, `pillRadius`), `buttonHeight` 52, `minTouch` 48 and `contentWidth` 560. `GameText` is the type scale (`display` 34, `title` 22, `heading` 17, `body` 15, `label` 14, `caption` 12.5), all in Bricolage Grotesque and all taking a `BoardPalette`. Wrap any style in `GameText.numeric` for tabular figures; do this for balances, prices, timers and counters. Use tokens instead of literal numbers in new code.
+
+## Semantic assets
+
+Screens ask for a meaning, never a file. `SemanticAsset` in `lib/ui/art/game_assets.dart` has one ID per concept: `streakFlame` and `momentum` (distinct), `freeze`, `fortuneWheel`, `supplyCrate`, `mysteryDiscovery`, the achievement categories, one ID per research item, one per boost, one per coin pack, `premium`, `themesForever`, `removeAds`, and the mechanic emblems. Lookups: `semanticAssetForResearch`, `semanticAssetForBoost`, `semanticAssetForMechanic`, `semanticAssetForCoinPack(productId)`, `semanticAssetForAchievement` (via `AchievementCategory`), and `tipAssetPath(tip)` for tip variants.
+
+An ID points at existing art when that art means the same thing, and otherwise at the shared transparent placeholder `assets/placeholders/transparent.png` (`transparentPlaceholderPath`). It is the only placeholder file; do not add others. `SemanticAsset.isPlaceholder` tells you which IDs still need artwork. Several IDs (research items, achievement categories that share a glyph) currently share one image; replacing a path in the enum updates every screen.
+
+Show semantic art with `SemanticAssetImage(asset, size:, fallback:)` (or `SemanticAssetImage.path(path)` for tip art). It never shows a broken-image glyph: a placeholder ID or a failed load renders `fallback`, or nothing. Give placeholder-backed IDs (mechanic emblems, `momentum`) a vector fallback such as an `Icon`. `GameArt` and `ArtKind` remain for the older call sites.
+
+## Shared components
+
+All in `lib/ui/game_components.dart`, theme-aware, 48dp touch targets, and safe at large text scales.
+
+| Component | Use |
+| --- | --- |
+| `GamePageHeader` (`GameHeaderVariant.standard/hero/compact`) | In-body page title with optional subtitle, leading and trailing (usually `CurrencyBalance`) |
+| `CurrencyBalance(amount, asset, unitLabel)` | Balance for any resource; coins keep using `BalanceChip` |
+| `GameButton` (`GameButtonVariant.primary/secondary/rewarded/tertiary/purchase`) | Full-width action. One primary per section. `purchase` takes `price`; an unaffordable purchase stays tappable so the caller can explain. `rewarded` is for watching a video. Pass `expand: false` inside a `Row`, `Wrap` or dialog |
+| `GameCard` | Existing flat card, `selected` for an active state |
+| `GameProgressBar(value, label, valueLabel)` | Labelled `GameBar` |
+| `StatTile(value, label, asset)` | Value-over-label tile for results and summaries |
+| `AchievementBanner` | Achievement row with category art, reward and progress |
+| `ResultsScaffold(title, hero, stats, rewards, actions)` | End-of-round layout, primary action first, pinned at the bottom |
+| `WeeklyCalendarCell` (`WeeklyCellState`) | Day in the weekly streak row (done, frozen, today, missed, upcoming) |
+| `CheckpointIndicator` (`CheckpointState`) | Numbered checkpoint dot (reached, current, upcoming) |
+| `GameStatePanel.empty/loading/error` | Non-content states, error offers a retry action |
+| `showStandardDialog` | Confirm and cancel on top of `GameDialog`, resolves to a `bool` |
+
+New screens use these instead of private copies. If a screen needs a variation, extend the shared component.
 
 ## Themes and accessibility
 

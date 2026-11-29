@@ -1,0 +1,974 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'art/game_assets.dart';
+import 'game_art.dart';
+import 'game_ui.dart';
+
+/// Shared screen-level components. Everything here reads colours from the
+/// equipped palette, keeps a 48dp minimum touch target and works at large text
+/// scales. Tokens and low-level widgets (`GameCard`, `GameBar`, `GameDialog`,
+/// `BalanceChip`, `PricePill`) stay in `game_ui.dart`.
+
+// ---------------------------------------------------------------------------
+// Page header
+// ---------------------------------------------------------------------------
+
+/// [standard] is a title row for a normal screen, [hero] is a large title with
+/// a supporting line for top-level screens, [compact] is a single small line
+/// for screens that already carry their own heading.
+enum GameHeaderVariant { standard, hero, compact }
+
+/// In-body page header. Use it under the app bar, or in place of one on
+/// screens that draw their own chrome. [trailing] is typically a
+/// [CurrencyBalance].
+class GamePageHeader extends StatelessWidget {
+  const GamePageHeader({
+    required this.title,
+    this.subtitle,
+    this.variant = GameHeaderVariant.standard,
+    this.leading,
+    this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(
+      GameTokens.margin,
+      GameTokens.spaceXs,
+      GameTokens.margin,
+      GameTokens.spaceXs,
+    ),
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final GameHeaderVariant variant;
+  final Widget? leading;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final titleStyle = switch (variant) {
+      GameHeaderVariant.hero => GameText.display(p),
+      GameHeaderVariant.standard => GameText.title(p),
+      GameHeaderVariant.compact => GameText.heading(p),
+    };
+    final sub = subtitle;
+    return Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: GameTokens.spaceXs),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: variant == GameHeaderVariant.hero ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleStyle,
+                  ),
+                ),
+                if (sub != null) ...[
+                  const SizedBox(height: GameTokens.space2xs),
+                  Text(sub, style: GameText.body(p)),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: GameTokens.spaceXs),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Currency balance
+// ---------------------------------------------------------------------------
+
+/// A balance for any currency or counter (coins, hints, wheel tickets). Coins
+/// should keep using [BalanceChip]; this widget takes the art, so the same
+/// look works for the other resources. Digits are tabular.
+class CurrencyBalance extends StatelessWidget {
+  const CurrencyBalance({
+    required this.amount,
+    this.asset = SemanticAsset.coin,
+    this.unitLabel = 'coins',
+    this.onTap,
+    this.compact = false,
+    super.key,
+  });
+
+  final int amount;
+  final SemanticAsset asset;
+
+  /// Spoken unit, for example `coins` or `hints`. Never shown on screen.
+  final String unitLabel;
+  final VoidCallback? onTap;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final height = compact ? 30.0 : 36.0;
+    return Semantics(
+      button: onTap != null,
+      label: '$amount $unitLabel',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkResponse(
+        onTap: onTap == null
+            ? null
+            : () {
+                playUiFeedback(context);
+                onTap!();
+              },
+        radius: 28,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: GameTokens.minTouch,
+            minWidth: GameTokens.minTouch,
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              height: height,
+              padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
+              decoration: BoxDecoration(
+                color: p.quiet,
+                borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+                border: Border.all(color: p.cardEdge),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SemanticAssetImage(asset, size: compact ? 16 : 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$amount',
+                    style: GameText.numeric(
+                      TextStyle(
+                        color: p.ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: compact ? 14 : 16,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Buttons
+// ---------------------------------------------------------------------------
+
+/// [primary] the one obvious action, [secondary] a supporting action,
+/// [rewarded] watching a video for a reward, [tertiary] a text-only action,
+/// [purchase] spends coins and shows [GameButton.price].
+enum GameButtonVariant { primary, secondary, rewarded, tertiary, purchase }
+
+/// Full-width (by default) action button. At most one [GameButtonVariant.primary]
+/// per screen section. Disabled when [onPressed] is null or [loading] is true.
+class GameButton extends StatelessWidget {
+  const GameButton({
+    required this.label,
+    required this.onPressed,
+    this.variant = GameButtonVariant.primary,
+    this.icon,
+    this.price,
+    this.affordable = true,
+    this.loading = false,
+    this.expand = true,
+    this.semanticLabel,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final GameButtonVariant variant;
+  final IconData? icon;
+
+  /// Coin price, shown after the label on [GameButtonVariant.purchase]. An
+  /// unaffordable purchase stays tappable so the caller can explain why.
+  final int? price;
+  final bool affordable;
+  final bool loading;
+  final bool expand;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final enabled = onPressed != null && !loading;
+    final purchaseBlocked = variant == GameButtonVariant.purchase && !affordable;
+    final (Color fill, Color ink, Color? border) = switch (variant) {
+      GameButtonVariant.primary || GameButtonVariant.purchase when enabled &&
+          !purchaseBlocked => (p.route, p.onRoute, null),
+      GameButtonVariant.rewarded when enabled => (p.accent, p.onAccent, null),
+      GameButtonVariant.tertiary => (
+        Colors.transparent,
+        enabled ? p.route : p.mutedInk,
+        null,
+      ),
+      GameButtonVariant.secondary when enabled => (p.quiet, p.ink, p.cardEdge),
+      _ => (p.quiet, p.mutedInk, p.cardEdge),
+    };
+    final filled =
+        enabled &&
+        !purchaseBlocked &&
+        (variant == GameButtonVariant.primary ||
+            variant == GameButtonVariant.purchase);
+    final radius = BorderRadius.circular(GameTokens.pillRadius);
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (loading)
+          SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
+          )
+        else if (variant == GameButtonVariant.rewarded)
+          const SemanticAssetImage(SemanticAsset.videoReward, size: 22)
+        else if (icon != null)
+          Icon(icon, size: 20, color: ink),
+        if (loading ||
+            icon != null ||
+            variant == GameButtonVariant.rewarded) ...[
+          const SizedBox(width: GameTokens.spaceXs),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+        ),
+        if (variant == GameButtonVariant.purchase && price != null) ...[
+          const SizedBox(width: GameTokens.spaceXs),
+          const CoinMark(size: 18),
+          const SizedBox(width: 4),
+          Text(
+            '$price',
+            style: GameText.numeric(
+              TextStyle(
+                color: ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+    final spoken = semanticLabel ??
+        (variant == GameButtonVariant.purchase && price != null
+            ? '$label, $price coins'
+            : label);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: spoken,
+      excludeSemantics: true,
+      onTap: enabled ? onPressed : null,
+      child: Align(
+        widthFactor: expand ? null : 1,
+        child: Material(
+          color: filled ? Colors.transparent : fill,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: border == null ? BorderSide.none : BorderSide(color: border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: filled
+                ? BoxDecoration(
+                    borderRadius: radius,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [p.buttonTop, p.buttonBottom],
+                    ),
+                  )
+                : null,
+            child: InkWell(
+              onTap: !enabled
+                  ? (purchaseBlocked && onPressed != null && !loading
+                        ? onPressed
+                        : null)
+                  : () {
+                      playUiFeedback(context);
+                      onPressed!();
+                    },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: variant == GameButtonVariant.tertiary
+                      ? GameTokens.minTouch
+                      : GameTokens.buttonHeight,
+                  minWidth: GameTokens.minTouch,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: GameTokens.spaceMd,
+                    vertical: GameTokens.spaceXs,
+                  ),
+                  child: Center(widthFactor: 1, child: content),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Progress and stats
+// ---------------------------------------------------------------------------
+
+/// A [GameBar] with a label above it and a value or fraction at the end, for
+/// example `Level 12` and `3 / 5`. [value] is 0 to 1.
+class GameProgressBar extends StatelessWidget {
+  const GameProgressBar({
+    required this.value,
+    this.label,
+    this.valueLabel,
+    this.height = 10,
+    super.key,
+  });
+
+  final double value;
+  final String? label;
+  final String? valueLabel;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final percent = (value.clamp(0.0, 1.0) * 100).round();
+    return Semantics(
+      label: label,
+      value: valueLabel ?? '$percent percent',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (label != null || valueLabel != null) ...[
+            Row(
+              children: [
+                if (label != null)
+                  Expanded(child: Text(label!, style: GameText.caption(p))),
+                if (valueLabel != null)
+                  Text(
+                    valueLabel!,
+                    style: GameText.numeric(GameText.label(p)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+          GameBar(value: value, height: height),
+        ],
+      ),
+    );
+  }
+}
+
+/// A compact value-over-label tile for results and profile summaries.
+class StatTile extends StatelessWidget {
+  const StatTile({
+    required this.value,
+    required this.label,
+    this.asset,
+    this.icon,
+    this.highlight = false,
+    super.key,
+  });
+
+  final String value;
+  final String label;
+  final SemanticAsset? asset;
+  final IconData? icon;
+
+  /// Marks a new best or other notable value with the route colour.
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      label: '$label, $value',
+      excludeSemantics: true,
+      child: GameCard(
+        selected: highlight,
+        padding: const EdgeInsets.symmetric(
+          horizontal: GameTokens.spaceSm,
+          vertical: GameTokens.spaceSm,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (asset != null)
+              SemanticAssetImage(asset!, size: 28)
+            else if (icon != null)
+              Icon(icon, size: 24, color: p.route),
+            if (asset != null || icon != null)
+              const SizedBox(height: GameTokens.space2xs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: GameText.numeric(GameText.title(p)),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GameText.caption(p),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Achievement banner
+// ---------------------------------------------------------------------------
+
+/// One achievement row: category art, title, description, coin reward and
+/// either a progress bar (locked) or a check (unlocked). Pass
+/// [semanticAssetForAchievement] for [asset].
+class AchievementBanner extends StatelessWidget {
+  const AchievementBanner({
+    required this.title,
+    required this.description,
+    required this.asset,
+    required this.coins,
+    this.unlocked = false,
+    this.progress,
+    this.progressLabel,
+    this.onTap,
+    super.key,
+  });
+
+  final String title;
+  final String description;
+  final SemanticAsset asset;
+  final int coins;
+  final bool unlocked;
+
+  /// 0 to 1 while locked. Omit when the achievement has no partial state.
+  final double? progress;
+  final String? progressLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final status = unlocked ? 'Unlocked' : 'Locked';
+    return GameCard(
+      onTap: onTap,
+      selected: unlocked,
+      semanticLabel: '$title, $status. $description. $coins coins',
+      padding: const EdgeInsets.all(GameTokens.spaceSm),
+      child: Row(
+        children: [
+          Opacity(
+            opacity: unlocked ? 1 : .55,
+            child: SemanticAssetImage(
+              asset,
+              size: 44,
+              fallback: Icon(Icons.emoji_events_rounded, color: p.route),
+            ),
+          ),
+          const SizedBox(width: GameTokens.spaceSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: GameText.heading(p)),
+                const SizedBox(height: 2),
+                Text(description, style: GameText.body(p)),
+                if (!unlocked && progress != null) ...[
+                  const SizedBox(height: GameTokens.spaceXs),
+                  GameProgressBar(
+                    value: progress!,
+                    valueLabel: progressLabel,
+                    height: 6,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: GameTokens.spaceXs),
+          if (unlocked)
+            const SemanticAssetImage(SemanticAsset.check, size: 28)
+          else
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CoinMark(size: 16),
+                const SizedBox(width: 4),
+                Text(
+                  '$coins',
+                  style: GameText.numeric(GameText.label(p)),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Results scaffold
+// ---------------------------------------------------------------------------
+
+/// Layout for end-of-round screens (level complete, Daily, Time Attack): a
+/// celebratory [hero] (stars, art), [title], optional [subtitle], a row of
+/// [stats], optional [rewards], and [actions] pinned at the bottom with the
+/// primary action first. Content scrolls; actions stay reachable.
+class ResultsScaffold extends StatelessWidget {
+  const ResultsScaffold({
+    required this.title,
+    required this.actions,
+    this.subtitle,
+    this.hero,
+    this.stats = const [],
+    this.rewards,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? hero;
+  final List<StatTile> stats;
+  final Widget? rewards;
+
+  /// Usually a [GameButton.primary] followed by a secondary or tertiary one.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: GameTokens.contentWidth),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(GameTokens.margin),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (hero != null) ...[
+                      Center(child: hero),
+                      const SizedBox(height: GameTokens.spaceMd),
+                    ],
+                    Semantics(
+                      header: true,
+                      liveRegion: true,
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: GameText.display(p),
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: GameTokens.spaceXs),
+                      Text(
+                        subtitle!,
+                        textAlign: TextAlign.center,
+                        style: GameText.body(p),
+                      ),
+                    ],
+                    if (stats.isNotEmpty) ...[
+                      const SizedBox(height: GameTokens.spaceLg),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < stats.length; i++) ...[
+                              if (i > 0) const SizedBox(width: GameTokens.gap),
+                              Expanded(child: stats[i]),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (rewards != null) ...[
+                      const SizedBox(height: GameTokens.spaceMd),
+                      rewards!,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  GameTokens.margin,
+                  GameTokens.spaceXs,
+                  GameTokens.margin,
+                  GameTokens.spaceMd,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < actions.length; i++) ...[
+                      if (i > 0) const SizedBox(height: GameTokens.spaceXs),
+                      actions[i],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Weekly calendar cell
+// ---------------------------------------------------------------------------
+
+/// [done] a played day, [frozen] a day saved by a streak freeze, [today] the
+/// day to play now, [missed] a past day without play, [upcoming] a future day.
+enum WeeklyCellState { done, frozen, today, missed, upcoming }
+
+/// One day in the weekly streak row. [weekday] is a short label such as `Mon`.
+class WeeklyCalendarCell extends StatelessWidget {
+  const WeeklyCalendarCell({
+    required this.weekday,
+    required this.state,
+    this.dayNumber,
+    super.key,
+  });
+
+  final String weekday;
+  final WeeklyCellState state;
+  final int? dayNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final (Color fill, Color ink, Color edge) = switch (state) {
+      WeeklyCellState.done => (p.route, p.onRoute, p.route),
+      WeeklyCellState.frozen => (p.quiet, p.ink, p.route),
+      WeeklyCellState.today => (p.surface, p.ink, p.route),
+      WeeklyCellState.missed => (p.quiet, p.mutedInk, p.cardEdge),
+      WeeklyCellState.upcoming => (
+        Colors.transparent,
+        p.mutedInk,
+        p.cardEdge,
+      ),
+    };
+    final status = switch (state) {
+      WeeklyCellState.done => 'played',
+      WeeklyCellState.frozen => 'saved by a freeze',
+      WeeklyCellState.today => 'today',
+      WeeklyCellState.missed => 'missed',
+      WeeklyCellState.upcoming => 'upcoming',
+    };
+    final Widget mark = switch (state) {
+      WeeklyCellState.done => Icon(Icons.check_rounded, size: 20, color: ink),
+      WeeklyCellState.frozen => const SemanticAssetImage(
+        SemanticAsset.freeze,
+        size: 22,
+      ),
+      _ => Text(
+        dayNumber == null ? '' : '$dayNumber',
+        style: GameText.numeric(
+          TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
+        ),
+      ),
+    };
+    return Semantics(
+      label: '$weekday, $status',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(weekday, style: GameText.caption(p)),
+          const SizedBox(height: GameTokens.space2xs),
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: fill,
+              border: Border.all(
+                color: edge,
+                width: state == WeeklyCellState.today ? 2.5 : 1.5,
+              ),
+            ),
+            child: mark,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Checkpoint indicator
+// ---------------------------------------------------------------------------
+
+enum CheckpointState { reached, current, upcoming }
+
+/// A numbered checkpoint dot, as shown on the board and in tutorials and
+/// progress strips. The current checkpoint is filled with the accent colour so
+/// it reads without relying on the route colour alone.
+class CheckpointIndicator extends StatelessWidget {
+  const CheckpointIndicator({
+    required this.number,
+    this.state = CheckpointState.upcoming,
+    this.size = 32,
+    super.key,
+  });
+
+  final int number;
+  final CheckpointState state;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final (Color fill, Color ink, Color edge) = switch (state) {
+      CheckpointState.reached => (p.route, p.onRoute, p.route),
+      CheckpointState.current => (p.accent, p.onAccent, p.ink),
+      CheckpointState.upcoming => (p.tile, p.ink, p.cardEdge),
+    };
+    final status = switch (state) {
+      CheckpointState.reached => 'reached',
+      CheckpointState.current => 'next',
+      CheckpointState.upcoming => 'not reached',
+    };
+    return Semantics(
+      label: 'Checkpoint $number, $status',
+      excludeSemantics: true,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: fill,
+          border: Border.all(
+            color: edge,
+            width: state == CheckpointState.current ? 2.5 : 1.5,
+          ),
+        ),
+        child: Text(
+          '$number',
+          style: GameText.numeric(
+            TextStyle(
+              color: ink,
+              fontSize: size * .44,
+              fontWeight: FontWeight.w800,
+              height: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Empty, loading and error states
+// ---------------------------------------------------------------------------
+
+enum _PanelKind { empty, loading, error }
+
+/// Centered panel for the three non-content states of a screen or section.
+/// Use [GameStatePanel.empty] when there is nothing to show yet,
+/// [GameStatePanel.loading] while data is on its way, and
+/// [GameStatePanel.error] when something failed and the player can retry.
+class GameStatePanel extends StatelessWidget {
+  const GameStatePanel.empty({
+    required this.title,
+    this.message,
+    this.asset,
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  }) : _kind = _PanelKind.empty;
+
+  const GameStatePanel.loading({this.title = 'Loading', super.key})
+    : message = null,
+      asset = null,
+      actionLabel = null,
+      onAction = null,
+      _kind = _PanelKind.loading;
+
+  const GameStatePanel.error({
+    required this.title,
+    this.message,
+    this.actionLabel = 'Try again',
+    this.onAction,
+    super.key,
+  }) : asset = null,
+       _kind = _PanelKind.error;
+
+  final String title;
+  final String? message;
+  final SemanticAsset? asset;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final _PanelKind _kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final Widget lead = switch (_kind) {
+      _PanelKind.loading => SizedBox.square(
+        dimension: 36,
+        child: CircularProgressIndicator(strokeWidth: 3.5, color: p.route),
+      ),
+      _PanelKind.error => Icon(
+        Icons.error_outline_rounded,
+        size: 48,
+        color: p.rejection,
+      ),
+      _PanelKind.empty =>
+        asset == null
+            ? Icon(Icons.inbox_rounded, size: 48, color: p.mutedInk)
+            : SemanticAssetImage(
+                asset!,
+                size: 72,
+                fallback: Icon(Icons.inbox_rounded, size: 48, color: p.mutedInk),
+              ),
+    };
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(GameTokens.spaceLg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Semantics(
+            container: true,
+            liveRegion: _kind != _PanelKind.empty,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                lead,
+                const SizedBox(height: GameTokens.spaceMd),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: GameText.heading(p),
+                ),
+                if (message != null) ...[
+                  const SizedBox(height: GameTokens.space2xs),
+                  Text(
+                    message!,
+                    textAlign: TextAlign.center,
+                    style: GameText.body(p),
+                  ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: GameTokens.spaceMd),
+                  GameButton(
+                    label: actionLabel!,
+                    onPressed: onAction,
+                    variant: _kind == _PanelKind.error
+                        ? GameButtonVariant.primary
+                        : GameButtonVariant.secondary,
+                    expand: false,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Standard dialog
+// ---------------------------------------------------------------------------
+
+/// The standard confirmation dialog: [GameDialog] with a primary confirm
+/// button and a tertiary cancel. Resolves to true when confirmed, false when
+/// cancelled and false when dismissed. Omit [cancelLabel] for an
+/// acknowledgement-only dialog.
+Future<bool> showStandardDialog(
+  BuildContext context, {
+  required String title,
+  required String confirmLabel,
+  String? body,
+  String? cancelLabel = 'Cancel',
+  Widget? art,
+  Widget? content,
+  bool barrierDismissible = true,
+}) async {
+  final result = await showGameDialog<bool>(
+    context,
+    barrierDismissible: barrierDismissible,
+    builder: (dialogContext) => GameDialog(
+      art: art,
+      title: title,
+      body: body,
+      actions: [
+        if (cancelLabel != null)
+          GameButton(
+            label: cancelLabel,
+            variant: GameButtonVariant.tertiary,
+            expand: false,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+        GameButton(
+          label: confirmLabel,
+          expand: false,
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+      ],
+      child: content,
+    ),
+  );
+  return result ?? false;
+}

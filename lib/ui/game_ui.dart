@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +34,69 @@ abstract final class GameTokens {
   static const double minTouch = 48;
   static const Duration quick = Duration(milliseconds: 160);
   static const Duration reveal = Duration(milliseconds: 320);
+
+  /// Spacing scale. Use these instead of ad-hoc numbers.
+  static const double space2xs = 4;
+  static const double spaceXs = 8;
+  static const double spaceSm = 12;
+  static const double spaceMd = 16;
+  static const double spaceLg = 24;
+  static const double spaceXl = 32;
+
+  /// Corner radii: chips and small tiles, cards, dialogs and sheets.
+  static const double smallRadius = 12;
+  static const double dialogRadius = 26;
+
+  /// Height of a full-width action button.
+  static const double buttonHeight = 52;
+
+  /// Maximum readable width of page content on large screens.
+  static const double contentWidth = 560;
+}
+
+/// Typography scale. Bricolage Grotesque is the only family; sizes are the
+/// base sizes before the user's text scale. Numbers that change or line up in
+/// columns use tabular figures so they do not jitter.
+abstract final class GameText {
+  static const _tabular = [ui.FontFeature.tabularFigures()];
+
+  static TextStyle display(BoardPalette p) => TextStyle(
+    color: p.ink,
+    fontSize: 34,
+    fontWeight: FontWeight.w800,
+    height: 1.05,
+    letterSpacing: -.5,
+  );
+  static TextStyle title(BoardPalette p) => TextStyle(
+    color: p.ink,
+    fontSize: 22,
+    fontWeight: FontWeight.w800,
+    height: 1.15,
+  );
+  static TextStyle heading(BoardPalette p) => TextStyle(
+    color: p.ink,
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+  static TextStyle body(BoardPalette p) =>
+      TextStyle(color: p.mutedInk, fontSize: 15, height: 1.3);
+  static TextStyle label(BoardPalette p) => TextStyle(
+    color: p.ink,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    height: 1.1,
+  );
+  static TextStyle caption(BoardPalette p) => TextStyle(
+    color: p.mutedInk,
+    fontSize: 12.5,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
+  );
+
+  /// Adds tabular figures to any style, for balances, timers and counters.
+  static TextStyle numeric(TextStyle style) =>
+      style.copyWith(fontFeatures: _tabular);
 }
 
 /// Resolves the equipped [BoardPalette] from the ambient theme. Every screen
@@ -232,11 +296,13 @@ class PricePill extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             '$price',
-            style: TextStyle(
-              color: ink,
-              fontWeight: FontWeight.w800,
-              fontSize: 15,
-              height: 1,
+            style: GameText.numeric(
+              TextStyle(
+                color: ink,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                height: 1,
+              ),
             ),
           ),
         ],
@@ -579,12 +645,14 @@ class RewardAmount extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             '${plus ? '+' : ''}$amount',
-            style: TextStyle(
-              color: p.ink,
-              fontSize: size * .95,
-              fontWeight: FontWeight.w800,
-              height: 1,
-              letterSpacing: -.5,
+            style: GameText.numeric(
+              TextStyle(
+                color: p.ink,
+                fontSize: size * .95,
+                fontWeight: FontWeight.w800,
+                height: 1,
+                letterSpacing: -.5,
+              ),
             ),
           ),
         ],
@@ -631,11 +699,13 @@ class BalanceChip extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     '$coins',
-                    style: TextStyle(
-                      color: p.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      height: 1,
+                    style: GameText.numeric(
+                      TextStyle(
+                        color: p.ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        height: 1,
+                      ),
                     ),
                   ),
                 ],

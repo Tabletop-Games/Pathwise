@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../logic/mechanic_tutorials.dart';
+import '../../model/economy.dart';
 import '../../model/path_tips.dart';
 import '../../model/progression.dart';
 import '../../model/user_preferences.dart';
@@ -78,6 +80,183 @@ String boostAssetPath(Boost boost) => switch (boost) {
   Boost.tripleFifteen => 'assets/art/ui/boost_3x.webp',
   Boost.quadrupleTen => 'assets/art/ui/boost_4x.webp',
 };
+
+/// The single transparent 1x1 image shared by every semantic asset that does
+/// not have dedicated artwork yet. It renders nothing and can never be broken.
+const transparentPlaceholderPath = 'assets/placeholders/transparent.png';
+
+/// Stable semantic IDs for illustrations. Screens ask for the meaning
+/// ("streak flame", "freeze", "research: coin magnet"), never for a file, so
+/// new artwork replaces a [path] here without touching any screen. An ID whose
+/// path is [transparentPlaceholderPath] has no dedicated art yet; show it with
+/// `SemanticAssetImage` and a `fallback` so the slot is never blank or broken.
+enum SemanticAsset {
+  // Streaks and daily play. The flame is the streak; momentum is a distinct
+  // reward and must not reuse it.
+  streakFlame('assets/art/ui/flame.webp'),
+  momentum(transparentPlaceholderPath),
+  freeze('assets/art/ui/freeze.webp'),
+  dailyChallenge('assets/art/ui/daily.webp'),
+  timeAttack('assets/art/ui/timer.webp'),
+
+  // Rewards and supplies.
+  fortuneWheel('assets/art/ui/wheel_ticket.webp'),
+  supplyCrate('assets/art/resources/crate.webp'),
+  treasureClosed('assets/art/resources/chest_closed.webp'),
+  treasureOpen('assets/art/resources/chest_open.webp'),
+  hint('assets/art/resources/hint.webp'),
+  coin('assets/art/resources/coin.webp'),
+  videoReward('assets/art/ui/video_reward.webp'),
+  mysteryDiscovery('assets/art/ui/gift.webp'),
+
+  // Achievement categories (see [semanticAssetForAchievement]).
+  achievementProgress('assets/art/ui/compass.webp'),
+  achievementStreak('assets/art/ui/flame.webp'),
+  achievementSkill('assets/art/ui/check.webp'),
+  achievementCollection('assets/art/ui/themes_forever.webp'),
+  achievementTime('assets/art/ui/timer.webp'),
+  achievementResearch('assets/art/ui/research.webp'),
+  achievementSupply('assets/art/resources/crate.webp'),
+  achievementTrophy('assets/art/ui/trophy.webp'),
+
+  // One ID per research item (see [semanticAssetForResearch]).
+  researchMagnet('assets/art/ui/research.webp'),
+  researchGolden('assets/art/ui/research.webp'),
+  researchFortune('assets/art/ui/research.webp'),
+  researchMastery('assets/art/ui/research.webp'),
+  researchHunter('assets/art/ui/research.webp'),
+  researchCollector('assets/art/ui/research.webp'),
+  researchEfficiency('assets/art/ui/research.webp'),
+  researchSavings('assets/art/ui/research.webp'),
+  researchMomentum('assets/art/ui/research.webp'),
+  researchSpecialist('assets/art/ui/research.webp'),
+  researchTuning('assets/art/ui/research.webp'),
+  researchProcurement('assets/art/ui/research.webp'),
+  researchScout('assets/art/ui/research.webp'),
+
+  // One ID per boost (see [semanticAssetForBoost]).
+  boostQuickCharge('assets/art/ui/boost_2x_fast.webp'),
+  boostEndurance('assets/art/ui/boost_2x_long.webp'),
+  boostPowerSurge('assets/art/ui/boost_3x.webp'),
+  boostRoyalRush('assets/art/ui/boost_4x.webp'),
+  boostGeneric('assets/art/ui/boost.webp'),
+
+  // Store. One ID per coin pack, in ascending size.
+  coinPackStarter('assets/art/resources/coin_stack_1.webp'),
+  coinPackBronze('assets/art/resources/coin_stack_2.webp'),
+  coinPackSilver('assets/art/resources/coin_stack_3.webp'),
+  coinPackGold('assets/art/resources/coin_stack_4.webp'),
+  coinPackDiamond('assets/art/resources/coin_stack_5.webp'),
+  premium('assets/art/ui/premium.webp'),
+  themesForever('assets/art/ui/themes_forever.webp'),
+  removeAds('assets/art/ui/remove_ads.webp'),
+  store('assets/art/ui/store.webp'),
+
+  // Board mechanic emblems (see [semanticAssetForMechanic]). No dedicated art
+  // yet: pair with a vector fallback.
+  mechanicWalls(transparentPlaceholderPath),
+  mechanicIce(transparentPlaceholderPath),
+  mechanicGate(transparentPlaceholderPath),
+  mechanicPortal(transparentPlaceholderPath),
+
+  // Misc.
+  lock('assets/art/ui/lock.webp'),
+  check('assets/art/ui/check.webp');
+
+  const SemanticAsset(this.path);
+
+  final String path;
+
+  /// True when the ID has no dedicated artwork and renders as nothing.
+  bool get isPlaceholder => path == transparentPlaceholderPath;
+}
+
+SemanticAsset semanticAssetForResearch(Research research) =>
+    switch (research) {
+      Research.magnet => SemanticAsset.researchMagnet,
+      Research.golden => SemanticAsset.researchGolden,
+      Research.fortune => SemanticAsset.researchFortune,
+      Research.mastery => SemanticAsset.researchMastery,
+      Research.hunter => SemanticAsset.researchHunter,
+      Research.collector => SemanticAsset.researchCollector,
+      Research.efficiency => SemanticAsset.researchEfficiency,
+      Research.savings => SemanticAsset.researchSavings,
+      Research.momentum => SemanticAsset.researchMomentum,
+      Research.specialist => SemanticAsset.researchSpecialist,
+      Research.tuning => SemanticAsset.researchTuning,
+      Research.procurement => SemanticAsset.researchProcurement,
+      Research.scout => SemanticAsset.researchScout,
+    };
+
+SemanticAsset semanticAssetForBoost(Boost boost) => switch (boost) {
+  Boost.doubleTen => SemanticAsset.boostQuickCharge,
+  Boost.doubleSixty => SemanticAsset.boostEndurance,
+  Boost.tripleFifteen => SemanticAsset.boostPowerSurge,
+  Boost.quadrupleTen => SemanticAsset.boostRoyalRush,
+};
+
+SemanticAsset semanticAssetForMechanic(MechanicTutorial mechanic) =>
+    switch (mechanic) {
+      MechanicTutorial.walls => SemanticAsset.mechanicWalls,
+      MechanicTutorial.ice => SemanticAsset.mechanicIce,
+      MechanicTutorial.gate => SemanticAsset.mechanicGate,
+      MechanicTutorial.portal => SemanticAsset.mechanicPortal,
+    };
+
+/// Coin pack product ID to its artwork. Unknown IDs get the plain coin.
+SemanticAsset semanticAssetForCoinPack(String productId) => switch (productId) {
+  'pathwise_coins_500' => SemanticAsset.coinPackStarter,
+  'pathwise_coins_1250' => SemanticAsset.coinPackBronze,
+  'pathwise_coins_3000' => SemanticAsset.coinPackSilver,
+  'pathwise_coins_7500' => SemanticAsset.coinPackGold,
+  'pathwise_coins_18000' => SemanticAsset.coinPackDiamond,
+  _ => SemanticAsset.coin,
+};
+
+/// Achievement categories group the 14 achievements for display.
+enum AchievementCategory {
+  progress('Progress'),
+  streak('Streaks'),
+  skill('Skill'),
+  collection('Collection'),
+  time('Time Attack'),
+  research('Research'),
+  supply('Supplies');
+
+  const AchievementCategory(this.label);
+  final String label;
+
+  SemanticAsset get asset => switch (this) {
+    progress => SemanticAsset.achievementProgress,
+    streak => SemanticAsset.achievementStreak,
+    skill => SemanticAsset.achievementSkill,
+    collection => SemanticAsset.achievementCollection,
+    time => SemanticAsset.achievementTime,
+    research => SemanticAsset.achievementResearch,
+    supply => SemanticAsset.achievementSupply,
+  };
+}
+
+AchievementCategory achievementCategory(Achievement achievement) =>
+    switch (achievement) {
+      Achievement.trailhead ||
+      Achievement.trailblazer ||
+      Achievement.pathfinder ||
+      Achievement.twentyFive ||
+      Achievement.hundred ||
+      Achievement.fiveHundred ||
+      Achievement.thousand => AchievementCategory.progress,
+      Achievement.dailyHabit ||
+      Achievement.weeklyRitual => AchievementCategory.streak,
+      Achievement.unaided => AchievementCategory.skill,
+      Achievement.collector => AchievementCategory.collection,
+      Achievement.timeTrial => AchievementCategory.time,
+      Achievement.researcher => AchievementCategory.research,
+      Achievement.legendaryCrate => AchievementCategory.supply,
+    };
+
+SemanticAsset semanticAssetForAchievement(Achievement achievement) =>
+    achievementCategory(achievement).asset;
 
 /// Normalized visible vertical bounds `(top, bottom)` inside each 192x192 tip
 /// PNG (excluding transparent padding) so bottom-to-top discovery reveals map
