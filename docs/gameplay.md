@@ -34,7 +34,7 @@ Mechanic tiles are never checkpoints and never overlap. The solver, the logic en
 | Mode | Description |
 | --- | --- |
 | **Campaign** | A campaign of up to a million certified levels, produced ahead of time ([catalogue production](catalogue-production.md)). The first 10,000 ship with the app; the rest arrive as downloads of 10,000 levels, fetched in the background before you reach them and kept for good. Offline you can play every level you have; reaching one that has not been downloaded says that the next levels need a connection, and the other modes keep working. A level is the same board for every player, on every device and after a reinstall. Levels 1–20 are open boards that teach checkpoint order. Walls arrive at level 21, ice at 61, gates at 101 and portals at 141. Each starts alone on a small guided board and is practised alone for nine levels. From level 181 mechanics combine. Difficulty rises, then holds in waves, with an easier board in every block of ten, and boards range from 4×4 to 7×7. Structure matters more than size: small boards can be hard. |
-| **Daily Challenge** | Three deterministic boards for the device's local calendar day: a 4×4 and a 5×5 warm-up, then a 6×6 board whose theme changes with the day (corridors, chambers, ice, a key and gate, a portal, a bottleneck, or walls with ice). |
+| **Daily Challenge** | Three deterministic boards for the device's local calendar day: a 4×4 and a 5×5 warm-up, then a 6×6 board whose theme changes with the day (corridors, chambers, ice, a key and gate, a portal, a bottleneck, or walls with ice). The timer carries the accumulated playing time into each stage. |
 | **Time Attack** | Solve as many boards as possible in 1, 3 or 5 minutes, growing from 4×4 to 7×7 with a stable seed per run. The next board is prepared while the current one is played, and any time the player still waits for a board is given back to the run and to that board's solve time. Deadlines use Android elapsed time and boot identity, so changing the wall clock does not extend a run. Stop and Restart discard the active run. Best scores are kept per duration. |
 
 Time Attack stays quick to read: open boards and a few simple walls, with no ice, gates or portals.
@@ -48,7 +48,7 @@ Time Attack stays quick to read: open boards and a few simple walls, with no ice
 
 ## Journey and rewards
 
-The home screen opens Achievements, where players can claim earned rewards and see remaining milestones sorted by completion percentage. Owned themes and tips can be equipped from the Store.
+The home screen opens Achievements, where players can claim earned rewards and see remaining milestones sorted by completion percentage. Long-term milestones include campaign, three-star, hint-free, first-try, Daily and collectible tip goals. Owned themes and tips can be equipped from the Store.
 
 - Journey shows the campaign bottom to top as a lazy path of isometric platforms. It opens at the current level, supports jumping to a level or chapter, and opens a replay from any completed platform. Chapters are 25 levels.
 - **Chapter treasure.** Clearing all 25 levels of a chapter makes its treasure claimable from the level results or Journey. The results screen opens a claim popup, and dismissed rewards remain available in Journey. Return to Levels opens Journey. Claiming is local and ad-free and grants 25 coins and one hint exactly once (one ledger entry and the hint in the same save).
@@ -57,7 +57,9 @@ The home screen opens Achievements, where players can claim earned rewards and s
 
 ## Daily streak
 
-A qualifying clear (a campaign or Daily puzzle, or at least two Time Attack solves) extends the daily streak. Streak Freezes (maximum two) preserve continuity over a missed day without increasing the count. Milestone and weekly coin rewards are listed in [economy.md](economy.md).
+Completing today’s Daily Challenge for the first time extends the daily streak. Campaign and Time Attack do not extend it. Streak Freezes (maximum two) automatically preserve continuity over a missed day without increasing the count. Without a freeze, a missed day can be recovered until the end of the second day after it. The player must finish every Daily in order from the missed day through today. A freeze purchased during recovery can protect a later missed day and extends the recovery deadline by one day. Already missed days still need to be completed. Partial recovery never restores the streak. Recovered past days restore continuity without increasing its count; only today adds one day. Missed Daily challenges completed during recovery grant no completion reward; today’s challenge pays normally. After the deadline, the streak resets. Daily coin rewards increase after each five completed streak days, as described in [economy.md](economy.md).
+
+Daily results show a streak celebration, the last seven days of recorded completions and freezes, the run time and the saved best for that Daily. Replays start at the first Daily checkpoint and can improve the best without advancing the streak or repeating first-clear rewards. The reward breakdown appears once the completion save succeeds.
 
 ## Hints
 

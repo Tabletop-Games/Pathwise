@@ -46,6 +46,7 @@ class AppModel extends ChangeNotifier
     CatalogueSync? catalogueSync,
     BootTime? Function()? bootTime,
     this.debugTools = false,
+    this.debugLevelAccess = false,
     this.connectivity,
     this.onPersisted,
     SoundService? sound,
@@ -391,7 +392,6 @@ class AppModel extends ChangeNotifier
         run.coins = run.reward;
       }
       attackHistory.add(run);
-      if (run.clears.length >= 2) _qualifyStreak();
       _celebrateAchievements(previous);
       final beforeAchievements = coinBalance;
       _awardAchievements();
@@ -759,6 +759,7 @@ class AppModel extends ChangeNotifier
   }
 
   final bool debugTools;
+  final bool debugLevelAccess;
   bool get developerMode => kDebugMode && debugTools;
   final GameStateStorage storage;
   final DateTime Function() _wallClock;
@@ -860,6 +861,8 @@ class AppModel extends ChangeNotifier
         tip.price <= 0)
       return false;
     _tipMutation = true;
+    final walletBefore = _wallet.snapshot();
+    final equippedBefore = _equippedTip;
     try {
       if (!_wallet.add(
         'tip/${tip.name}',
@@ -869,9 +872,16 @@ class AppModel extends ChangeNotifier
       ))
         return false;
       _ownedTips.add(tip);
+      _equippedTip = tip;
+      if (!await flush()) {
+        _wallet.restore(walletBefore);
+        _ownedTips.remove(tip);
+        _equippedTip = equippedBefore;
+        return false;
+      }
       feedback(HapticEvent.cosmetic, SoundEvent.cosmetic);
       notifyListeners();
-      return await flush();
+      return true;
     } finally {
       _tipMutation = false;
     }
@@ -1240,12 +1250,33 @@ class AppModel extends ChangeNotifier
 
   PuzzleId dailyCurrent(String day) {
     final last = PuzzleId.daily(day);
-    if (result(last) != null || hasAttempt(last)) return last;
+    if (hasAttempt(last)) return last;
     for (var index = 1; index < dailyCheckpointCount; index++) {
       final id = PuzzleId.dailyCheckpoint(day, index);
       if (!_dailyCheckpoints.containsKey(id.key)) return id;
     }
     return last;
+  }
+
+  /// Displays a running Daily total while preserving per-stage saved times.
+  Duration displayElapsed(Duration stageTime) {
+    final id = activeId;
+    if (id == null || id.mode != PlayMode.daily) return stageTime;
+    if (id.checkpoint == null && complete && !completedThisVisit) {
+      return stageTime;
+    }
+    final previousStages = id.checkpoint ?? dailyCheckpointCount;
+    var milliseconds = stageTime.inMilliseconds;
+    for (var index = 1; index < previousStages; index++) {
+      milliseconds +=
+          _dailyCheckpoints[PuzzleId.dailyCheckpoint(
+                id.value as String,
+                index,
+              ).key]
+              ?.milliseconds ??
+          0;
+    }
+    return Duration(milliseconds: milliseconds);
   }
 
   RunResult? dailyCheckpointResult(PuzzleId id) => _dailyCheckpoints[id.key];
@@ -1294,6 +1325,7 @@ class AppModel extends ChangeNotifier
     AchievementMetric.themes: _owned
         .where((theme) => economy.themePrice(theme) > 0)
         .length,
+    AchievementMetric.tips: _ownedTips.length - 1,
     AchievementMetric.crates: progression.legendary,
   };
 
@@ -1412,7 +1444,10 @@ class AppModel extends ChangeNotifier
     zeroStar: _zeroStarClears,
   );
   bool canPlayLevel(int level) =>
-      level > 0 && (developerMode || level <= highestUnlocked);
+      level > 0 &&
+      ((kDebugMode && debugLevelAccess) ||
+          developerMode ||
+          level <= highestUnlocked);
   int get coinBalance => _wallet.balance;
   int get coinsEarned => _wallet.earned;
   int get coinsSpent => _wallet.spent;
@@ -1431,8 +1466,7 @@ class AppModel extends ChangeNotifier
         }
         return tx;
       }).toList();
-  bool ownsTheme(PathwiseTheme theme) =>
-      developerMode || hasThemePass || _owned.contains(theme);
+  bool ownsTheme(PathwiseTheme theme) => hasThemePass || _owned.contains(theme);
   int get ownedThemes =>
       hasThemePass ? PathwiseTheme.values.length : _owned.length;
   bool get hasThemePass => _themePass || _premium;
@@ -1448,24 +1482,51 @@ class AppModel extends ChangeNotifier
   static int? _levelFromKey(String id) =>
       id.startsWith('levels/') ? int.tryParse(id.substring(7)) : null;
 
-  bool unlockTheme(PathwiseTheme theme) {
-    if (ownsTheme(theme) || storageError) return false;
-    if (!_wallet.add(
-      'theme/${theme.name}',
-      'Unlocked ${theme.label}',
-      -economy.themePrice(theme),
-      _today(),
-    ))
+  bool _themeMutation = false;
+
+  Future<bool> unlockTheme(PathwiseTheme theme) async {
+    if (_themeMutation || _disposed || ownsTheme(theme) || storageError) {
       return false;
-    _owned.add(theme);
-    achievementRevision++;
-    activity.event(EconomyEvent.themeBought, coinBalance);
-    _prefs.theme = theme;
-    _awardAchievements();
-    feedback(HapticEvent.cosmetic, SoundEvent.cosmetic);
-    unawaited(flush());
-    notifyListeners();
-    return true;
+    }
+    _themeMutation = true;
+    final walletBefore = _wallet.snapshot();
+    final themeBefore = _prefs.theme;
+    final revisionBefore = achievementRevision;
+    final countsBefore = Map<String, int>.of(activity.counts);
+    final balancesBefore = Map<String, int>.of(activity.balances);
+    try {
+      if (!_wallet.add(
+        'theme/${theme.name}',
+        'Unlocked ${theme.label}',
+        -economy.themePrice(theme),
+        _today(),
+      )) {
+        return false;
+      }
+      _owned.add(theme);
+      achievementRevision++;
+      activity.event(EconomyEvent.themeBought, coinBalance);
+      _prefs.theme = theme;
+      _awardAchievements();
+      if (!await flush()) {
+        _wallet.restore(walletBefore);
+        _owned.remove(theme);
+        _prefs.theme = themeBefore;
+        achievementRevision = revisionBefore;
+        activity.counts
+          ..clear()
+          ..addAll(countsBefore);
+        activity.balances
+          ..clear()
+          ..addAll(balancesBefore);
+        return false;
+      }
+      feedback(HapticEvent.cosmetic, SoundEvent.cosmetic);
+      if (!_disposed) notifyListeners();
+      return true;
+    } finally {
+      _themeMutation = false;
+    }
   }
 
   late final EconomyActivity activity;
@@ -1689,8 +1750,8 @@ class AppModel extends ChangeNotifier
       Achievement.trailhead: levelsSolved >= 1,
       Achievement.trailblazer: levelsSolved >= 12,
       Achievement.pathfinder: levelsSolved >= 50,
-      Achievement.dailyHabit: longestStreak >= 3,
-      Achievement.weeklyRitual: longestStreak >= 7,
+      Achievement.dailyHabit: streak.longest >= 3,
+      Achievement.weeklyRitual: streak.longest >= 7,
       Achievement.unaided: unassisted >= 10,
       Achievement.collector: ownedThemes >= 6,
       Achievement.timeTrial: attackHighest >= 3,
@@ -1736,36 +1797,22 @@ class AppModel extends ChangeNotifier
   String get todayKey => dayKey(_today());
 
   int? recentStreakDay;
+  int? dailyRunMilliseconds;
+  bool dailyImprovedBest = false;
+  bool dailyRewardsSaved = false;
+  int dailyStreakCoins = 0;
+  int dailyStreakHints = 0;
 
   void _qualifyStreak() {
-    final day = todayKey;
-    if (!streak.qualify(day)) return;
-    final count = streak.count;
-    recentStreakDay = count;
-    if (EconomyRules.milestones[count] case final reward?) {
-      if (_wallet.add(
-        'play-streak/${streak.first}/$count',
-        '$count-day streak',
-        reward.coins,
-        _today(),
-      )) {
-        _hintBalance += reward.hints;
-      }
-    }
-    if (count % economy.streakInterval == 0) {
-      _wallet.add(
-        'play-streak-week/$day',
-        '$count-day streak bonus',
-        economy.streakBonus + progression.effect(Research.specialist),
-        _today(),
-      );
-    }
+    if (streak.qualify(todayKey)) recentStreakDay = streak.count;
   }
+
+  String? get dailyRecoveryDate => streak.recoveryNext(todayKey);
 
   Future<bool> buyFreeze() async {
     if (_disposed || storageError) return false;
-    final before = streak.checkedThrough;
     streak.reconcile(todayKey);
+    final streakSnap = streak.toJson();
     final walletSnap = _wallet.snapshot();
     if (streak.freezes >= economy.maxFreezes ||
         !_wallet.add(
@@ -1774,10 +1821,8 @@ class AppModel extends ChangeNotifier
           -economy.freezePrice,
           _today(),
         )) {
-      if (before != streak.checkedThrough) {
-        notifyListeners();
-        await flush();
-      }
+      notifyListeners();
+      await flush();
       return false;
     }
     _freezeSerial++;
@@ -1785,7 +1830,7 @@ class AppModel extends ChangeNotifier
     if (!await flush()) {
       _wallet.restore(walletSnap);
       _freezeSerial--;
-      streak.freezes--;
+      streak.freezes = streakSnap['freezes'] as int;
       return false;
     }
     if (!_disposed) notifyListeners();
@@ -1827,6 +1872,16 @@ class AppModel extends ChangeNotifier
     }
   }
 
+  Future<void> replayDaily(String day) async {
+    for (var index = 1; index < dailyCheckpointCount; index++) {
+      final key = PuzzleId.dailyCheckpoint(day, index).key;
+      _dailyCheckpoints.remove(key);
+      _attempts.remove(key);
+    }
+    _attempts.remove(PuzzleId.daily(day).key);
+    await open(PuzzleId.dailyCheckpoint(day, 1), replay: true);
+  }
+
   Future<void> open(PuzzleId id, {bool replay = false}) async {
     if (id.mode == PlayMode.levels && !canPlayLevel(id.level)) return;
     if (_inPlay) _leave();
@@ -1851,6 +1906,11 @@ class AppModel extends ChangeNotifier
     firstCampaignClear = false;
     selectedMultiplier = null;
     recentStreakDay = null;
+    dailyRunMilliseconds = null;
+    dailyImprovedBest = false;
+    dailyRewardsSaved = false;
+    dailyStreakCoins = 0;
+    dailyStreakHints = 0;
     recentAchievements = const [];
     newBest = false;
     completedThisVisit = false;
@@ -2112,6 +2172,10 @@ class AppModel extends ChangeNotifier
         return;
       }
       final previousAchievements = achievementCounters;
+      final recoveringMissedDay =
+          id.mode == PlayMode.daily &&
+          id.value != todayKey &&
+          streak.recoveryStart != null;
       final previous = result(id);
       final stages = id.mode == PlayMode.daily
           ? _completedDailyCheckpoints(id.value as String)
@@ -2126,6 +2190,10 @@ class AppModel extends ChangeNotifier
       );
       final improved = previous == null || time < previous.milliseconds;
       newBest = improved;
+      if (id.mode == PlayMode.daily) {
+        dailyRunMilliseconds = time;
+        dailyImprovedBest = previous != null && improved;
+      }
       completedThisVisit = true;
       final coinsBefore = coinBalance;
       _results[id.key] = (
@@ -2185,26 +2253,95 @@ class AppModel extends ChangeNotifier
                 fortuneBonus: progression.effect(Research.fortune),
                 goldenBonus: goldenBonus,
               );
-        _wallet.add(
-          'clear/${id.key}',
-          'Completed ${id.title}',
-          coinsEarned,
-          _today(),
-        );
+        if (!recoveringMissedDay) {
+          _wallet.add(
+            'clear/${id.key}',
+            'Completed ${id.title}',
+            coinsEarned,
+            _today(),
+          );
+        }
         completionCoins = coinBalance - coinsBefore;
         if (id.mode == PlayMode.daily) {
           _achievements.daily(id.value as String, _bootTime());
           _updateLongestStreak();
         }
-        _qualifyStreak();
       }
-      _awardAchievements();
+      if (id.mode == PlayMode.daily) {
+        final day = id.value as String;
+        final recoveryDay = streak.recoveryNext(todayKey);
+        if (recoveryDay == day) {
+          final recovered = streak.completeRecovery(day, todayKey);
+          if (recovered.isNotEmpty && previous == null) {
+            recentStreakDay = streak.count;
+            if (streak.count % 7 == 0) {
+              final specialist = progression.effect(Research.specialist);
+              if (specialist > 0 &&
+                  _wallet.add(
+                    'daily-specialist/$day',
+                    'Daily Specialist',
+                    specialist,
+                    _today(),
+                  )) {
+                dailyStreakCoins += specialist;
+              }
+            }
+            final extra = economy.dailyStreakReward(streak.count) - 10;
+            if (extra > 0 &&
+                _wallet.add(
+                  'daily-streak-reward/$day',
+                  'Daily streak reward',
+                  extra,
+                  _today(),
+                )) {
+              dailyStreakCoins += extra;
+            }
+          }
+        } else if (previous == null && day == todayKey && recoveryDay == null) {
+          _qualifyStreak();
+          if (recentStreakDay != null) {
+            if (streak.count % 7 == 0) {
+              final specialist = progression.effect(Research.specialist);
+              if (specialist > 0 &&
+                  _wallet.add(
+                    'daily-specialist/$day',
+                    'Daily Specialist',
+                    specialist,
+                    _today(),
+                  )) {
+                dailyStreakCoins += specialist;
+              }
+            }
+            final extra = economy.dailyStreakReward(streak.count) - 10;
+            if (extra > 0 &&
+                _wallet.add(
+                  'daily-streak-reward/$day',
+                  'Daily streak reward',
+                  extra,
+                  _today(),
+                )) {
+              dailyStreakCoins += extra;
+            }
+          }
+        }
+      }
+      if (!recoveringMissedDay) _awardAchievements();
       lastReward = coinBalance - coinsBefore;
-      _celebrateAchievements(previousAchievements);
+      if (!recoveringMissedDay) _celebrateAchievements(previousAchievements);
       _attempts.remove(id.key);
       _prefs.notifications.recordActivity(_wallClock().millisecondsSinceEpoch);
       feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
-      unawaited(flush());
+      final saved = flush();
+      if (id.mode == PlayMode.daily) {
+        unawaited(
+          saved.then((ok) {
+            if (_disposed || activeId != id || dailyRunMilliseconds != time)
+              return;
+            dailyRewardsSaved = ok;
+            notifyListeners();
+          }),
+        );
+      }
     } else if (!fromHint) {
       _emitMoveFeedback(
         edit: edit,
@@ -2283,7 +2420,6 @@ class AppModel extends ChangeNotifier
       ),
       _today(),
     );
-    _qualifyStreak();
     _awardAchievements();
     lastReward = coinBalance - coinsBefore;
     _celebrateAchievements(previousAchievements);
@@ -2331,9 +2467,9 @@ class AppModel extends ChangeNotifier
   }
 
   void refreshDate() {
-    final before = streak.checkedThrough;
+    final before = jsonEncode(streak.toJson());
     streak.reconcile(todayKey);
-    if (before != streak.checkedThrough) unawaited(flush());
+    if (before != jsonEncode(streak.toJson())) unawaited(flush());
     notifyListeners();
   }
 

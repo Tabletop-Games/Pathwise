@@ -22,9 +22,7 @@ class StreakView extends StatelessWidget {
     final vm = StreakViewModel(model);
     final palette = BoardPalette.palettes[model.theme]!;
     final streak = model.streak;
-    final next = EconomyRules.milestones.entries
-        .where((entry) => entry.key > vm.count)
-        .firstOrNull;
+
     final today = PlayStreak.calendarDate(model.todayKey);
     final freezeFull = model.storageError || vm.freezeFull;
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -108,125 +106,56 @@ class StreakView extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (next != null) ...[
-                      const SizedBox(height: 10),
-                      GameCard(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            GameArt(ArtKind.treasure, size: 48),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Day ${next.key}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    next.key - streak.count == 1
-                                        ? '1 day to next milestone'
-                                        : '${next.key - streak.count} days to next milestone',
-                                    style: TextStyle(
-                                      color: palette.mutedInk,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  GameBar(value: streak.count / next.key),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                RewardAmount(next.value.coins, size: 22),
-                                if (next.value.hints > 0)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Semantics(
-                                      label: '${next.value.hints} hints',
-                                      excludeSemantics: true,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          GameArt(ArtKind.hint, size: 20),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '+${next.value.hints}',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
+                    if (model.dailyRecoveryDate != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          'Restore your streak by completing each missed Daily and today’s challenge',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: palette.ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ] else ...[
-                      const SizedBox(height: 10),
-                      Builder(
-                        builder: (context) {
-                          final progress =
-                              streak.count % economy.streakInterval;
-                          final daysToWeekly =
-                              economy.streakInterval - progress;
-                          return GameCard(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
+                    const SizedBox(height: 10),
+                    GameCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          const GameArt(ArtKind.coin, size: 40),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                GameArt(ArtKind.trophy, size: 48),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'Steady streak',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        daysToWeekly == 1
-                                            ? 'All milestones reached · 1 day to weekly bonus'
-                                            : 'All milestones reached · $daysToWeekly days to weekly bonus',
-                                        style: TextStyle(
-                                          color: palette.mutedInk,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      GameBar(
-                                        value:
-                                            progress / economy.streakInterval,
-                                      ),
-                                    ],
+                                Text(
+                                  'Next Daily · ${economy.dailyStreakReward(streak.count + 1)} coins',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                RewardAmount(economy.streakBonus, size: 22),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Every 5 completed days adds 5 coins',
+                                  style: TextStyle(
+                                    color: palette.mutedInk,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                GameBar(value: (streak.count % 5) / 5),
                               ],
                             ),
-                          );
-                        },
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                     const SizedBox(height: 10),
                     GameCard(
                       padding: const EdgeInsets.all(14),
@@ -356,6 +285,7 @@ class _Day extends StatelessWidget {
     final label = switch (status) {
       'played' => 'Played',
       'protected' => 'Protected by a freeze',
+      'recovered' => 'Recovered, does not add a streak day',
       _ => 'No qualifying puzzle',
     };
     return Semantics(
@@ -393,6 +323,11 @@ class _Day extends StatelessWidget {
             switch (status) {
               'played' => GameArt(ArtKind.check, size: 26),
               'protected' => GameArt(ArtKind.freeze, size: 26),
+              'recovered' => Icon(
+                Icons.restore_rounded,
+                size: 26,
+                color: palette.ink,
+              ),
               _ => Container(
                 width: 26,
                 height: 26,

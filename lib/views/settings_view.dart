@@ -459,7 +459,7 @@ class _KeyStatsGrid extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 340 ? 3 : 2;
+          final columns = constraints.maxWidth >= 540 ? 3 : 2;
           final cellWidth =
               (constraints.maxWidth - (columns - 1) * 10) / columns;
           return Wrap(
@@ -499,12 +499,12 @@ class _KeyStatsGrid extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             label,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: palette.mutedInk,
                               fontWeight: FontWeight.w600,
-                              fontSize: 12,
+                              fontSize: 14,
                             ),
                           ),
                         ],

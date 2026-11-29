@@ -19,6 +19,7 @@ import '../ui/game_art.dart';
 import '../ui/game_ui.dart';
 import '../viewmodels/home_viewmodel.dart';
 import 'campaign_journey_view.dart';
+import 'components/chapter_reward_dialog.dart';
 import 'connection_view.dart';
 import 'developer_view.dart';
 import 'fortune_view.dart';
@@ -90,10 +91,34 @@ Future<void> openPuzzle(
       !fromJourney &&
       context.mounted &&
       ModalRoute.isCurrentOf(context) == true) {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const CampaignJourneyView()),
-    );
+    await _openJourney(context);
   }
+}
+
+Future<void> _prepareJourney(BuildContext context) async {
+  final chapter = chapterFor(context.read<AppModel>().highestUnlocked);
+  await Future.wait([
+    GameAssetCache.instance.preloadJourneyChapter(chapter),
+    for (final path in const [
+      'assets/art/journey/iso_platform_completed.png',
+      'assets/art/journey/iso_platform_current.png',
+      'assets/art/journey/iso_platform_locked.png',
+    ])
+      precacheImage(ResizeImage(AssetImage(path), width: 256), context),
+    for (final path in const [
+      'assets/art/journey/prop_signpost.webp',
+      'assets/art/journey/iso_pedestal.png',
+    ])
+      precacheImage(AssetImage(path), context),
+  ]);
+}
+
+Future<void> _openJourney(BuildContext context) async {
+  await _prepareJourney(context);
+  if (!context.mounted) return;
+  await Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute(builder: (_) => const CampaignJourneyView()));
 }
 
 class MainMenuView extends StatefulWidget {
@@ -122,6 +147,7 @@ class _MainMenuViewState extends State<MainMenuView>
       _checkLaunch();
       if (!mounted) return;
       final model = context.read<AppModel>();
+      unawaited(_prepareJourney(context));
       if (!model.adFree && model.onlineReady) {
         unawaited(
           context.read<AdService>().prepare(
@@ -233,7 +259,10 @@ class _MainMenuViewState extends State<MainMenuView>
     final chapterProgress = model.chapterClears(chapter);
     final daily = model.daily;
     final result = model.result(daily);
-    final currentDaily = model.dailyCurrent(daily.value as String);
+    final recoveryDay = model.dailyRecoveryDate;
+    final currentDaily = model.dailyCurrent(
+      recoveryDay ?? daily.value as String,
+    );
     final researched = Research.values
         .where((item) => model.progression.rank(item) > 0)
         .length;
@@ -248,7 +277,7 @@ class _MainMenuViewState extends State<MainMenuView>
         )
         .length;
     final spinReady = model.fortuneWait == 0 && !model.storageError;
-    final dailyDone = result != null
+    final dailyDone = recoveryDay == null && result != null
         ? dailyCheckpointCount
         : currentDaily.checkpoint == null
         ? dailyCheckpointCount - 1
@@ -327,9 +356,12 @@ class _MainMenuViewState extends State<MainMenuView>
                       _CounterChip(
                         key: const ValueKey('streak-chip'),
                         art: ArtKind.flame,
+                        muted: recoveryDay != null,
                         palette: palette,
                         value: '${model.streak.count}',
-                        label: '${model.streak.count}-day streak',
+                        label: recoveryDay == null
+                            ? '${model.streak.count}-day streak'
+                            : '${model.streak.count}-day streak on hold',
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(builder: (_) => const StreakView()),
                         ),
@@ -387,25 +419,35 @@ class _MainMenuViewState extends State<MainMenuView>
                     _PendingTreasureBanner(
                       palette: palette,
                       count: model.pendingChapterChests.length,
-                      onTap: () => showChapterTreasures(context),
+                      onTap: () => showChapterReward(
+                        context,
+                        model.pendingChapterChests.first,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 16),
-                  _DailyCard(
-                    palette: palette,
-                    done: dailyDone,
-                    time: result == null
-                        ? null
-                        : formatTime(
-                            Duration(milliseconds: result.milliseconds),
-                          ),
-                    action: result != null
-                        ? 'View result'
-                        : model.hasAttempt(currentDaily)
-                        ? 'Resume'
-                        : 'Play daily',
-                    onTap: () => openPuzzle(context, currentDaily),
-                  ),
+                  if (recoveryDay != null)
+                    _StreakRecoveryCard(
+                      palette: palette,
+                      count: model.streak.count,
+                      onTap: () => openPuzzle(context, currentDaily),
+                    )
+                  else
+                    _DailyCard(
+                      palette: palette,
+                      done: dailyDone,
+                      time: result == null
+                          ? null
+                          : formatTime(
+                              Duration(milliseconds: result.milliseconds),
+                            ),
+                      action: result != null
+                          ? 'View result'
+                          : model.hasAttempt(currentDaily)
+                          ? 'Resume'
+                          : 'Play daily',
+                      onTap: () => openPuzzle(context, currentDaily),
+                    ),
                   const SizedBox(height: 10),
                   _TimeAttackCard(
                     palette: palette,
@@ -435,12 +477,7 @@ class _MainMenuViewState extends State<MainMenuView>
                           fallback: GameArt(ArtKind.levels, size: 32),
                           size: 32,
                         ),
-                        onTap: () => Navigator.push<void>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const CampaignJourneyView(),
-                          ),
-                        ),
+                        onTap: () => _openJourney(context),
                       ),
                       _ActivityTile(
                         palette: palette,
@@ -773,15 +810,26 @@ class _ShortcutRow extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: children.first),
-        const SizedBox(width: 10),
-        Expanded(child: children.last),
-      ],
-    ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < 300 ||
+          MediaQuery.textScalerOf(context).scale(15) > 18) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [children.first, const SizedBox(height: 10), children.last],
+        );
+      }
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: children.first),
+            const SizedBox(width: 10),
+            Expanded(child: children.last),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -806,11 +854,11 @@ class _ActivityTile extends StatelessWidget {
   Widget build(BuildContext context) => GameCard(
     selected: featured,
     onTap: onTap,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
     child: Row(
       children: [
         icon,
-        const SizedBox(width: 10),
+        const SizedBox(width: 6),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -818,24 +866,24 @@ class _ActivityTile extends StatelessWidget {
             children: [
               Text(
                 title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: palette.ink,
                   fontWeight: FontWeight.w800,
-                  fontSize: 15,
+                  fontSize: 14,
                 ),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
                 Text(
                   subtitle!,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: featured ? palette.route : palette.mutedInk,
                     fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ],
@@ -880,10 +928,12 @@ class _CounterChip extends StatelessWidget {
     required this.value,
     required this.label,
     required this.onTap,
+    this.muted = false,
     super.key,
   });
 
   final ArtKind art;
+  final bool muted;
   final BoardPalette palette;
   final String value, label;
   final VoidCallback onTap;
@@ -912,7 +962,34 @@ class _CounterChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GameArt(art, size: 20),
+                if (muted)
+                  ColorFiltered(
+                    colorFilter: const ColorFilter.matrix([
+                      .2126,
+                      .7152,
+                      .0722,
+                      0,
+                      0,
+                      .2126,
+                      .7152,
+                      .0722,
+                      0,
+                      0,
+                      .2126,
+                      .7152,
+                      .0722,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
+                    ]),
+                    child: GameArt(art, size: 20),
+                  )
+                else
+                  GameArt(art, size: 20),
                 const SizedBox(width: 6),
                 Text(
                   value,
@@ -928,6 +1005,48 @@ class _CounterChip extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+}
+
+class _StreakRecoveryCard extends StatelessWidget {
+  const _StreakRecoveryCard({
+    required this.palette,
+    required this.count,
+    required this.onTap,
+  });
+
+  final BoardPalette palette;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GameCard(
+    onTap: onTap,
+    selected: true,
+    color: Color.alphaBlend(
+      palette.accent.withValues(alpha: .22),
+      palette.card,
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    child: Row(
+      children: [
+        const GameArt(ArtKind.flame, size: 44),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'Restore your $count-day streak',
+            style: TextStyle(
+              color: palette.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Icon(Icons.arrow_forward_rounded, color: palette.ink, size: 26),
+      ],
     ),
   );
 }

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Android bridge uses Play Games Services v2 with optional sign-in, native achievement and leaderboard views, and native incremental progress for 35 achievements. Eligibility is recorded in the local save and synchronized when Play Games is available. Native leaderboards open as read-only views when configured. There is no score submission or ranking.
+The Android bridge uses Play Games Services v2 with optional sign-in, native achievement and leaderboard views, and 80 achievements, with incremental progress where supported. Eligibility is recorded in the local save and synchronized when Play Games is available. Native leaderboards open as read-only views when configured. There is no score submission or ranking.
 
 ## Publisher configuration
 
@@ -29,13 +29,13 @@ dart run tool/export_play_games_achievements.dart /secure/pathwise-pgs-import
 (cd /secure/pathwise-pgs-import && zip /secure/pathwise-pgs-achievements.zip *.csv *.png)
 ```
 
-The archive has the two headerless Console CSV files and seven original 512×512 PNG category icons. Google derives the grayscale/revealed treatment from the unlocked image and masks its outer corners in native toasts. For manual entry, choose the matching icon from [the PNG directory](media/play-games). These publisher assets are outside the Android bundle. [Google icon specifications](https://developer.android.com/games/pgs/integrate-achievements#icon-guidelines)
+The archive has the two headerless Console CSV files and seven original 512×512 PNG category icons. Goals above 10,000 use standard Google Play achievements because incremental achievements support at most 10,000 steps; the local screen still shows their progress. Google derives the grayscale/revealed treatment from the unlocked image and masks its outer corners in native toasts. For manual entry, choose the matching icon from [the PNG directory](media/play-games). These publisher assets are outside the Android bundle. [Google icon specifications](https://developer.android.com/games/pgs/integrate-achievements#icon-guidelines)
 
 ## Eligibility and synchronization
 
 Progression puzzle counters use unique Levels and Daily results. Time Attack achievements use finished runs at 100 points per solve, so the 300-, 600- and 1,000-point achievements need three, six and ten solves in one run (1, 3 or 5 minutes). Automated tests exercise the scoring with fixed fixtures. Human performance on generated boards has not been measured.
 
-Three-star milestones count unique campaign levels whose best recorded star rating is three. Replays can improve a level’s rating and each level counts once. Precision requires a first clear without Clear or hints. Research counts recorded rank purchases, and the theme metric counts individual theme ownership. The starter palettes, All Themes Forever, and Premium add no steps directly. A Legendary achievement requires collecting the crate. Achievements grant no hints. Each locally earned achievement offers a one-time coin claim that increases with each higher milestone in its category from the achievements screen. Google Play confirmation alone does not grant a claim. Claims use separate wallet transaction IDs and are saved locally. Internal automatic coin achievements retain their existing rewards.
+Three-star milestones count unique campaign levels whose best recorded star rating is three. Replays can improve a level’s rating and each level counts once. Precision requires a first clear without Clear or hints. Research counts recorded rank purchases, and the theme metric counts individual theme ownership. The starter palettes, All Themes Forever, and Premium add no steps directly. Tip milestones count owned path tips other than the starter, whether purchased or discovered. Legendary crate milestones require collecting the crates. Achievements grant no hints. Each locally earned achievement offers a one-time coin claim that increases with each higher milestone in its category from the achievements screen. Google Play confirmation alone does not grant a claim. Claims use separate wallet transaction IDs and are saved locally. Internal automatic coin achievements retain their existing rewards.
 
 Native Daily milestones: Dates must advance and at least 20 hours of monotonic Android time must separate qualifying records. Across a reboot, current uptime must itself prove that interval. A backward clock or rapid future-date changes cannot manufacture a series of eligible solves. This conservative rule can skip valid Daily solves less than 20 hours apart or soon after a reboot. The native catalog uses cumulative Daily counts, with no clock-only streak achievement.
 
@@ -48,38 +48,83 @@ The local save is installation-wide. The first Play Games account to reconcile e
 Each row supplies the Console display name, description, type, initial state, steps for incremental entries, and icon. Use the configuration key to enter the resource ID assigned by Google.
 | Configuration key | Achievement | Description and unlock condition | Type | Initial state | Console steps | Icon | Google ID |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `firstSteps` | First Steps | Solve your first progression puzzle. | Standard | Revealed | — | progression.png | Publisher ID pending |
-| `gettingStarted` | Getting Started | Solve 10 progression puzzles. | Incremental | Revealed | 10 | progression.png | Publisher ID pending |
-| `apprentice` | Puzzle Apprentice | Solve 50 progression puzzles. | Incremental | Revealed | 50 | progression.png | Publisher ID pending |
-| `enthusiast` | Puzzle Enthusiast | Solve 100 progression puzzles. | Incremental | Revealed | 100 | progression.png | Publisher ID pending |
-| `expert` | Puzzle Expert | Solve 500 progression puzzles. | Incremental | Revealed | 500 | progression.png | Publisher ID pending |
-| `master` | Puzzle Master | Solve 1,000 progression puzzles. | Incremental | Revealed | 1000 | progression.png | Publisher ID pending |
-| `legend` | Puzzle Legend | Solve 5,000 progression puzzles. | Incremental | Revealed | 5000 | progression.png | Publisher ID pending |
-| `immortal` | Puzzle Immortal | Solve 10,000 progression puzzles. | Incremental | Hidden | 10000 | progression.png | Publisher ID pending |
-| `starFive` | Rising Star | Earn three stars on 5 campaign levels. | Incremental | Revealed | 5 | progression.png | Publisher ID pending |
-| `starTen` | Star Collector | Earn three stars on 10 campaign levels. | Incremental | Revealed | 10 | progression.png | Publisher ID pending |
-| `starTwenty` | Star Pathfinder | Earn three stars on 20 campaign levels. | Incremental | Revealed | 20 | progression.png | Publisher ID pending |
-| `starFifty` | Star Explorer | Earn three stars on 50 campaign levels. | Incremental | Revealed | 50 | progression.png | Publisher ID pending |
-| `starHundred` | Star Expert | Earn three stars on 100 campaign levels. | Incremental | Revealed | 100 | progression.png | Publisher ID pending |
-| `starFiveHundred` | Star Master | Earn three stars on 500 campaign levels. | Incremental | Revealed | 500 | progression.png | Publisher ID pending |
-| `independent` | Independent Thinker | Solve a progression puzzle without hints. | Standard | Revealed | — | skill.png | Publisher ID pending |
-| `cleanSweep` | Clean Sweep | Solve 25 progression puzzles without hints. | Incremental | Revealed | 25 | skill.png | Publisher ID pending |
-| `untouchable` | Untouchable | Solve 100 progression puzzles without hints. | Incremental | Revealed | 100 | skill.png | Publisher ID pending |
-| `pureLogic` | Pure Logic | Solve 500 progression puzzles without hints. | Incremental | Revealed | 500 | skill.png | Publisher ID pending |
-| `firstTry` | First-Try Genius | Solve a fresh progression puzzle without using Clear or hints. | Standard | Revealed | — | skill.png | Publisher ID pending |
-| `precision` | Perfect Precision | Solve 100 fresh progression puzzles without using Clear or hints. | Incremental | Revealed | 100 | skill.png | Publisher ID pending |
-| `dailyDiscovery` | Daily Discovery | Solve your first eligible Daily Challenge. | Standard | Revealed | — | daily.png | Publisher ID pending |
-| `dailyRoutine` | Daily Routine | Solve 7 eligible Daily Challenges. | Incremental | Revealed | 7 | daily.png | Publisher ID pending |
-| `dailyDevotion` | Daily Devotion | Solve 30 eligible Daily Challenges. | Incremental | Revealed | 30 | daily.png | Publisher ID pending |
-| `dailyVeteran` | Daily Veteran | Solve 100 eligible Daily Challenges. | Incremental | Revealed | 100 | daily.png | Publisher ID pending |
-| `dailyLegend` | Daily Legend | Solve 365 eligible Daily Challenges. | Incremental | Hidden | 365 | daily.png | Publisher ID pending |
-| `againstTheClock` | Against the Clock | Finish a Time Attack session with at least one solve. | Standard | Revealed | — | attack.png | Publisher ID pending |
-| `quickDraw` | Quick Draw | Score 300 points in a single Time Attack session. | Standard | Revealed | — | attack.png | Publisher ID pending |
-| `speedSolver` | Speed Solver | Score 600 points in a single Time Attack session. | Standard | Revealed | — | attack.png | Publisher ID pending |
-| `timeLord` | Time Lord | Score 1,000 points in a single Time Attack session. | Standard | Hidden | — | attack.png | Publisher ID pending |
-| `firstInvestment` | First Investment | Purchase your first Research rank. | Standard | Revealed | — | research.png | Publisher ID pending |
-| `researcher` | Researcher | Purchase 25 Research ranks. | Incremental | Revealed | 25 | research.png | Publisher ID pending |
-| `masterResearcher` | Master Researcher | Purchase 100 Research ranks. | Incremental | Revealed | 100 | research.png | Publisher ID pending |
-| `themeCollector` | Theme Collector | Individually unlock 5 themes through Themes. | Incremental | Revealed | 5 | themes.png | Publisher ID pending |
-| `styleMaster` | Style Master | Individually unlock 15 themes through Themes. | Incremental | Revealed | 15 | themes.png | Publisher ID pending |
-| `luckyFind` | Lucky Find | Collect a Legendary supply crate. | Standard | Hidden | — | crates.png | Publisher ID pending |
+| `firstSteps` | First Steps | Solve your first campaign or Daily puzzle | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `gettingStarted` | Getting Started | Solve 10 campaign or Daily puzzles | Incremental | Revealed | 10 | progression.png | Publisher ID pending |
+| `apprentice` | Puzzle Apprentice | Solve 50 campaign or Daily puzzles | Incremental | Revealed | 50 | progression.png | Publisher ID pending |
+| `enthusiast` | Puzzle Enthusiast | Solve 100 campaign or Daily puzzles | Incremental | Revealed | 100 | progression.png | Publisher ID pending |
+| `expert` | Puzzle Expert | Solve 500 campaign or Daily puzzles | Incremental | Revealed | 500 | progression.png | Publisher ID pending |
+| `master` | Puzzle Master | Solve 1,000 campaign or Daily puzzles | Incremental | Revealed | 1000 | progression.png | Publisher ID pending |
+| `legend` | Puzzle Legend | Solve 5,000 campaign or Daily puzzles | Incremental | Revealed | 5000 | progression.png | Publisher ID pending |
+| `immortal` | Puzzle Immortal | Solve 10,000 campaign or Daily puzzles | Incremental | Hidden | 10000 | progression.png | Publisher ID pending |
+| `starFive` | Rising Star | Earn three stars on 5 campaign levels | Incremental | Revealed | 5 | progression.png | Publisher ID pending |
+| `starTen` | Star Collector | Earn three stars on 10 campaign levels | Incremental | Revealed | 10 | progression.png | Publisher ID pending |
+| `starTwenty` | Star Pathfinder | Earn three stars on 20 campaign levels | Incremental | Revealed | 20 | progression.png | Publisher ID pending |
+| `starFifty` | Star Explorer | Earn three stars on 50 campaign levels | Incremental | Revealed | 50 | progression.png | Publisher ID pending |
+| `starHundred` | Star Expert | Earn three stars on 100 campaign levels | Incremental | Revealed | 100 | progression.png | Publisher ID pending |
+| `starFiveHundred` | Star Master | Earn three stars on 500 campaign levels | Incremental | Revealed | 500 | progression.png | Publisher ID pending |
+| `independent` | Independent Thinker | Solve a campaign or Daily puzzle without hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `cleanSweep` | Clean Sweep | Solve 25 campaign or Daily puzzles without hints | Incremental | Revealed | 25 | skill.png | Publisher ID pending |
+| `untouchable` | Untouchable | Solve 100 campaign or Daily puzzles without hints | Incremental | Revealed | 100 | skill.png | Publisher ID pending |
+| `pureLogic` | Pure Logic | Solve 500 campaign or Daily puzzles without hints | Incremental | Revealed | 500 | skill.png | Publisher ID pending |
+| `firstTry` | First-Try Genius | Solve a fresh campaign or Daily puzzle without using Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `precision` | Perfect Precision | Solve 100 fresh campaign or Daily puzzles without using Clear or hints | Incremental | Revealed | 100 | skill.png | Publisher ID pending |
+| `dailyDiscovery` | Daily Discovery | Solve your first Daily Challenge (eligible for achievements) | Standard | Revealed | — | daily.png | Publisher ID pending |
+| `dailyRoutine` | Daily Routine | Solve 7 Daily Challenge (eligible for achievements)s | Incremental | Revealed | 7 | daily.png | Publisher ID pending |
+| `dailyDevotion` | Daily Devotion | Solve 30 Daily Challenge (eligible for achievements)s | Incremental | Revealed | 30 | daily.png | Publisher ID pending |
+| `dailyVeteran` | Daily Veteran | Solve 100 Daily Challenge (eligible for achievements)s | Incremental | Revealed | 100 | daily.png | Publisher ID pending |
+| `dailyLegend` | Daily Legend | Solve 365 Daily Challenge (eligible for achievements)s | Incremental | Hidden | 365 | daily.png | Publisher ID pending |
+| `againstTheClock` | Against the Clock | Finish a Time Attack session with at least one solve | Standard | Revealed | — | attack.png | Publisher ID pending |
+| `quickDraw` | Quick Draw | Score 300 points in a single Time Attack session | Standard | Revealed | — | attack.png | Publisher ID pending |
+| `speedSolver` | Speed Solver | Score 600 points in a single Time Attack session | Standard | Revealed | — | attack.png | Publisher ID pending |
+| `timeLord` | Time Lord | Score 1,000 points in a single Time Attack session | Standard | Hidden | — | attack.png | Publisher ID pending |
+| `firstInvestment` | First Investment | Purchase your first Research rank | Standard | Revealed | — | research.png | Publisher ID pending |
+| `researcher` | Researcher | Purchase 25 Research ranks | Incremental | Revealed | 25 | research.png | Publisher ID pending |
+| `masterResearcher` | Master Researcher | Purchase 100 Research ranks | Incremental | Revealed | 100 | research.png | Publisher ID pending |
+| `themeCollector` | Theme Collector | Own 5 individually unlocked themes | Incremental | Revealed | 5 | themes.png | Publisher ID pending |
+| `styleMaster` | Style Master | Own 15 individually unlocked themes | Incremental | Revealed | 15 | themes.png | Publisher ID pending |
+| `luckyFind` | Lucky Find | Collect a Legendary supply crate | Standard | Hidden | — | crates.png | Publisher ID pending |
+| `solvesMilestone25000` | Wayfinder | Solve 25,000 campaign or Daily puzzles | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `solvesMilestone50000` | Pathfinder | Solve 50,000 campaign or Daily puzzles | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `solvesMilestone100000` | Trail Legend | Solve 100,000 campaign or Daily puzzles | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `solvesMilestone250000` | Endless Explorer | Solve 250,000 campaign or Daily puzzles | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `solvesMilestone500000` | Trailblazing Legend | Solve 500,000 campaign or Daily puzzles | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `solvesMilestone1000000` | Million Paths | Solve 1,000,000 campaign or Daily puzzles | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `threeStarMilestone1000` | Star Navigator | Earn 3 stars on 1,000 campaign levels | Incremental | Revealed | 1000 | progression.png | Publisher ID pending |
+| `threeStarMilestone5000` | Star Voyager | Earn 3 stars on 5,000 campaign levels | Incremental | Revealed | 5000 | progression.png | Publisher ID pending |
+| `threeStarMilestone10000` | Star Legend | Earn 3 stars on 10,000 campaign levels | Incremental | Revealed | 10000 | progression.png | Publisher ID pending |
+| `threeStarMilestone25000` | Star Trailblazer | Earn 3 stars on 25,000 campaign levels | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `threeStarMilestone50000` | Star Champion | Earn 3 stars on 50,000 campaign levels | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `threeStarMilestone100000` | Star Luminary | Earn 3 stars on 100,000 campaign levels | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `threeStarMilestone250000` | Star Constellation | Earn 3 stars on 250,000 campaign levels | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `threeStarMilestone500000` | Star Galaxy | Earn 3 stars on 500,000 campaign levels | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `threeStarMilestone1000000` | Star Universe | Earn 3 stars on 1,000,000 campaign levels | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `hintFreeMilestone1000` | Clear Thinking | Solve 1,000 campaign or Daily puzzles without hints | Incremental | Revealed | 1000 | skill.png | Publisher ID pending |
+| `hintFreeMilestone5000` | Logic Explorer | Solve 5,000 campaign or Daily puzzles without hints | Incremental | Revealed | 5000 | skill.png | Publisher ID pending |
+| `hintFreeMilestone10000` | Logic Legend | Solve 10,000 campaign or Daily puzzles without hints | Incremental | Revealed | 10000 | skill.png | Publisher ID pending |
+| `hintFreeMilestone25000` | Logic Pathfinder | Solve 25,000 campaign or Daily puzzles without hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `hintFreeMilestone50000` | Logic Champion | Solve 50,000 campaign or Daily puzzles without hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `hintFreeMilestone100000` | Logic Luminary | Solve 100,000 campaign or Daily puzzles without hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `hintFreeMilestone250000` | Logic Voyager | Solve 250,000 campaign or Daily puzzles without hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `hintFreeMilestone500000` | Logic Trailblazer | Solve 500,000 campaign or Daily puzzles without hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `hintFreeMilestone1000000` | Logic Immortal | Solve 1,000,000 campaign or Daily puzzles without hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `precisionMilestone500` | Careful Explorer | Solve 500 campaign or Daily puzzles on the first try without Clear or hints | Incremental | Revealed | 500 | skill.png | Publisher ID pending |
+| `precisionMilestone1000` | Steady Hand | Solve 1,000 campaign or Daily puzzles on the first try without Clear or hints | Incremental | Revealed | 1000 | skill.png | Publisher ID pending |
+| `precisionMilestone5000` | Precision Pathfinder | Solve 5,000 campaign or Daily puzzles on the first try without Clear or hints | Incremental | Revealed | 5000 | skill.png | Publisher ID pending |
+| `precisionMilestone10000` | Precision Legend | Solve 10,000 campaign or Daily puzzles on the first try without Clear or hints | Incremental | Revealed | 10000 | skill.png | Publisher ID pending |
+| `precisionMilestone25000` | Precision Champion | Solve 25,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `precisionMilestone50000` | Precision Luminary | Solve 50,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `precisionMilestone100000` | Precision Voyager | Solve 100,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `precisionMilestone250000` | Precision Trailblazer | Solve 250,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `precisionMilestone500000` | Precision Immortal | Solve 500,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `precisionMilestone1000000` | Perfect Million | Solve 1,000,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
+| `dailyMilestone730` | Daily Explorer | Complete 730 eligible Daily Challenges | Incremental | Revealed | 730 | daily.png | Publisher ID pending |
+| `dailyMilestone1825` | Daily Champion | Complete 1,825 eligible Daily Challenges | Incremental | Revealed | 1825 | daily.png | Publisher ID pending |
+| `dailyMilestone3650` | Daily Luminary | Complete 3,650 eligible Daily Challenges | Incremental | Revealed | 3650 | daily.png | Publisher ID pending |
+| `tipsMilestone1` | First Companion | Collect 1 path tips beyond the starter tip | Standard | Revealed | — | progression.png | Publisher ID pending |
+| `tipsMilestone3` | Companion Collector | Collect 3 path tips beyond the starter tip | Incremental | Revealed | 3 | progression.png | Publisher ID pending |
+| `tipsMilestone5` | Companion Explorer | Collect 5 path tips beyond the starter tip | Incremental | Revealed | 5 | progression.png | Publisher ID pending |
+| `tipsMilestone10` | Companion Keeper | Collect 10 path tips beyond the starter tip | Incremental | Revealed | 10 | progression.png | Publisher ID pending |
+| `tipsMilestone18` | Companion Curator | Collect 18 path tips beyond the starter tip | Incremental | Revealed | 18 | progression.png | Publisher ID pending |
+| `cratesMilestone5` | Legendary Collector | Collect 5 Legendary supply crates | Incremental | Revealed | 5 | crates.png | Publisher ID pending |
+| `cratesMilestone10` | Legendary Explorer | Collect 10 Legendary supply crates | Incremental | Revealed | 10 | crates.png | Publisher ID pending |
+| `cratesMilestone25` | Legendary Keeper | Collect 25 Legendary supply crates | Incremental | Revealed | 25 | crates.png | Publisher ID pending |

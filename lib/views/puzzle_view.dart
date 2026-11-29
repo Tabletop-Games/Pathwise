@@ -17,6 +17,7 @@ import '../model/app_themes.dart';
 import '../model/economy.dart';
 import '../model/game_state.dart';
 import '../model/journey.dart';
+import '../model/play_streak.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/control_art.dart';
 import '../ui/game_art.dart';
@@ -28,6 +29,7 @@ import 'components/puzzle_board.dart';
 import 'falling_crate.dart';
 import 'journey_rewards.dart';
 import 'mechanic_tutorial_view.dart';
+import 'play_games_view.dart';
 import 'share_view.dart';
 
 String formatTime(Duration value) {
@@ -128,8 +130,11 @@ class PuzzleView extends StatelessWidget {
       );
     }
     return Scaffold(
-      bottomNavigationBar: timed || model.complete ? null : const AdBanner(),
-      appBar: model.complete && !timed
+      bottomNavigationBar:
+          timed || (model.complete && model.fallingCrate == null)
+          ? null
+          : const AdBanner(),
+      appBar: model.complete && !timed && model.fallingCrate == null
           ? null
           : AppBar(
               title: FittedBox(
@@ -142,7 +147,7 @@ class PuzzleView extends StatelessWidget {
                 ),
               ),
               actions: [
-                if (kDebugMode && !timed && model.puzzle != null)
+                if (model.developerMode && !timed && model.puzzle != null)
                   IconButton(
                     tooltip: 'Debug: drop crate',
                     onPressed: model.forceCrateForDebug,
@@ -193,7 +198,7 @@ class PuzzleView extends StatelessWidget {
                               formatTime(
                                 timed
                                     ? value + const Duration(milliseconds: 999)
-                                    : value,
+                                    : model.displayElapsed(value),
                               ),
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
@@ -672,7 +677,15 @@ class _CompletionState extends State<_Completion> {
     final ads = context.read<AdService>();
     final shouldCheckInterstitial =
         id.mode == PlayMode.levels && model.completedThisVisit && !model.adFree;
-    unawaited(model.open(next));
+    unawaited(
+      model.open(
+        next,
+        replay:
+            next.mode == PlayMode.daily &&
+            next.checkpoint == null &&
+            model.result(next) != null,
+      ),
+    );
     if (shouldCheckInterstitial && context.mounted) {
       bool canPresent() =>
           context.mounted &&
@@ -699,20 +712,24 @@ class _CompletionState extends State<_Completion> {
       PlayMode.daily when id.checkpoint != null => model.dailyCurrent(
         id.value as String,
       ),
+      PlayMode.daily
+          when model.completedThisVisit && model.dailyRecoveryDate != null =>
+        model.dailyCurrent(model.dailyRecoveryDate!),
       _ => null,
     };
     final result = model.result(id);
     final levelCoins = model.firstCampaignClear && id.mode == PlayMode.levels
         ? model.completionCoins
+        : id.mode == PlayMode.daily
+        ? (model.dailyRewardsSaved
+              ? model.completionCoins + model.dailyStreakCoins
+              : 0)
         : model.lastReward;
-    final milestoneCoins = model.lastReward - levelCoins;
+    final milestoneCoins = id.mode == PlayMode.levels
+        ? model.lastReward - levelCoins
+        : 0;
     final bonusCoins = model.completionBonusCoins;
     final hints = result?.hints ?? model.hintsUsed;
-    final chapter = id.mode == PlayMode.levels ? chapterFor(id.level) : null;
-    final showChapterClaim =
-        chapter != null &&
-        model.chapterCompletedThisVisit &&
-        model.chapterReady(chapter);
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -730,6 +747,45 @@ class _CompletionState extends State<_Completion> {
               style: Theme.of(context).textTheme.headlineSmall
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
+            if (id.checkpoint case final checkpoint?) ...[
+              const SizedBox(height: 18),
+              const GameArt(ArtKind.calendar, size: 74),
+              const SizedBox(height: 12),
+              Semantics(
+                label:
+                    'Checkpoint $checkpoint of $dailyCheckpointCount complete',
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (
+                      var step = 1;
+                      step <= dailyCheckpointCount;
+                      step++
+                    ) ...[
+                      if (step > 1) const SizedBox(width: 10),
+                      Icon(
+                        step <= checkpoint
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: step <= checkpoint
+                            ? palette.route
+                            : palette.muted,
+                        size: 28,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$checkpoint of $dailyCheckpointCount complete',
+                style: TextStyle(
+                  color: palette.mutedInk,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             const SizedBox(height: 2),
             if (id.mode == PlayMode.levels) ...[
               const SizedBox(height: 6),
@@ -764,34 +820,31 @@ class _CompletionState extends State<_Completion> {
                   fontSize: 13,
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.schedule_rounded, size: 14, color: palette.muted),
-                  const SizedBox(width: 4),
-                  Text(
-                    formatTime(model.elapsed.value),
-                    style: TextStyle(
-                      color: palette.mutedInk,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+            if (id.mode == PlayMode.daily && id.checkpoint == null)
+              _DailyCelebration(model: model, id: id, palette: palette)
+            else
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 14,
+                      color: palette.muted,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      formatTime(model.displayElapsed(model.elapsed.value)),
+                      style: TextStyle(
+                        color: palette.mutedInk,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (showChapterClaim) ...[
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: model.storageError
-                    ? null
-                    : () => showChapterReward(context, chapter),
-                icon: const GameArt(ArtKind.treasure, size: 22),
-                label: const Text('Claim chapter reward'),
-              ),
-            ],
             if (model.firstCampaignClear && id.mode == PlayMode.levels) ...[
               const SizedBox(height: 10),
               if (model.latestDiscovery case final discovery?) ...[
@@ -895,7 +948,11 @@ class _CompletionState extends State<_Completion> {
                     onPressed: () => _openNextLevel(context, model, next),
                     icon: const Icon(Icons.arrow_forward_rounded),
                     label: Text(
-                      id.checkpoint == null ? 'Next level' : 'Next checkpoint',
+                      id.mode == PlayMode.levels
+                          ? 'Next level'
+                          : id.checkpoint == null
+                          ? 'Next Daily'
+                          : 'Next checkpoint',
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
@@ -905,39 +962,33 @@ class _CompletionState extends State<_Completion> {
                 ),
               ),
             const SizedBox(height: 6),
-            if (model.recentAchievements.isNotEmpty)
-              TextButton.icon(
-                onPressed: () => showGameDialog<void>(
-                  context,
-                  builder: (dialogContext) => GameDialog(
-                    title: 'Achievements unlocked',
-                    art: const GameArt(ArtKind.trophy, size: 56),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final achievement in model.recentAchievements)
-                          ListTile(
-                            title: Text(achievement.name),
-                            subtitle: Text(achievement.description),
-                          ),
-                      ],
-                    ),
-                    actions: [
-                      ActionPill(
-                        label: 'Done',
-                        tone: ActionTone.primary,
-                        onTap: () => Navigator.pop(dialogContext),
-                      ),
-                    ],
-                  ),
+            if (model.recentAchievements.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              GameCard(
+                color: Color.lerp(palette.card, palette.accent, .18),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => const PlayGamesView()),
                 ),
-                icon: const GameArt(ArtKind.trophy, size: 20),
-                label: Text(
-                  model.recentAchievements.length == 1
-                      ? 'Achievement unlocked'
-                      : '${model.recentAchievements.length} achievements unlocked',
+                child: Row(
+                  children: [
+                    const GameArt(ArtKind.trophy, size: 34),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        model.recentAchievements.length == 1
+                            ? '1 achievement unlocked!'
+                            : '${model.recentAchievements.length} achievements unlocked!',
+                        style: TextStyle(
+                          color: palette.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: palette.ink),
+                  ],
                 ),
               ),
+            ],
             Wrap(
               alignment: WrapAlignment.center,
               spacing: 8,
@@ -954,21 +1005,31 @@ class _CompletionState extends State<_Completion> {
                       hints: model.result(id)?.hints ?? hints,
                       newBest: model.newBest,
                     ),
-                    label: 'Share Today’s Result',
+                    label: id.value == model.todayKey
+                        ? 'Share Today’s Result'
+                        : 'Share Daily Result',
                     prominent: true,
                   ),
                 if (id.mode == PlayMode.levels &&
                     SharePromptPolicy.levelMilestone(id.level))
-                  ShareResultButton(
-                    result: ShareResult.level(
-                      level: id.level,
-                      total: model.levelsSolved,
+                  OutlinedButton.icon(
+                    onPressed: () => const ShareDestinationService().open(
+                      ShareResult.level(
+                        level: id.level,
+                        total: model.levelsSolved,
+                      ),
+                      ShareDestination.android,
                     ),
-                    label: 'Share Level Milestone',
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Share Level Milestone'),
                   ),
-                TextButton(
-                  onPressed: () => model.open(id, replay: true),
-                  child: const Text('Replay'),
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      id.mode == PlayMode.daily && id.checkpoint == null
+                      ? model.replayDaily(id.value as String)
+                      : model.open(id, replay: true),
+                  icon: const Icon(Icons.replay_rounded),
+                  label: const Text('Replay'),
                 ),
               ],
             ),
@@ -982,6 +1043,181 @@ class _CompletionState extends State<_Completion> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DailyCelebration extends StatelessWidget {
+  const _DailyCelebration({
+    required this.model,
+    required this.id,
+    required this.palette,
+  });
+
+  final AppModel model;
+  final PuzzleId id;
+  final BoardPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = model.todayKey;
+    final date = PlayStreak.calendarDate(today);
+    final firstDay = date.subtract(const Duration(days: 6));
+    final count = model.streak.count;
+    final advanced = model.recentStreakDay != null;
+    final protectedYesterday =
+        model.streak.days[dayKey(date.subtract(const Duration(days: 1)))] ==
+        'protected';
+    final saved = advanced && protectedYesterday && count > 1;
+    final best = model.result(id)?.milliseconds;
+    final run = model.dailyRunMilliseconds;
+    final animate = advanced && !MediaQuery.disableAnimationsOf(context);
+    final recoveryNext = model.dailyRecoveryDate;
+    final headline = recoveryNext != null
+        ? 'Continue through today to restore your streak'
+        : saved
+        ? 'Your streak was saved!'
+        : advanced && count == 1
+        ? (model.streak.longest > 1 ? 'A fresh start!' : 'Streak started!')
+        : model.streakQualifiedToday
+        ? 'Today’s streak is secured'
+        : 'Daily streak';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: animate ? 0 : 1, end: 1),
+            duration: animate
+                ? const Duration(milliseconds: 620)
+                : Duration.zero,
+            curve: Curves.easeOutCubic,
+            builder: (context, progress, child) => Column(
+              children: [
+                Transform.scale(scale: .64 + progress * .36, child: child),
+                Text(
+                  '${animate && progress < .5 ? count - 1 : count}-day streak${recoveryNext == null ? '' : ' on hold'}',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: palette.ink,
+                  ),
+                ),
+              ],
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    (saved ? palette.route : palette.accent).withValues(
+                      alpha: .35,
+                    ),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: GameArt(
+                  saved ? ArtKind.freeze : ArtKind.flame,
+                  size: 94,
+                ),
+              ),
+            ),
+          ),
+          Text(headline, textAlign: TextAlign.center),
+          const SizedBox(height: 18),
+          GameCard(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            child: Row(
+              children: [
+                for (var index = 0; index < 7; index++)
+                  Expanded(
+                    child: _day(firstDay.add(Duration(days: index)), today),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 16,
+            runSpacing: 6,
+            children: [
+              if (run != null)
+                Text('Time · ${formatTime(Duration(milliseconds: run))}'),
+              if (best != null)
+                Text('Best · ${formatTime(Duration(milliseconds: best))}'),
+            ],
+          ),
+          if (model.dailyImprovedBest) const Text('New personal best!'),
+          if (model.dailyRewardsSaved && model.lastReward > 0) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                if (model.completionCoins > 0)
+                  Text('Daily · +${model.completionCoins} coins'),
+                if (model.dailyStreakCoins > 0)
+                  Text('Streak reward · +${model.dailyStreakCoins} coins'),
+                if (model.dailyStreakHints > 0)
+                  Text('+${model.dailyStreakHints} hints'),
+                if (model.lastReward >
+                    model.completionCoins + model.dailyStreakCoins)
+                  Text(
+                    'Achievements · +${model.lastReward - model.completionCoins - model.dailyStreakCoins} coins',
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _day(DateTime date, String today) {
+    final key = dayKey(date);
+    final record = model.streak.days[key];
+    final (icon, status) = switch (record) {
+      'played' => (Icons.check_rounded, 'Completed'),
+      'protected' => (Icons.ac_unit_rounded, 'Freeze used'),
+      'recovered' => (
+        Icons.restore_rounded,
+        'Recovered, does not add a streak day',
+      ),
+      _ when key.compareTo(today) > 0 => (Icons.more_horiz, 'Upcoming'),
+      _ when key == today => (Icons.radio_button_unchecked, 'Open'),
+      _ => (Icons.remove_rounded, 'No completion recorded'),
+    };
+    return Semantics(
+      label: '$key, ${key == today ? 'today, ' : ''}$status',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          Text(['M', 'T', 'W', 'T', 'F', 'S', 'S'][date.weekday - 1]),
+          const SizedBox(height: 4),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: record == 'played' ? palette.route : palette.quiet,
+              border: key == today
+                  ? Border.all(color: palette.route, width: 2)
+                  : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Icon(
+                icon,
+                size: 16,
+                color: record == 'played' ? palette.onRoute : palette.ink,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

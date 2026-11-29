@@ -23,6 +23,7 @@ void main(List<String> args) {
       AchievementMetric.attackScore => 'attack',
       AchievementMetric.research => 'research',
       AchievementMetric.themes => 'themes',
+      AchievementMetric.tips => 'progression',
       AchievementMetric.crates => 'crates',
     };
     // Google bulk import rejects commas in names and descriptions.

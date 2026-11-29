@@ -70,6 +70,7 @@ void main() async {
     snapshot: snapshot,
     bootTime: clock.read,
     debugTools: kDebugMode,
+    debugLevelAccess: kDebugMode,
     connectivity: connectivity,
     catalogue: catalogue.catalogue,
     catalogueSync: catalogue.sync,

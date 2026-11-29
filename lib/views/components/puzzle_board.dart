@@ -832,13 +832,17 @@ void _paintTile(
         final portal = Rect.fromCircle(center: Offset.zero, radius: .34);
         canvas.drawArc(portal, .16, math.pi - .32, false, ink);
         canvas.drawArc(portal, math.pi + .16, math.pi - .32, false, ink);
-        final diamond = Path()
-          ..moveTo(0, -.14)
-          ..lineTo(.14, 0)
-          ..lineTo(0, .14)
-          ..lineTo(-.14, 0)
-          ..close();
-        canvas.drawPath(diamond, ink..style = PaintingStyle.fill);
+        // The portal centre would otherwise peek out from the route as a
+        // triangle while the tip leaves this visited tile.
+        if (!visited) {
+          final diamond = Path()
+            ..moveTo(0, -.14)
+            ..lineTo(.14, 0)
+            ..lineTo(0, .14)
+            ..lineTo(-.14, 0)
+            ..close();
+          canvas.drawPath(diamond, ink..style = PaintingStyle.fill);
+        }
       case _TileMark.ice:
         for (var ray = 0; ray < 6; ray++) {
           canvas.save();

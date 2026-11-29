@@ -40,18 +40,18 @@ void main() {
     await model.open(const PuzzleId.level(1));
     complete(model);
     expect(model.highestUnlocked, 2);
-    expect(model.lastReward, 48);
-    expect(model.coinBalance, 98);
+    expect(model.lastReward, 28);
+    expect(model.coinBalance, 78);
     expect(model.hasAchievement(Achievement.trailhead), isTrue);
     await model.open(const PuzzleId.level(1), replay: true);
     complete(model);
     expect(model.lastReward, 0);
-    expect(model.coinBalance, 98);
+    expect(model.coinBalance, 78);
     expect(model.levelsSolved, 1);
     await model.flush();
     final restored = create(store, await store.load());
     expect(restored.highestUnlocked, 2);
-    expect(restored.coinBalance, 98);
+    expect(restored.coinBalance, 78);
     expect(
       restored.transactions.where((tx) => tx.id == 'achievement/trailhead'),
       hasLength(1),
@@ -59,6 +59,53 @@ void main() {
     model.dispose();
     restored.dispose();
   });
+
+  test('campaign clear does not advance the daily streak', () async {
+    final model = create(MemoryStorage());
+    await model.open(const PuzzleId.level(1));
+    complete(model);
+    expect(model.streak.count, 0);
+    expect(
+      model.transactions.where((tx) => tx.id.startsWith('play-streak/')),
+      isEmpty,
+    );
+    model.dispose();
+  });
+
+  test(
+    'theme purchase rolls back on save failure and equips on success',
+    () async {
+      final store = MemoryStorage();
+      final model = create(store);
+      await model.applyVerifiedPurchase(
+        'theme-test',
+        coins: 220,
+        themes: false,
+      );
+      final balance = model.coinBalance;
+      store.fail = true;
+      expect(await model.unlockTheme(PathwiseTheme.forestMint), isFalse);
+      expect(model.coinBalance, balance);
+      expect(model.ownsTheme(PathwiseTheme.forestMint), isFalse);
+      expect(model.theme, PathwiseTheme.field);
+      store.fail = false;
+      expect(await model.flush(), isTrue);
+      final results = await Future.wait([
+        model.unlockTheme(PathwiseTheme.forestMint),
+        model.unlockTheme(PathwiseTheme.forestMint),
+      ]);
+      expect(results.where((result) => result), hasLength(1));
+      expect(model.theme, PathwiseTheme.forestMint);
+      final restored = create(store, await store.load());
+      expect(restored.theme, PathwiseTheme.forestMint);
+      expect(
+        restored.coinBalance,
+        balance - economy.themePrice(PathwiseTheme.forestMint),
+      );
+      model.dispose();
+      restored.dispose();
+    },
+  );
 
   test('a saved game restores results, the unfinished route, preferences and play time', () async {
     final store = MemoryStorage();
@@ -109,7 +156,7 @@ void main() {
       final model = create(store);
       final price = economy.themePrice(PathwiseTheme.forestMint);
       final balance = economy.starterCoins + 220 - price;
-      expect(model.unlockTheme(PathwiseTheme.forestMint), isFalse);
+      expect(await model.unlockTheme(PathwiseTheme.forestMint), isFalse);
       expect(
         await model.applyVerifiedPurchase('grant-a', coins: 220, themes: false),
         isTrue,
@@ -119,8 +166,8 @@ void main() {
         isTrue,
       );
       expect(model.coinsEarned, economy.starterCoins + 220);
-      expect(model.unlockTheme(PathwiseTheme.forestMint), isTrue);
-      expect(model.unlockTheme(PathwiseTheme.forestMint), isFalse);
+      expect(await model.unlockTheme(PathwiseTheme.forestMint), isTrue);
+      expect(await model.unlockTheme(PathwiseTheme.forestMint), isFalse);
       expect(model.coinBalance, balance);
       expect(model.coinsSpent, price);
       await model.flush();
@@ -190,7 +237,7 @@ void main() {
       }
       expect(model.dailyStreak, 7);
       expect(model.longestStreak, 7);
-      expect(model.lastReward, 10 + 100 + 25 + 45);
+      expect(model.lastReward, 15 + 45);
       final balance = model.coinBalance;
       await model.open(model.daily, replay: true);
       complete(model);
@@ -204,12 +251,165 @@ void main() {
         restored.transactions.where(
           (item) => item.id.startsWith('play-streak-week/'),
         ),
-        hasLength(1),
+        isEmpty,
       );
       model.dispose();
       restored.dispose();
     },
   );
+
+  test(
+    'Daily recovery persists partial progress and pays streak tiers once',
+    () async {
+      var now = DateTime(2026, 11, 23);
+      final store = MemoryStorage();
+      var model = AppModel(
+        storage: store,
+        snapshot: {},
+        today: () => now,
+        loader: (_) async => fixture(),
+      )..setHaptics(false);
+      for (var day = 23; day <= 24; day++) {
+        now = DateTime(2026, 11, day);
+        await model.open(model.daily);
+        complete(model);
+        expect(model.completionCoins, 10);
+      }
+      now = DateTime(2026, 11, 27);
+      model.refreshDate();
+      expect(model.dailyRecoveryDate, '2026-11-25');
+      await model.open(const PuzzleId.daily('2026-11-25'));
+      complete(model);
+      expect(model.streak.count, 2);
+      expect(model.dailyRecoveryDate, '2026-11-26');
+      await model.flush();
+      model.dispose();
+      model = AppModel(
+        storage: store,
+        snapshot: await store.load(),
+        today: () => now,
+        loader: (_) async => fixture(),
+      )..setHaptics(false);
+      expect(model.dailyRecoveryDate, '2026-11-26');
+      await model.open(const PuzzleId.daily('2026-11-26'));
+      complete(model);
+      expect(model.streak.count, 2);
+      await model.open(const PuzzleId.daily('2026-11-27'));
+      complete(model);
+      expect(model.streak.count, 3);
+      expect(model.dailyRecoveryDate, isNull);
+      final balance = model.coinBalance;
+      await model.open(const PuzzleId.daily('2026-11-27'), replay: true);
+      complete(model);
+      expect(model.coinBalance, balance);
+      expect(model.streak.count, 3);
+      now = DateTime(2026, 11, 28);
+      await model.open(model.daily);
+      complete(model);
+      expect(model.completionCoins + model.dailyStreakCoins, 10);
+      model.dispose();
+    },
+  );
+
+  test(
+    'purchased freeze protects the next day during an active recovery',
+    () async {
+      var now = DateTime(2026, 12, 8);
+      final store = MemoryStorage();
+      final model = AppModel(
+        storage: store,
+        today: () => now,
+        loader: (_) async => fixture(),
+        snapshot: {
+          'ledger': [
+            {
+              'id': 'starter',
+              'label': 'Welcome coins',
+              'amount': 500,
+              'at': '2026-12-05T00:00:00.000Z',
+            },
+          ],
+          'playStreak': {
+            'count': 3,
+            'longest': 3,
+            'first': '2026-11-30',
+            'lastEarned': '2026-12-05',
+            'checkedThrough': '2026-12-05',
+          },
+        },
+      )..setHaptics(false);
+      expect(model.dailyRecoveryDate, '2026-12-06');
+      expect(await model.buyFreeze(), isTrue);
+      expect(model.coinBalance, 200);
+      await model.flush();
+      model.dispose();
+      now = DateTime(2026, 12, 9);
+      final restarted = AppModel(
+        storage: store,
+        snapshot: await store.load(),
+        today: () => now,
+        loader: (_) async => fixture(),
+      )..setHaptics(false);
+      expect(restarted.streak.count, 3);
+      expect(restarted.streak.freezes, 0);
+      expect(restarted.streak.days['2026-12-08'], 'protected');
+      expect(restarted.streak.recoveryDeadline, '2026-12-09');
+      expect(restarted.dailyRecoveryDate, '2026-12-06');
+      await restarted.flush();
+      final again = AppModel(
+        storage: store,
+        snapshot: await store.load(),
+        today: () => now,
+        loader: (_) async => fixture(),
+      )..setHaptics(false);
+      expect(again.streak.freezes, 0);
+      expect(again.streak.days['2026-12-08'], 'protected');
+      restarted.dispose();
+      again.dispose();
+    },
+  );
+
+  test('recovery pays only today and never pays skipped days', () async {
+    final store = MemoryStorage();
+    final model = AppModel(
+      storage: store,
+      snapshot: {
+        'playStreak': {
+          'count': 5,
+          'longest': 5,
+          'first': '2026-11-20',
+          'lastEarned': '2026-11-24',
+          'checkedThrough': '2026-11-24',
+        },
+      },
+      today: () => DateTime(2026, 11, 26),
+      loader: (_) async => fixture(),
+    )..setHaptics(false);
+    final before = model.coinBalance;
+    await model.open(const PuzzleId.daily('2026-11-25'));
+    complete(model);
+    expect(model.coinBalance, before);
+    expect(model.completionCoins, 0);
+    expect(model.lastReward, 0);
+    expect(model.dailyStreakCoins, 0);
+    expect(model.streak.count, 5);
+    await model.open(const PuzzleId.daily('2026-11-26'));
+    complete(model);
+    expect(model.streak.count, 6);
+    expect(model.dailyStreakCoins, 5);
+    expect(
+      model.transactions.where(
+        (tx) => tx.id.startsWith('daily-streak-reward/'),
+      ),
+      hasLength(1),
+    );
+    expect(
+      model.transactions.where((tx) => tx.id == 'clear/daily/2026-11-25'),
+      isEmpty,
+    );
+    expect(model.completionCoins + model.dailyStreakCoins, 15);
+    model.dispose();
+  });
 
   test(
     'resume and replay preserve the global wallet and ad deduplication',

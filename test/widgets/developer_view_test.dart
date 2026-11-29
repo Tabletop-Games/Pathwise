@@ -143,6 +143,15 @@ void main() {
     model.dispose();
   });
 
+  test('debug level access does not grant coins or cosmetics', () async {
+    final model = _model(debugTools: true);
+    expect(model.canPlayLevel(1000000), isTrue);
+    expect(model.coinBalance, economy.starterCoins);
+    expect(model.ownsTheme(PathwiseTheme.forestMint), isFalse);
+    expect(model.ownsTip(PathTip.crystal), isFalse);
+    model.dispose();
+  });
+
   testWidgets('the dashboard simulates days and unlocks progression', (
     tester,
   ) async {

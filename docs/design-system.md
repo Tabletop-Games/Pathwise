@@ -24,6 +24,8 @@ A polished, illustrated mobile puzzle game: a large board and a campaign path in
 
 The home screen places the Fortune Wheel beside streak and hint controls, then groups campaign, Daily Challenge and Time Attack before progress shortcuts and other destinations.
 
+Journey prepares scenery for the current and neighbouring chapters while Home is visible, and prepares the platform images used by the widget image cache before navigation. Scenery is fetched as the player scrolls; the finite set of Journey textures is retained for subsequent visits.
+
 ## Themes and accessibility
 
 `test/model/theme_contrast_test.dart` checks every palette in `PathwiseTheme.values`. Text must reach 4.5:1 and meaningful graphics 3:1 against the colour actually behind them. Cosmetic artwork in the Store is shown as it is; only the tip on the board gets a contrast halo, and only on the High Contrast and AMOLED themes.

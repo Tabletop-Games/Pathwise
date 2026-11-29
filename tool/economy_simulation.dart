@@ -348,11 +348,6 @@ class SimPlayer {
       );
     }
 
-    if (EconomyRules.milestones[streak + 1] case final milestone?) {
-      credit('streak_milestones', milestone.coins);
-      hints += milestone.hints;
-    }
-
     final payDay = (number - 1) % 30 == 0;
     if (online && profile.pay && payDay) {
       final sku = number % 90 == 1
@@ -460,11 +455,9 @@ class SimPlayer {
             goldenBonus: goldenBonus,
           ),
         );
-        if (streak > 0 && streak % economy.streakInterval == 0) {
-          credit(
-            'streak',
-            economy.streakBonus + progression.effect(Research.specialist),
-          );
+        credit('streak', economy.dailyStreakReward(streak) - 10);
+        if (streak > 0 && streak % 7 == 0) {
+          credit('streak', progression.effect(Research.specialist));
         }
       } else {
         level++;
@@ -583,6 +576,7 @@ class SimPlayer {
       AchievementMetric.themes: ownedThemes
           .where((theme) => economy.themePrice(theme) > 0)
           .length,
+      AchievementMetric.tips: ownedTips.length - 1,
       AchievementMetric.crates: progression.legendary,
     };
     for (final item in nativeAchievements) {

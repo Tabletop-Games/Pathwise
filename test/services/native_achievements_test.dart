@@ -126,8 +126,39 @@ void main() {
     },
   );
 
+  testWidgets('sharing appears only after claiming the reward', (tester) async {
+    final app = journeyModel(MemoryStorage(), {});
+    await clear(app, 1);
+    final sync = AchievementSync(app, enabled: false);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: sync),
+        ],
+        child: const MaterialApp(home: PlayGamesView()),
+      ),
+    );
+    final card = find.byKey(const ValueKey('firstSteps'));
+    expect(
+      find.descendant(of: card, matching: find.byTooltip('Share achievement')),
+      findsNothing,
+    );
+    await tester.tap(
+      find.descendant(of: card, matching: find.text('Claim 10')),
+    );
+    await tester.pump();
+    expect(
+      find.descendant(of: card, matching: find.byTooltip('Share achievement')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    sync.dispose();
+    app.dispose();
+  });
+
   test('catalog limits, reachable prices and hidden eligibility', () {
-    expect(nativeAchievements, hasLength(35));
+    expect(nativeAchievements, hasLength(80));
     expect(
       nativeAchievements.map((item) => item.id).toSet(),
       hasLength(nativeAchievements.length),
@@ -146,6 +177,35 @@ void main() {
       expect(item.progress({item.metric: -1}), 0);
       expect(item.earned({item.metric: item.target - 1}), false);
       expect(item.progress({item.metric: item.target + 1}), item.target);
+    }
+  });
+
+  test('tip milestones count owned collectibles and exclude the starter', () {
+    final app = AppModel(
+      storage: MemoryStorage(),
+      snapshot: {
+        'ownedTips': ['classic', 'cat', 'dog', 'rabbit'],
+      },
+    );
+    expect(app.achievementCounters[AchievementMetric.tips], 3);
+    expect(
+      achievement('tipsMilestone1').earned(app.achievementCounters),
+      isTrue,
+    );
+    expect(
+      achievement('tipsMilestone3').earned(app.achievementCounters),
+      isTrue,
+    );
+    expect(
+      achievement('tipsMilestone5').earned(app.achievementCounters),
+      isFalse,
+    );
+    app.dispose();
+  });
+
+  test('achievement descriptions have no trailing full stops', () {
+    for (final item in nativeAchievements) {
+      expect(item.description.endsWith('.'), isFalse, reason: item.id);
     }
   });
 
@@ -276,7 +336,7 @@ void main() {
       true,
     );
     expect(app.research(Research.magnet), true);
-    expect(app.unlockTheme(PathwiseTheme.forestMint), true);
+    expect(await app.unlockTheme(PathwiseTheme.forestMint), true);
     expect(app.achievementCounters[AchievementMetric.research], 1);
     expect(app.achievementCounters[AchievementMetric.themes], 1);
     expect(

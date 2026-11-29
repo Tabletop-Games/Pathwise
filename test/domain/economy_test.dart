@@ -3,6 +3,13 @@ import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/progression.dart';
 
 void main() {
+  test('Daily streak rewards increase every five completed days', () {
+    expect(
+      [for (var day = 1; day <= 15; day++) economy.dailyStreakReward(day)],
+      [10, 10, 10, 10, 10, 15, 15, 15, 15, 15, 20, 20, 20, 20, 20],
+    );
+  });
+
   test('Economy 2.0 does not compound research bonuses with timed boosts', () {
     expect(
       economy.campaignClearCoins(

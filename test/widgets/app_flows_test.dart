@@ -48,7 +48,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlayGamesView), findsOneWidget);
     expect(find.text('First Steps'), findsOneWidget);
-    final claim = find.text('Claim 10 coins').first;
+    final claim = find.text('Claim 10').first;
     await tester.ensureVisible(claim);
     await tester.tap(claim);
     await tester.pumpAndSettle();
@@ -153,6 +153,10 @@ void main() {
       final streakChip = find.byKey(const ValueKey('streak-chip'));
       final hintChip = find.byKey(const ValueKey('hint-chip'));
       expect(streakChip, findsOneWidget);
+      expect(
+        find.descendant(of: streakChip, matching: find.byType(ColorFiltered)),
+        findsNothing,
+      );
       expect(hintChip, findsOneWidget);
       expect(
         tester.getCenter(hintChip).dx,
@@ -759,7 +763,7 @@ void main() {
     model.dispose();
   });
 
-  testWidgets('chapter results offer a manual claim and return to Journey', (
+  testWidgets('chapter results open the treasure claim and return to Journey', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 820));
@@ -780,19 +784,13 @@ void main() {
     await tester.pump();
     expect(find.text('Level complete!'), findsOneWidget);
     expect(find.text('${chapterName(0)} complete'), findsNothing);
-    final claim = find.text('Claim chapter reward');
+    expect(find.text('Claim chapter reward'), findsNothing);
     final coins = model.coinBalance;
     final hints = model.hintsRemaining;
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Claim treasure'), findsOneWidget);
     expect(model.coinBalance, coins);
     expect(model.hintsRemaining, hints);
-    await tester.binding.handlePopRoute();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(model.chapterReady(0), isTrue);
-
-    await tester.tap(claim);
-    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Claim treasure'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
@@ -801,7 +799,7 @@ void main() {
     expect(model.hintsRemaining, hints + chapterRewardHints);
     await tester.tap(find.text('Done'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(claim, findsNothing);
+    expect(find.text('Claim chapter reward'), findsNothing);
 
     final returnToLevels = find.text('Return to Levels');
     await tester.ensureVisible(returnToLevels);
@@ -845,12 +843,42 @@ void main() {
     expect(find.text('Chapter 1 treasure claimed!'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(find.text('Open'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
     expect(find.text('Treasures · 1'), findsOneWidget);
+    await tester.tap(find.text('Treasures · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
+    model.dispose();
+  });
+
+  testWidgets('home opens the first pending treasure directly', (tester) async {
+    final model = AppModel(
+      storage: MemoryStorage(),
+      snapshot: {
+        'journey': {
+          'chapterChests': [0, 1],
+        },
+      },
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+    );
+    await tester.tap(find.text('Chapter treasures · 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chapter treasures'), findsNothing);
+    expect(find.text('Chapter 1 treasure'), findsOneWidget);
+    await tester.tap(find.text('Claim treasure'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(model.pendingChapterChests, [1]);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chapter treasures · 1'), findsOneWidget);
+    await tester.tap(find.text('Chapter treasures · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chapter 2 treasure'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
   });
 
@@ -891,6 +919,57 @@ void main() {
     model.dispose();
   });
   testWidgets(
+    'Home offers missed Daily challenges in order for streak recovery',
+    (tester) async {
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {
+          'playStreak': {
+            'count': 2,
+            'longest': 2,
+            'first': '2026-11-23',
+            'lastEarned': '2026-11-24',
+            'checkedThrough': '2026-11-24',
+            'days': {'2026-11-23': 'played', '2026-11-24': 'played'},
+          },
+        },
+        today: () => DateTime(2026, 11, 27),
+        loader: (_) async => fixture(),
+      )..setHaptics(false);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+      );
+      expect(find.text('Restore your 2-day streak'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('streak-chip')),
+          matching: find.byType(ColorFiltered),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Restore your 2-day streak'));
+      await tester.pumpAndSettle();
+      expect(model.activeId?.key, 'daily-checkpoint/2026-11-25/1');
+      for (var stage = 0; stage < 3; stage++) {
+        complete(model);
+        await tester.pumpAndSettle();
+        if (stage < 2) {
+          await tester.tap(find.text('Next checkpoint'));
+          await tester.pumpAndSettle();
+        }
+      }
+      expect(model.streak.count, 2);
+      expect(find.textContaining('on hold'), findsOneWidget);
+      await tester.ensureVisible(find.text('Next Daily'));
+      await tester.tap(find.text('Next Daily'));
+      await tester.pumpAndSettle();
+      expect(model.activeId?.key, 'daily-checkpoint/2026-11-26/1');
+      await tester.pumpWidget(const SizedBox.shrink());
+      model.dispose();
+    },
+  );
+
+  testWidgets(
     'Daily result shares the finished challenge date and real hints',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 900));
@@ -918,11 +997,38 @@ void main() {
         expect(model.hintsRemaining, 2);
         complete(model);
       }
+      await tester.pumpAndSettle();
+      Finder calendarDay(String label) => find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == label,
+      );
+      expect(calendarDay('2026-11-17, No completion recorded'), findsOneWidget);
+      expect(calendarDay('2026-11-23, today, Completed'), findsOneWidget);
+      expect(calendarDay('2026-11-24, Upcoming'), findsNothing);
+      expect(find.text('1-day streak'), findsOneWidget);
+      expect(find.text('Streak started!'), findsOneWidget);
+      expect(find.textContaining('Best ·'), findsOneWidget);
+      expect(find.text('Daily · +10 coins'), findsOneWidget);
+      await tester.tap(find.text('Replay'));
+      await tester.pumpAndSettle();
+      expect(model.activeId?.checkpoint, 1);
+      complete(model);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next checkpoint'));
+      await tester.pumpAndSettle();
+      expect(model.activeId?.checkpoint, 2);
+      complete(model);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next checkpoint'));
+      await tester.pumpAndSettle();
+      expect(model.activeId?.checkpoint, isNull);
+      expect(model.complete, isFalse);
+      complete(model);
+      await tester.pumpAndSettle();
       final balance = model.coinBalance;
       date = DateTime(2026, 11, 24);
       model.refreshDate();
       await tester.pumpAndSettle();
-      final share = find.text('Share Today’s Result');
+      final share = find.text('Share Daily Result');
       await tester.ensureVisible(share);
       await tester.pumpAndSettle();
       await tester.tap(share);

@@ -918,7 +918,18 @@ class _StoreViewState extends State<StoreView> {
       price: price,
       art: SizedBox(width: 96, child: _thumb(candidate, model.equippedTip)),
     );
-    if (yes) model.unlockTheme(theme);
+    if (!yes) return;
+    setState(() => _busy = true);
+    final purchased = await model.unlockTheme(theme);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!purchased) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Couldn’t save this purchase. Try again.'),
+        ),
+      );
+    }
   }
 
   Future<void> _buyTip(AppModel model, PathTip tip) async {

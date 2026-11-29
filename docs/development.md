@@ -28,6 +28,8 @@ cp config/production.example.json /secure/pathwise-production.json
 
 Gradle reads `PATHWISE_GAMES_PROJECT_ID` (the Play Games application ID number; unset means Play Games is off). Release signing reads `PATHWISE_KEYSTORE`, `PATHWISE_KEY_ALIAS`, `PATHWISE_STORE_PASSWORD` and `PATHWISE_KEY_PASSWORD`; without them Gradle builds unsigned artifacts. The debug package (`com.shenmareparas.pathwise.debug`) uses a local fake cloud save and ad test mode, so test progress never reaches a production save. Publisher-side setup is in [play-console-setup.md](play-console-setup.md).
 
+Debug builds unlock level navigation. Coins, themes, tips and other progression use the normal game rules.
+
 ## Build and run
 
 ```sh
@@ -46,6 +48,7 @@ adb shell monkey -p com.shenmareparas.pathwise.debug -c android.intent.category.
 ```
 
 Turn off Wi-Fi and mobile data on the emulator to check that play continues offline and that the offline notice appears once.
+
 
 ## Verification
 

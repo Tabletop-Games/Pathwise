@@ -111,14 +111,12 @@ final class GameAssetCache extends ChangeNotifier {
   static final instance = GameAssetCache._();
 
   final _images = <String, ui.Image>{};
-  final _loading = <String>{};
+  final _loading = <String, Future<void>>{};
 
   ui.Image? imageFor(String assetPath) {
     final cached = _images[assetPath];
     if (cached != null) return cached;
-    if (_loading.add(assetPath)) {
-      unawaited(_load(assetPath));
-    }
+    unawaited(_ensureLoaded(assetPath));
     return null;
   }
 
@@ -127,7 +125,7 @@ final class GameAssetCache extends ChangeNotifier {
   Future<void> preloadAll() async {
     const coinPath = 'assets/art/resources/coin.webp';
     if (!_images.containsKey(coinPath)) {
-      await _load(coinPath, targetWidth: 96, targetHeight: 96);
+      await _ensureLoaded(coinPath, targetWidth: 96, targetHeight: 96);
     }
   }
 
@@ -135,10 +133,65 @@ final class GameAssetCache extends ChangeNotifier {
   Future<void> preloadBiomes() => Future.wait([
     for (final biome in BiomeKind.values)
       if (!_images.containsKey(journeyTerrainPath(biome)))
-        _load(journeyTerrainPath(biome)),
+        _ensureLoaded(journeyTerrainPath(biome)),
     for (final prop in journeyPropPaths)
-      if (!_images.containsKey(prop)) _load(prop),
+      if (!_images.containsKey(prop)) _ensureLoaded(prop),
   ]);
+
+  /// Warms only the scenery around the chapter that will be visible.
+  Future<void> preloadJourneyChapter(int chapter) {
+    final biomes = <BiomeKind>{
+      for (final index in [chapter - 1, chapter, chapter + 1])
+        if (index >= 0) BiomeKind.values[index % BiomeKind.values.length],
+    };
+    final paths = <String>{
+      for (final biome in biomes) journeyTerrainPath(biome),
+      'assets/art/journey/prop_forest_rocks.webp',
+      'assets/art/journey/iso_ruin_terrace.png',
+      for (final biome in biomes)
+        ...switch (biome) {
+          BiomeKind.ocean => [
+            'assets/art/journey/prop_ocean_palm.webp',
+            'assets/art/journey/iso_ocean_cove.png',
+          ],
+          BiomeKind.forest => [
+            'assets/art/journey/prop_forest_trees.png',
+            'assets/art/journey/iso_forest_grove.png',
+          ],
+          BiomeKind.winter => [
+            'assets/art/journey/prop_winter_pine.webp',
+            'assets/art/journey/prop_winter_ice.webp',
+            'assets/art/journey/iso_winter_glacier.png',
+          ],
+          BiomeKind.desert => [
+            'assets/art/journey/prop_desert_cactus.webp',
+            'assets/art/journey/iso_desert_mesa.png',
+          ],
+        },
+    };
+    return Future.wait(paths.map(_ensureLoaded));
+  }
+
+  Future<void> _ensureLoaded(
+    String path, {
+    int? targetWidth,
+    int? targetHeight,
+  }) {
+    if (_images.containsKey(path)) return Future.value();
+    final existing = _loading[path];
+    if (existing != null) return existing;
+    final completer = Completer<void>();
+    _loading[path] = completer.future;
+    () async {
+      try {
+        await _load(path, targetWidth: targetWidth, targetHeight: targetHeight);
+      } finally {
+        if (identical(_loading[path], completer.future)) _loading.remove(path);
+        completer.complete();
+      }
+    }();
+    return completer.future;
+  }
 
   /// Evicts Journey-specific terrain and prop textures when leaving the Journey
   /// screen so decoded bitmaps do not remain pinned across other views.
@@ -183,8 +236,6 @@ final class GameAssetCache extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // Headless unit tests without asset bundle fall back to vector painters.
-    } finally {
-      _loading.remove(assetPath);
     }
   }
 }

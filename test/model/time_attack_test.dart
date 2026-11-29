@@ -73,13 +73,13 @@ void main() {
     expect(restored.attack!.fastest, 5000);
     expect(restored.attackBest, 200);
     expect(restored.attack!.coins, 6);
-    expect(restored.coinBalance, 76);
+    expect(restored.coinBalance, 56);
     restored.refreshAttackClock();
     await restored.flush();
     final restarted = app(store, data: await store.load(), now: () => time);
     restarted.refreshAttackClock();
     expect(restarted.attackHistory, hasLength(1));
-    expect(restarted.coinBalance, 76);
+    expect(restarted.coinBalance, 56);
     restored.dispose();
     restarted.dispose();
   });

@@ -46,41 +46,37 @@ void main() {
     model.dispose();
   });
 
-  test(
-    'tip purchase is a single durable debit and equip remains explicit',
-    () async {
-      final storage = MemoryStorage();
-      final model = AppModel(
-        storage: storage,
-        snapshot: {
-          'ledger': [
-            {
-              'id': 'starter',
-              'label': 'Welcome',
-              'amount': 320,
-              'at': '2026-01-01T00:00:00Z',
-            },
-          ],
-        },
-      );
-      final results = await Future.wait([
-        model.buyTip(PathTip.crystal),
-        model.buyTip(PathTip.crystal),
-      ]);
-      expect(results.where((x) => x).length, 1);
-      expect(model.coinBalance, 80);
-      expect(model.ownsTip(PathTip.crystal), isTrue);
-      expect(model.equippedTip, PathTip.classic);
-      expect(await model.equipTip(PathTip.crystal), isTrue);
-      final saved = await storage.load();
-      final restored = AppModel(storage: storage, snapshot: saved);
-      expect(restored.coinBalance, 80);
-      expect(restored.ownsTip(PathTip.crystal), isTrue);
-      expect(restored.equippedTip, PathTip.crystal);
-      model.dispose();
-      restored.dispose();
-    },
-  );
+  test('tip purchase atomically debits and equips', () async {
+    final storage = MemoryStorage();
+    final model = AppModel(
+      storage: storage,
+      snapshot: {
+        'ledger': [
+          {
+            'id': 'starter',
+            'label': 'Welcome',
+            'amount': 320,
+            'at': '2026-01-01T00:00:00Z',
+          },
+        ],
+      },
+    );
+    final results = await Future.wait([
+      model.buyTip(PathTip.crystal),
+      model.buyTip(PathTip.crystal),
+    ]);
+    expect(results.where((x) => x).length, 1);
+    expect(model.coinBalance, 80);
+    expect(model.ownsTip(PathTip.crystal), isTrue);
+    expect(model.equippedTip, PathTip.crystal);
+    final saved = await storage.load();
+    final restored = AppModel(storage: storage, snapshot: saved);
+    expect(restored.coinBalance, 80);
+    expect(restored.ownsTip(PathTip.crystal), isTrue);
+    expect(restored.equippedTip, PathTip.crystal);
+    model.dispose();
+    restored.dispose();
+  });
 
   test(
     'insufficient balance and failed persistence do not issue duplicate debits',
@@ -108,12 +104,14 @@ void main() {
       expect(await rich.buyTip(PathTip.crystal), isFalse);
       expect(rich.storageError, isTrue);
       expect(await rich.buyTip(PathTip.crystal), isFalse);
-      expect(rich.coinBalance, 30);
+      expect(rich.coinBalance, 270);
+      expect(rich.ownsTip(PathTip.crystal), isFalse);
+      expect(rich.equippedTip, PathTip.classic);
       store.fail = false;
       expect(await rich.flush(), isTrue);
       final restored = AppModel(storage: store, snapshot: await store.load());
-      expect(restored.ownsTip(PathTip.crystal), isTrue);
-      expect(restored.coinBalance, 30);
+      expect(restored.ownsTip(PathTip.crystal), isFalse);
+      expect(restored.coinBalance, 270);
       rich.dispose();
       restored.dispose();
     },

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -32,12 +33,6 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
   int? _lastFocusedLevel;
   double _extent = 72;
 
-  @override
-  void initState() {
-    super.initState();
-    GameAssetCache.instance.preloadBiomes();
-  }
-
   // Keep subpixel precision in the scroll offset, including at large text sizes.
   static int _maxLevelForExtent(double extent) =>
       maxJourneyLevelForExtent(extent, slotsPerChapter: _slotsPerChapter);
@@ -48,6 +43,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
       math.max(0.0, (slot + 0.5) * _extent - viewportHeight * 0.34);
 
   void _focusLevel(int level) {
+    unawaited(GameAssetCache.instance.preloadJourneyChapter(chapterFor(level)));
     final scroll = _scroll;
     if (scroll == null || !scroll.hasClients) return;
     final viewportHeight = scroll.position.viewportDimension;
@@ -67,10 +63,16 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
     }
   }
 
+  void _prefetchScenery() {
+    final scroll = _scroll;
+    if (scroll == null || !scroll.hasClients) return;
+    final chapter = (scroll.offset / _extent / _slotsPerChapter).floor();
+    unawaited(GameAssetCache.instance.preloadJourneyChapter(chapter));
+  }
+
   @override
   void dispose() {
     _scroll?.dispose();
-    GameAssetCache.instance.evictJourneyAssets();
     super.dispose();
   }
 
@@ -240,6 +242,8 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                             constraints.maxHeight,
                           ),
                         );
+                        _scroll!.removeListener(_prefetchScenery);
+                        _scroll!.addListener(_prefetchScenery);
                         if (refocus ||
                             (previousOffset != null && oldExtent != _extent)) {
                           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -926,64 +930,67 @@ class _ChestStop extends StatelessWidget {
 AnimationStyle? _journeyAnimationStyle(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ? AnimationStyle.noAnimation : null;
 
-Future<void> showChapterTreasures(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      sheetAnimationStyle: _journeyAnimationStyle(context),
-      builder: (context) {
-        final model = context.watch<AppModel>();
-        final palette = BoardPalette.palettes[model.theme]!;
-        final pending = model.pendingChapterChests;
-        return SafeArea(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            itemCount: pending.length + 1,
-            itemBuilder: (context, index) => index == 0
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      'Chapter treasures',
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800),
+Future<void> showChapterTreasures(BuildContext context) async {
+  final chapter = await showModalBottomSheet<int>(
+    context: context,
+    sheetAnimationStyle: _journeyAnimationStyle(context),
+    builder: (context) {
+      final model = context.watch<AppModel>();
+      final palette = BoardPalette.palettes[model.theme]!;
+      final pending = model.pendingChapterChests;
+      return SafeArea(
+        child: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          itemCount: pending.length + 1,
+          itemBuilder: (context, index) => index == 0
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    'Chapter treasures',
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GameCard(
+                    onTap: () => Navigator.pop(context, pending[index - 1]),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
                     ),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: GameCard(
-                      onTap: () =>
-                          showChapterReward(context, pending[index - 1]),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          GameArt(ArtKind.treasure, size: 38),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              chapterName(pending[index - 1]),
-                              style: TextStyle(
-                                color: palette.ink,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
+                    child: Row(
+                      children: [
+                        GameArt(ArtKind.treasure, size: 38),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            chapterName(pending[index - 1]),
+                            style: TextStyle(
+                              color: palette.ink,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
                             ),
                           ),
-                          ActionPill(
-                            label: 'Open',
-                            tone: ActionTone.primary,
-                            onTap: () =>
-                                showChapterReward(context, pending[index - 1]),
-                          ),
-                        ],
-                      ),
+                        ),
+                        ActionPill(
+                          label: 'Open',
+                          tone: ActionTone.primary,
+                          onTap: () =>
+                              Navigator.pop(context, pending[index - 1]),
+                        ),
+                      ],
                     ),
                   ),
-          ),
-        );
-      },
-    );
+                ),
+        ),
+      );
+    },
+  );
+  if (chapter != null && context.mounted) {
+    await showChapterReward(context, chapter);
+  }
+}
 
 class _JumpDialog extends StatefulWidget {
   const _JumpDialog({required this.maximumLevel});

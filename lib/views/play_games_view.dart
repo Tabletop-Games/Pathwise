@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/economy.dart';
 import '../model/native_achievements.dart';
+import '../ui/game_art.dart';
 import '../ui/game_ui.dart';
 
 class PlayGamesView extends StatefulWidget {
@@ -21,6 +23,16 @@ class PlayGamesView extends StatefulWidget {
 class _PlayGamesViewState extends State<PlayGamesView> {
   bool _busy = false;
   String _message = '';
+  final _recentlyClaimed = <String>{};
+  final _claimTimers = <Timer>[];
+
+  @override
+  void dispose() {
+    for (final timer in _claimTimers) {
+      timer.cancel();
+    }
+    super.dispose();
+  }
 
   Future<void> _run(Future<String> Function() action) async {
     setState(() => _busy = true);
@@ -28,7 +40,7 @@ class _PlayGamesViewState extends State<PlayGamesView> {
     try {
       message = await action();
     } catch (_) {
-      message = 'Google Play is unavailable right now.';
+      message = 'Google Play is unavailable right now';
     } finally {
       if (mounted) {
         setState(() {
@@ -40,8 +52,8 @@ class _PlayGamesViewState extends State<PlayGamesView> {
   }
 
   String _accountMessage(AchievementSync sync) => sync.accountMismatch
-      ? 'You switched Play Games accounts. Switch back to sync this save’s progress.'
-      : 'Showing your progress and unlocks Google Play has confirmed.';
+      ? 'You switched Play Games accounts. Switch back to sync this save’s progress'
+      : 'Showing your progress and unlocks Google Play has confirmed';
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +70,8 @@ class _PlayGamesViewState extends State<PlayGamesView> {
         .where(
           (item) =>
               item.earned(counters) &&
-              !model.nativeAchievementRewardClaimed(item),
+              (!model.nativeAchievementRewardClaimed(item) ||
+                  _recentlyClaimed.contains(item.id)),
         )
         .toList();
     final inProgress =
@@ -102,9 +115,9 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                     : () => _run(
                         () async => switch (await sync.openNative()) {
                           NativeAchievementScreen.opened => '',
-                          NativeAchievementScreen.signInUnavailable => 'Play Games sign-in is unavailable. You can keep earning achievements here.',
+                          NativeAchievementScreen.signInUnavailable => 'Play Games sign-in is unavailable. You can keep earning achievements here',
                           NativeAchievementScreen.unavailable =>
-                            'Google Play’s achievement screen could not open.',
+                            'Google Play’s achievement screen could not open',
                         },
                       ),
                 child: const Text('Open Google Play Achievements'),
@@ -140,7 +153,7 @@ class _PlayGamesViewState extends State<PlayGamesView> {
               Semantics(liveRegion: true, child: Text(_message)),
             Text(
               sync.configuredCount == 0 || !sync.enabled
-                  ? 'Google Play synchronization is unavailable in this build. You can still earn achievements locally.'
+                  ? 'Saved on this device · Play Games unavailable'
                   : switch (sync.status) {
                       AchievementSyncStatus.syncing =>
                         'Checking Google Play progress…',
@@ -164,7 +177,31 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                   ),
                 ),
                 for (final item in section.$2)
-                  _AchievementCard(item: item, model: model, sync: sync),
+                  _AchievementCard(
+                    key: ValueKey(item.id),
+                    item: item,
+                    model: model,
+                    sync: sync,
+                    celebrating: _recentlyClaimed.contains(item.id),
+                    onClaim: () async {
+                      setState(() => _recentlyClaimed.add(item.id));
+                      final success = await model.claimNativeAchievementReward(
+                        item,
+                      );
+                      if (!mounted) return;
+                      if (success && !MediaQuery.disableAnimationsOf(context)) {
+                        _claimTimers.add(
+                          Timer(const Duration(milliseconds: 900), () {
+                            if (mounted) {
+                              setState(() => _recentlyClaimed.remove(item.id));
+                            }
+                          }),
+                        );
+                      } else {
+                        setState(() => _recentlyClaimed.remove(item.id));
+                      }
+                    },
+                  ),
               ],
           ],
         ),
@@ -178,11 +215,16 @@ class _AchievementCard extends StatelessWidget {
     required this.item,
     required this.model,
     required this.sync,
+    required this.celebrating,
+    required this.onClaim,
+    super.key,
   });
 
   final NativeAchievement item;
   final AppModel model;
   final AchievementSync sync;
+  final bool celebrating;
+  final Future<void> Function() onClaim;
 
   @override
   Widget build(BuildContext context) {
@@ -197,8 +239,32 @@ class _AchievementCard extends StatelessWidget {
       sync.confirmedSteps(item),
     ).clamp(0, item.target);
     final reward = economy.nativeAchievementCoins(item);
+    final inlineClaim =
+        local &&
+        !claimed &&
+        MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(13) <= 16;
+    final claimButton = FilledButton(
+      onPressed: model.storageError ? null : onClaim,
+      style: FilledButton.styleFrom(
+        backgroundColor: palette.route,
+        foregroundColor: palette.onRoute,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        visualDensity: VisualDensity.compact,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const GameArt(ArtKind.coin, size: 18),
+          const SizedBox(width: 4),
+          Text('Claim $reward'),
+        ],
+      ),
+    );
+
     final status = local
-        ? 'Ready to claim'
+        ? ''
         : confirmed
         ? 'Unlocked on Google Play'
         : '$progress / ${item.target}';
@@ -210,29 +276,41 @@ class _AchievementCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (item.metric == AchievementMetric.tips)
+                  Image.asset(
+                    'assets/art/tips/rabbit.webp',
+                    width: 28,
+                    height: 28,
+                    cacheWidth: 96,
+                  )
+                else
+                  GameArt(switch (item.metric) {
+                    AchievementMetric.solves ||
+                    AchievementMetric.threeStar => ArtKind.levels,
+                    AchievementMetric.hintFree ||
+                    AchievementMetric.precision => ArtKind.hint,
+                    AchievementMetric.daily => ArtKind.calendar,
+                    AchievementMetric.attackFinished ||
+                    AchievementMetric.attackScore => ArtKind.timer,
+                    AchievementMetric.research => ArtKind.research,
+                    AchievementMetric.themes => ArtKind.brush,
+                    AchievementMetric.tips => ArtKind.levels,
+                    AchievementMetric.crates => ArtKind.crate,
+                  }, size: 28),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.name,
-                        style: TextStyle(
-                          color: palette.ink,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.description,
-                        style: TextStyle(color: palette.mutedInk, fontSize: 13),
-                      ),
-                    ],
+                  child: Text(
+                    item.name,
+                    style: TextStyle(
+                      color: palette.ink,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
-                if (earned)
+                if (inlineClaim) ...[const SizedBox(width: 6), claimButton],
+                if (claimed)
                   IconButton(
                     tooltip: 'Share achievement',
                     icon: const Icon(Icons.share_outlined),
@@ -243,7 +321,22 @@ class _AchievementCard extends StatelessWidget {
                   ),
               ],
             ),
-            if (!claimed) ...[
+            const SizedBox(height: 3),
+            Text(
+              item.description,
+              style: TextStyle(color: palette.mutedInk, fontSize: 13),
+            ),
+            if (claimed && celebrating) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Reward claimed!',
+                style: TextStyle(
+                  color: palette.route,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+            if (!claimed && !inlineClaim) ...[
               const SizedBox(height: 10),
               if (!earned) ...[
                 ClipRRect(
@@ -274,19 +367,7 @@ class _AchievementCard extends StatelessWidget {
                     ),
                   ),
                   if (local && !claimed)
-                    FilledButton(
-                      onPressed: model.storageError
-                          ? null
-                          : () => model.claimNativeAchievementReward(item),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: palette.route,
-                        foregroundColor: palette.onRoute,
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: Text('Claim $reward coins'),
-                    )
+                    claimButton
                   else if (!claimed)
                     Text(
                       '$reward coins',

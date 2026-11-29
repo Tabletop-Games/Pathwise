@@ -42,8 +42,7 @@ class EconomyRules {
   const EconomyRules();
 
   int get starterCoins => 50;
-  int get streakBonus => 25;
-  int get streakInterval => 7;
+  int dailyStreakReward(int day) => 10 + 5 * ((day < 1 ? 0 : day - 1) ~/ 5);
   static const automaticAdGap = Duration(minutes: 3);
   Duration get afterRewardedGap => const Duration(minutes: 1);
   int get exitsPerInterstitial => 5;
@@ -68,17 +67,6 @@ class EconomyRules {
       solves < 2 ? 0 : (solves < 8 ? solves : 8) * 3;
   int get freezePrice => 300;
   int get maxFreezes => 2;
-  static const milestones = <int, ({int coins, int hints})>{
-    1: (coins: 20, hints: 0),
-    3: (coins: 50, hints: 0),
-    7: (coins: 100, hints: 1),
-    14: (coins: 200, hints: 1),
-    30: (coins: 400, hints: 2),
-    60: (coins: 600, hints: 2),
-    100: (coins: 1000, hints: 3),
-    150: (coins: 1200, hints: 3),
-    200: (coins: 1500, hints: 3),
-  };
   int clearReward(PlayMode mode) => switch (mode) {
     PlayMode.levels => 5,
     PlayMode.daily => 10,

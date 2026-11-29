@@ -68,6 +68,40 @@ void main() {
     },
   );
 
+  test(
+    'Daily timer carries completed stage times without double counting',
+    () async {
+      const day = '2026-11-22';
+      final model = app(
+        store,
+        data: {
+          'dailyCheckpoints': {
+            'daily-checkpoint/$day/1': {'milliseconds': 12000, 'hints': 0},
+            'daily-checkpoint/$day/2': {'milliseconds': 18000, 'hints': 0},
+          },
+        },
+      );
+      await model.open(const PuzzleId.dailyCheckpoint(day, 2));
+      expect(
+        model.displayElapsed(const Duration(seconds: 18)),
+        const Duration(seconds: 30),
+      );
+      await model.open(const PuzzleId.daily(day));
+      expect(
+        model.displayElapsed(const Duration(seconds: 4)),
+        const Duration(seconds: 34),
+      );
+      complete(model);
+      expect(
+        model.result(const PuzzleId.daily(day))!.milliseconds,
+        greaterThanOrEqualTo(30000),
+      );
+      await model.open(const PuzzleId.daily(day));
+      expect(model.displayElapsed(model.elapsed.value), model.elapsed.value);
+      model.dispose();
+    },
+  );
+
   test('result and daily streak persist once per puzzle', () async {
     final app = await launch();
     final yesterday = app.daily;

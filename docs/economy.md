@@ -10,7 +10,7 @@ All coins live in one local ledger (`Wallet`). Every credit and debit has a stab
 | --- | --- |
 | New profile | 50 coins and 3 hints |
 | First campaign clear | `(5 + stars) × boost multiplier`, plus Research bonuses |
-| First Daily Challenge board clear | `10 × boost multiplier`, plus Research bonuses |
+| First Daily Challenge clear | 10 coins for days 1–5, increasing by 5 coins every five completed streak days, plus applicable boost and Research bonuses |
 | Time Attack | 3 coins per solve, paid from the second solve, capped at 24 |
 | Coin video | 20 coins, up to 6 per local day; the 4th adds 40 once per day |
 | Completion video (campaign) | The difference up to the chosen 2×/3×/4× on the clear's earned coins, once per level |
@@ -18,11 +18,11 @@ All coins live in one local ledger (`Wallet`). Every credit and debit has a stab
 | Mystery reward | Every 10th first campaign clear: coins (25–100), a boost, a tip or a theme; claimed with a video |
 | Supply crate | 20, 35, 55, 75 or 90 coins (35/30/20/10/5 %); see below |
 | Fortune Wheel | 8, 15, 25, 40, 70 or 100 coins (30/25/20/15/8/2 %); one free spin per 24 h, plus video spins |
-| Daily streak | Day 1/3/7/14/30/60/100/150/200 pay 20/50/100/200/400/600/1,000/1,200/1,500 coins and 0/0/1/1/2/2/3/3/3 hints; every 7th day also pays 25 coins plus Research |
-| Achievements | 14 automatic achievements pay 20–500 coins each. Each local achievement offers a separate one-time claim. Rewards start at 10 coins per achievement type and rise by 10 coins for each higher milestone in that type. |
+| Daily streak | Each five completed Daily challenges raises the next Daily reward by 5 coins. Freeze days do not increase the count. Missed challenges completed during recovery pay no coins; only today’s challenge pays its reward once the streak is restored |
+| Achievements | 14 automatic achievements pay 20–500 coins each. Each local achievement offers a separate one-time claim. Rewards start at 10 coins per achievement type and rise by 10 coins for each higher milestone in that type. Tip collection counts owned tips other than the starter tip, including discoveries and purchases. |
 | Coin packs, Premium | Real-money purchases through Google Play ([monetization.md](monetization.md)); Premium also pays 1,000 coins once |
 
-The boost multiplier applies to the base and star part of a clear. Research bonuses are added after and are not multiplied. Replays never repeat first-clear rewards.
+The boost multiplier applies to the 10-coin Daily base and the base and star part of a campaign clear. Streak tier coins are added separately. Research bonuses are added after and are not multiplied. Replays never repeat first-clear rewards.
 
 Rewarded video limits are intentionally few. The only per-day cap is 6 coin videos. Hint videos, boost videos and wheel video spins have no local daily cap, so Google's own ad availability and the reward-day anti-rollback check limit them. The 3× Power Surge boost video unlocks once per day after the fourth coin video. Every rewarded payout requires the SDK's earned callback, applies once per reward instance, and is persisted before the player sees it.
 
@@ -37,7 +37,7 @@ Rewarded video limits are intentionally few. The only per-day cap is 6 coin vide
 | Research | `base × (rank + 2) × (rank + 3) ÷ 6` per rank; advanced specialties use a fixed multiplier table. |
 | Boosts | 60–160 coins before Research discounts. |
 
-Previewing never purchases or equips. Buying writes one ledger debit and the ownership in a single save. Apply is a separate action.
+Previewing never purchases or equips. Buying a theme or tip writes the debit, ownership and equipped choice in one save. Owned cosmetics can be applied separately.
 
 ## Research
 
@@ -54,7 +54,7 @@ Ranks are permanent and bought with coins. Prices follow the curve above with ea
 | Boost Efficiency | +2 % boost duration | 8 |
 | Smart Savings | +1 % boost price discount | 6 |
 | Momentum | +2 coins at every fifth first clear | 8 |
-| Daily Specialist | +5 coins on each seven-day streak award | 6 |
+| Daily Specialist | +5 coins on every seventh completed streak day | 6 |
 | Boost Tuning (needs Boost Efficiency) | +1 % duration | 8 |
 | Contract Supply (needs Smart Savings) | +1 % discount | 8 |
 | Supply Routes (needs Treasure Hunter) | −2 s between crate offers | 8 |

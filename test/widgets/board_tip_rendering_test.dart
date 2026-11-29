@@ -110,6 +110,89 @@ void main() {
   );
 
   testWidgets(
+    'portal exit does not expose its centre diamond behind the moving tip',
+    (tester) async {
+      final puzzle = Puzzle(4, [0, 15], portal: (1, 14));
+      final game = GameController(
+        VerifiedPuzzle(puzzle, const [
+          0,
+          1,
+          14,
+          13,
+          12,
+          8,
+          9,
+          10,
+          11,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          15,
+        ]),
+      );
+      game.restore([0, 1, 14], [], 0, null);
+      final controls = _TestBoardControls(game);
+      final captureKey = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox.square(
+                dimension: 400,
+                child: RepaintBoundary(
+                  key: captureKey,
+                  child: StatefulBuilder(
+                    builder: (context, update) {
+                      controls.changed = () => update(() {});
+                      return PuzzleBoard(
+                        model: controls,
+                        puzzle: puzzle,
+                        palette: BoardPalette.palettes[PathwiseTheme.field]!,
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final grid = find.byKey(const ValueKey('puzzle-grid'));
+      final origin = tester.getTopLeft(grid);
+      final drag = await tester.startGesture(origin + const Offset(250, 350));
+      await drag.moveTo(origin + const Offset(215, 350));
+      await tester.pump();
+      expect(controls.path.last, 14);
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(captureKey),
+      );
+      final pixel = await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        final bytes = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        final index = (350 * image.width + 260) * 4;
+        final rgba = [
+          for (var offset = 0; offset < 4; offset++)
+            bytes.getUint8(index + offset),
+        ];
+        image.dispose();
+        return rgba;
+      });
+      expect(
+        pixel![0],
+        greaterThan(80),
+        reason: 'The teal portal diamond must not protrude from the path',
+      );
+      await drag.up();
+    },
+  );
+
+  testWidgets(
     'custom tip remains visible after invalid checkpoint rejection settles',
     (tester) async {
       final puzzle = Puzzle(3, [0, 4, 8]);

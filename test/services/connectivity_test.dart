@@ -223,7 +223,7 @@ void main() {
         economy.themePrice(PathwiseTheme.forestMint),
         greaterThan(model.coinBalance),
       );
-      expect(model.unlockTheme(PathwiseTheme.forestMint), isFalse);
+      expect(await model.unlockTheme(PathwiseTheme.forestMint), isFalse);
       expect(await model.grantAdBonus('ad-1'), isFalse);
       expect(await model.grantHintAd('hint-ad-1'), isFalse);
     });
