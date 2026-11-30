@@ -77,7 +77,7 @@ class _CompletionBonusState extends State<CompletionBonus>
       model.selectCompletionMultiplier(accessibleMultiplier);
     }
     final reward = model.completionRewardCallback();
-    if (reward == null) return;
+    if (_busy || reward == null) return;
     setState(() {
       _busy = true;
       _message = null;
@@ -905,9 +905,9 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                     label: _busy
                         ? 'Preparing video…'
                         : !model.onlineReady
-                        ? 'Offline · tap to retry'
+                        ? 'Reconnect to claim'
                         : _unavailable
-                        ? 'No video available · retry'
+                        ? 'Try video again'
                         : 'Watch ad to claim',
                     variant: GameButtonVariant.rewarded,
                     expand: false,

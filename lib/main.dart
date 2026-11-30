@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,7 @@ import 'model/app_themes.dart';
 import 'model/game_state.dart';
 import 'model/user_preferences.dart';
 import 'ui/art/game_assets.dart';
+import 'ui/game_components.dart';
 import 'views/cloud_save_section.dart';
 import 'views/components/brand_mark.dart';
 import 'views/connection_view.dart';
@@ -46,7 +48,7 @@ void main() async {
   final clock = AttackClock();
   final connectivity = ConnectivityService(probe: () => probeInternet());
   final keyValues = PreferencesKeyValueStore();
-  final session = AppSession();
+  final session = AppSession(storage);
   session.cloud = CloudSyncService(
     provider: cloudProviderFor(keyValues),
     store: keyValues,
@@ -57,26 +59,10 @@ void main() async {
     snapshot: () => session.model.snapshotMap(),
     apply: session.replaceModel,
     isOnline: () => connectivity.online,
+    isDeviceSaveReadable: () => !storage.isProtected,
   );
   session.connectivity = connectivity;
-  // Campaign levels come from packs bundled with the app and packs downloaded
-  // later. The catalogue outlives any one AppModel, so a cloud restore keeps
-  // the downloaded packs.
-  final catalogue = await CatalogueRuntime.open(
-    isOnline: () => connectivity.online,
-  );
-  session.buildModel = (snapshot) => AppModel(
-    storage: storage,
-    snapshot: snapshot,
-    bootTime: clock.read,
-    debugTools: kDebugMode,
-    debugLevelAccess: kDebugMode,
-    connectivity: connectivity,
-    catalogue: catalogue.catalogue,
-    catalogueSync: catalogue.sync,
-    onPersisted: session.cloud.localChanged,
-  );
-
+  final clockSync = clock.sync();
   Map<String, dynamic>? snapshot;
   try {
     snapshot = await storage.load();
@@ -88,37 +74,44 @@ void main() async {
       ? UserPreferences.fromJson(prefs).theme
       : PathwiseTheme.field;
   Future<AppModel> initialize() async {
-    await clock.sync();
+    // The catalogue outlives AppModel so a cloud restore keeps installed packs.
+    final catalogue = await CatalogueRuntime.open(
+      isOnline: () => connectivity.online,
+    );
+    await clockSync;
+    session.buildModel = (snapshot) => AppModel(
+      storage: storage,
+      snapshot: snapshot,
+      bootTime: clock.read,
+      debugTools: kDebugMode,
+      debugLevelAccess: kDebugMode,
+      connectivity: connectivity,
+      catalogue: catalogue.catalogue,
+      catalogueSync: catalogue.sync,
+      onPersisted: session.cloud.localChanged,
+    );
+    final AppModel model;
     try {
       if (snapshot == null) throw StateError('Save could not be loaded');
-      return session.buildModel(snapshot);
+      model = session.buildModel(snapshot);
     } catch (_) {
       storage.protect();
-      return AppModel(
-        storage: storage,
-        snapshot: {},
-        bootTime: clock.read,
-        connectivity: connectivity,
-      )..storageError = true;
+      final recovery = session.buildModel({})..storageError = true;
+      session.attach(recovery);
+      return recovery;
     }
+    session.attach(model);
+    return model;
   }
 
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    session.attach(await initialize());
-    runApp(PathwiseRoot(session: session, clock: clock));
-  } else {
-    runApp(
-      PathwiseStartup(
-        theme: theme,
-        clock: clock,
-        initialize: () async {
-          session.attach(await initialize());
-          return session.model;
-        },
-        session: session,
-      ),
-    );
-  }
+  runApp(
+    PathwiseStartup(
+      theme: theme,
+      clock: clock,
+      initialize: initialize,
+      session: session,
+    ),
+  );
 }
 
 /// Chooses the save provider. Release builds without Play Games configuration
@@ -133,6 +126,9 @@ CloudSaveProvider cloudProviderFor(KeyValueStore store) {
 /// Owns the current [AppModel] and the services that outlive it. A cloud
 /// restore builds a new model and the UI rebuilds around it.
 class AppSession extends ChangeNotifier {
+  AppSession(this.storage);
+
+  final GameStateStorage storage;
   AppModel? _model;
   int generation = 0;
   late ConnectivityService connectivity;
@@ -148,13 +144,24 @@ class AppSession extends ChangeNotifier {
   /// Replaces the device save with [payload] and rebuilds the app on it.
   Future<bool> replaceModel(Map<String, dynamic> payload) async {
     final old = _model;
-    final next = buildModel(payload);
-    final saved = await next.flush();
-    if (!saved) {
-      next.dispose();
+    AppModel? candidate;
+    try {
+      if (payload['schemaVersion'] != GameStateStorage.schemaVersion) {
+        return false;
+      }
+      final next = buildModel(payload);
+      candidate = next;
+      if (storage.isProtected) {
+        await storage.restoreProtectedSave(jsonEncode(next.snapshotMap()));
+      } else if (!await next.flush()) {
+        next.dispose();
+        return false;
+      }
+    } catch (_) {
+      candidate?.dispose();
       return false;
     }
-    _model = next;
+    _model = candidate;
     generation++;
     notifyListeners();
     if (old != null) {
@@ -280,18 +287,14 @@ class PathwiseStartup extends StatefulWidget {
 }
 
 class _PathwiseStartupState extends State<PathwiseStartup> {
-  late final Future<AppModel> _startup;
+  late Future<AppModel> _startup;
 
   @override
   void initState() {
     super.initState();
-    _startup = WidgetsBinding.instance.endOfFrame.then((_) async {
-      final values = await Future.wait([
-        widget.initialize(),
-        Future<void>.delayed(const Duration(milliseconds: 700)),
-      ]);
-      return values.first as AppModel;
-    });
+    _startup = WidgetsBinding.instance.endOfFrame.then(
+      (_) => widget.initialize(),
+    );
   }
 
   @override
@@ -329,15 +332,22 @@ class _PathwiseStartupState extends State<PathwiseStartup> {
                   home: Scaffold(
                     key: const ValueKey('pathwise-splash'),
                     backgroundColor: palette.canvas,
-                    body: Center(
-                      child: SizedBox.square(
-                        dimension: 80,
-                        child: BrandMark(
-                          background: palette.route,
-                          ink: palette.onRoute,
-                        ),
-                      ),
-                    ),
+                    body: snapshot.hasError
+                        ? GameStatePanel.error(
+                            title: 'Pathwise couldn’t open',
+                            message: 'Try opening the game again.',
+                            onAction: () =>
+                                setState(() => _startup = widget.initialize()),
+                          )
+                        : Center(
+                            child: SizedBox.square(
+                              dimension: 80,
+                              child: BrandMark(
+                                background: palette.route,
+                                ink: palette.onRoute,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
         );

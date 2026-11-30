@@ -213,7 +213,7 @@ void main() {
       await goOffline();
       expect(model.coinBalance, 200);
       final research = Research.magnet.price(0);
-      expect(model.research(Research.magnet), isTrue);
+      expect(await model.research(Research.magnet), isTrue);
       expect(model.coinBalance, 200 - research);
       expect(await model.buyHint(), isTrue);
       expect(model.coinBalance, 200 - research - economy.hintPrice);

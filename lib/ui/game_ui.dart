@@ -121,7 +121,7 @@ extension GameColors on BoardPalette {
       this == BoardPalette.palettes[PathwiseTheme.signal];
 
   /// Flat card surface. Slightly separated from the canvas on every theme.
-  Color get card => Color.lerp(surface, canvas, dark ? .0 : .0)!;
+  Color get card => surface;
   Color get cardTop => _isSignal
       ? surface
       : Color.lerp(surface, dark ? ink : Colors.white, dark ? .05 : .35)!;
@@ -153,9 +153,8 @@ extension GameColors on BoardPalette {
       _isSignal ? route : Color.lerp(route, Colors.black, .16)!;
 
   /// Foreground that is readable on [background].
-  Color onColor(Color background) => background.computeLuminance() > .42
-      ? const Color(0xff161616)
-      : const Color(0xfffafafa);
+  Color onColor(Color background) =>
+      background.computeLuminance() > .179 ? Colors.black : Colors.white;
 }
 
 /// Atmospheric background with theme-aware gradient, soft distant silhouettes,
@@ -471,7 +470,6 @@ class GameSegmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
-      height: 48,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: p.track,
@@ -505,6 +503,9 @@ class GameSegmented<T> extends StatelessWidget {
                     onChanged(segment.value);
                   },
                   child: AnimatedContainer(
+                    constraints: const BoxConstraints(
+                      minHeight: GameTokens.minTouch,
+                    ),
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
                         : GameTokens.quick,
@@ -517,20 +518,22 @@ class GameSegmented<T> extends StatelessWidget {
                         GameTokens.pillRadius,
                       ),
                     ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(
-                          segment.label,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: segment.value == selected
-                                ? p.onRoute
-                                : p.mutedInk,
-                          ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        segment.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: segment.value == selected
+                              ? p.onRoute
+                              : p.mutedInk,
                         ),
                       ),
                     ),
@@ -812,6 +815,9 @@ Future<T?> showGameDialog<T>(
 }) => showDialog<T>(
   context: context,
   barrierDismissible: barrierDismissible,
+  animationStyle: MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : null,
   builder: builder,
 );
 

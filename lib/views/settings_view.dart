@@ -88,7 +88,7 @@ class SettingsView extends StatelessWidget {
                       subtitle: Text(
                         model.soundEnabled
                             ? 'On'
-                            : 'Off. Volume is unavailable',
+                            : 'Off. Turn on to adjust volume',
                       ),
                       value: model.soundEnabled,
                       onChanged: model.setSoundEnabled,
@@ -113,9 +113,7 @@ class SettingsView extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                model.soundEnabled
-                                    ? '$volumePercent%'
-                                    : 'Sound off',
+                                model.soundEnabled ? '$volumePercent%' : 'Off',
                                 style: TextStyle(
                                   color: p.mutedInk,
                                   fontWeight: FontWeight.w700,
@@ -127,7 +125,7 @@ class SettingsView extends StatelessWidget {
                           Semantics(
                             slider: true,
                             enabled: model.soundEnabled,
-                            label: 'Sound effects volume',
+                            label: 'Sound volume',
                             value: model.soundEnabled
                                 ? '$volumePercent percent'
                                 : 'Sound effects are off',
@@ -231,9 +229,13 @@ class SettingsView extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.tag_rounded),
                       title: const Text('Version'),
-                      trailing: Text(
-                        _appVersion,
-                        style: GameText.numeric(GameText.label(p)),
+                      trailing: Semantics(
+                        label: 'Version $_appVersion',
+                        excludeSemantics: true,
+                        child: Text(
+                          _appVersion,
+                          style: GameText.numeric(GameText.label(p)),
+                        ),
                       ),
                     ),
                     AboutListTile(
@@ -809,7 +811,7 @@ class _NotificationSettingsSection extends StatelessWidget {
           minute: prefs.preferredMinutes % 60,
         ),
       );
-      if (picked != null) {
+      if (picked != null && context.mounted) {
         model.updateNotificationPreferences(
           (p) => p.preferredMinutes = picked.hour * 60 + picked.minute,
         );
@@ -834,7 +836,7 @@ class _NotificationSettingsSection extends StatelessWidget {
           minute: prefs.quietEndMinutes % 60,
         ),
       );
-      if (end != null) {
+      if (end != null && context.mounted) {
         model.updateNotificationPreferences((p) {
           p.quietStartMinutes = start.hour * 60 + start.minute;
           p.quietEndMinutes = end.hour * 60 + end.minute;

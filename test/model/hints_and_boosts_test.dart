@@ -13,6 +13,36 @@ AppModel model(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'failed progression writes restore coins, ranks and inventory',
+    () async {
+      final storage = MemoryStorage();
+      final app = model(storage);
+      addTearDown(app.dispose);
+      await app.applyVerifiedPurchase('funds', coins: 500, themes: false);
+      final balance = app.coinBalance;
+      storage.fail = true;
+      expect(await app.research(Research.magnet), isFalse);
+      expect(app.progression.rank(Research.magnet), 0);
+      expect(app.coinBalance, balance);
+
+      storage.fail = false;
+      expect(await app.flush(), isTrue);
+      storage.fail = true;
+      expect(await app.buyBoost(Boost.doubleTen), isFalse);
+      expect(app.progression.inventory, isEmpty);
+      expect(app.coinBalance, balance);
+
+      storage.fail = false;
+      expect(await app.flush(), isTrue);
+      expect(await app.buyBoost(Boost.doubleTen), isTrue);
+      storage.fail = true;
+      expect(await app.activateBoost(Boost.doubleTen), isFalse);
+      expect(app.progression.active, isEmpty);
+      expect(app.progression.inventory[Boost.doubleTen.name], 1);
+    },
+  );
   test('global hints support unlimited ownership and one rewarded receipt per video', () async {
     final storage = MemoryStorage();
     final app = model(storage);
@@ -72,13 +102,13 @@ void main() {
     () async {
       final storage = MemoryStorage();
       final app = model(storage);
-      expect(app.research(Research.magnet), true);
+      expect(await app.research(Research.magnet), true);
       expect(app.progression.effect(Research.magnet), 1);
       await app.applyVerifiedPurchase('test-pack', coins: 500, themes: false);
-      expect(app.buyBoost(Boost.doubleTen), true);
-      expect(app.buyBoost(Boost.tripleFifteen), true);
-      expect(app.activateBoost(Boost.doubleTen), true);
-      expect(app.activateBoost(Boost.tripleFifteen), false);
+      expect(await app.buyBoost(Boost.doubleTen), true);
+      expect(await app.buyBoost(Boost.tripleFifteen), true);
+      expect(await app.activateBoost(Boost.doubleTen), true);
+      expect(await app.activateBoost(Boost.tripleFifteen), false);
       await app.flush();
       final restored = model(storage, await storage.load());
       expect(restored.progression.multiplier(restored.progressionTime), 2);

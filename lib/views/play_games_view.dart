@@ -260,8 +260,8 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                                 _chooseGroup(groups, counts, all.length),
                               ),
                             ),
-                          CurrencyBalance(
-                            amount: model.coinBalance,
+                          BalanceChip(
+                            coins: model.coinBalance,
                             onTap: () => Navigator.of(context).push<void>(
                               MaterialPageRoute(
                                 builder: (_) => const StoreView(

@@ -1077,7 +1077,7 @@ void main() {
       now += 60000;
       model.refreshAttackClock();
       await tester.pumpAndSettle();
-      expect(find.text('Time’s up'), findsOneWidget);
+      expect(find.text('Run complete'), findsOneWidget);
       await tester.tap(find.text('Share score'));
       await tester.pumpAndSettle();
       expect(find.byType(SelectableText), findsNothing);

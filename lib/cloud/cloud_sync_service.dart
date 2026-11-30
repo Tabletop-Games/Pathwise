@@ -57,6 +57,7 @@ class CloudSyncService extends ChangeNotifier {
     required SnapshotSource snapshot,
     required ApplySnapshot apply,
     required bool Function() isOnline,
+    bool Function()? isDeviceSaveReadable,
     this.saveName = 'pathwise-progress-v1',
     this.providerName = 'Google Play Games',
     DateTime Function()? now,
@@ -74,6 +75,7 @@ class CloudSyncService extends ChangeNotifier {
        _snapshot = snapshot,
        _apply = apply,
        _isOnline = isOnline,
+       _isDeviceSaveReadable = isDeviceSaveReadable,
        _now = now ?? DateTime.now;
 
   final CloudSaveProvider _provider;
@@ -82,6 +84,8 @@ class CloudSyncService extends ChangeNotifier {
   final SnapshotSource _snapshot;
   final ApplySnapshot _apply;
   final bool Function() _isOnline;
+  final bool Function()? _isDeviceSaveReadable;
+  bool get deviceSaveReadable => _isDeviceSaveReadable?.call() ?? true;
   final DateTime Function() _now;
   final String saveName;
 
@@ -123,6 +127,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Purchases of consumables require a recoverable account and a successful
   /// sync that is not waiting on a player decision.
   bool get readyForConsumablePurchase =>
+      deviceSaveReadable &&
       _signedIn &&
       _status == CloudSyncStatus.idle &&
       _lastSynced != null &&
@@ -229,9 +234,9 @@ class CloudSyncService extends ChangeNotifier {
 
   /// Applies the player's choice after a conflict.
   Future<void> resolveChoice({required bool keepDevice}) async {
-    final choice = _choice;
-    if (choice == null) return;
     await _lock(() async {
+      final choice = _choice;
+      if (choice == null || !deviceSaveReadable) return;
       try {
         if (keepDevice) {
           // The cloud copy is about to be overwritten. Keep it on the device.
@@ -322,7 +327,18 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> restoreBackup() => _lock(() async {
     final text = await _store.getString(_backupKey);
     if (text == null) return;
-    final envelope = CloudEnvelope.decode(base64Decode(text));
+    final CloudEnvelope envelope;
+    try {
+      envelope = CloudEnvelope.decode(base64Decode(text));
+    } on FormatException {
+      _message = 'The backup couldn’t be read. Your current save was kept.';
+      _set(CloudSyncStatus.error);
+      return;
+    } on CorruptSave {
+      _message = 'The backup couldn’t be read. Your current save was kept.';
+      _set(CloudSyncStatus.error);
+      return;
+    }
     if (!await _apply(envelope.payload)) {
       _message = 'Could not save restored progress on this device.';
       _set(CloudSyncStatus.error);
@@ -336,6 +352,7 @@ class CloudSyncService extends ChangeNotifier {
   /// Used only after the cloud save could not be read. Writes this device's
   /// save over the unreadable one.
   Future<void> replaceDamagedCloudSave() => _lock(() async {
+    if (!deviceSaveReadable) return;
     final local = _snapshot();
     final rev = (_base?.revision ?? 0) + 1;
     if (await _writeCloud(local, rev)) {
@@ -352,6 +369,12 @@ class CloudSyncService extends ChangeNotifier {
 
   Future<bool> _run() async {
     if (_disposed || !_provider.supported) return false;
+    if (!deviceSaveReadable) {
+      _message =
+          'This device’s save couldn’t be read. You can restore a cloud save.';
+      _set(_signedIn ? CloudSyncStatus.idle : CloudSyncStatus.signedOut);
+      return false;
+    }
     if (_choice != null) {
       _set(CloudSyncStatus.conflict);
       return false;
@@ -507,7 +530,9 @@ class CloudSyncService extends ChangeNotifier {
 
   Future<bool> _adoptRemote(CloudEnvelope remote) async {
     final local = _snapshot();
-    if (!_sameSave(local, remote.payload)) {
+    if (!deviceSaveReadable) {
+      if (!await _apply(remote.payload)) return false;
+    } else if (!_sameSave(local, remote.payload)) {
       await _backupIfReplacing(local, remote.payload);
       if (!await _apply(remote.payload)) return false;
     }

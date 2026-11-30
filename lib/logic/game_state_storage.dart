@@ -14,6 +14,7 @@ class GameStateStorage {
       ? 'pathwise.debug.save.v1'
       : 'pathwise.save.v1';
   bool _loaded = false;
+  bool get isProtected => !_loaded;
 
   Future<Map<String, dynamic>> load() async {
     final snapshot = await _preferences.getString(_key);
@@ -31,6 +32,18 @@ class GameStateStorage {
   }
 
   void protect() => _loaded = false;
+
+  /// Only an explicitly requested restore may replace an unreadable save.
+  /// Keep the original bytes available for recovery outside ordinary reads.
+  Future<void> restoreProtectedSave(String snapshot) async {
+    if (_loaded) throw StateError('The device save is already available');
+    final original = await _preferences.getString(_key);
+    if (original != null) {
+      await _preferences.setString('$_key.unreadable', original);
+    }
+    await _preferences.setString(_key, snapshot);
+    _loaded = true;
+  }
 
   Future<void> save(String snapshot) async {
     // A failed startup read must not overwrite existing progress.

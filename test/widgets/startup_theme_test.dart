@@ -10,6 +10,26 @@ import 'package:pathwise/model/user_preferences.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  testWidgets('startup can retry an initialization failure', (tester) async {
+    var attempts = 0;
+    final model = AppModel(snapshot: {}, storage: MemoryStorage());
+    await tester.pumpWidget(
+      PathwiseStartup(
+        theme: PathwiseTheme.field,
+        initialize: () async {
+          if (++attempts == 1) throw StateError('Unavailable');
+          return model;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pathwise couldn’t open'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PathwiseApp), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('saved palette colors startup until the home screen opens', (
     tester,
   ) async {

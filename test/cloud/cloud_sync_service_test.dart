@@ -52,6 +52,7 @@ class Device {
     this.urgentDelay = const Duration(hours: 1),
     bool online = true,
     MemoryKeyValueStore? sharedStore,
+    this.readable = true,
   }) : store = sharedStore ?? MemoryKeyValueStore(),
        _online = online {
     service = CloudSyncService(
@@ -62,9 +63,11 @@ class Device {
       apply: (payload) async {
         applied.add(payload);
         local = payload;
+        this.readable = true;
         return true;
       },
       isOnline: () => _online,
+      isDeviceSaveReadable: () => this.readable,
       now: () => DateTime.utc(2026, 11, 24, 12),
       debounce: const Duration(hours: 1),
       urgentDelay: urgentDelay,
@@ -79,6 +82,7 @@ class Device {
   late final CloudSyncService service;
   Map<String, dynamic> local = save();
   bool _online;
+  bool readable;
 
   void dispose() => service.dispose();
 }
@@ -116,6 +120,28 @@ void main() {
     }
     devices.clear();
   });
+
+  test(
+    'an unreadable device save can only adopt an explicit restore',
+    () async {
+      final healthy = device(() => Device(cloud))..local = save(coins: 75);
+      await healthy.service.start();
+      expect(await healthy.service.syncNow(), isTrue);
+      final originalCloud = await cloud.stored(_name);
+
+      final recovery = device(() => Device(cloud, readable: false));
+      await recovery.service.start();
+      expect(await recovery.service.syncNow(), isFalse);
+      expect(recovery.applied, isEmpty);
+      expect(await cloud.stored(_name), originalCloud);
+      expect(recovery.service.readyForConsumablePurchase, isFalse);
+
+      await recovery.service.restoreFromCloud();
+      expect(recovery.applied, [healthy.local]);
+      expect(recovery.service.hasBackup, isFalse);
+      expect(recovery.service.readyForConsumablePurchase, isTrue);
+    },
+  );
 
   test(
     'a signed-in device uploads its save and reports a successful sync',

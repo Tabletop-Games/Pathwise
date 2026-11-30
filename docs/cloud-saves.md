@@ -67,6 +67,8 @@ Each pass reads the cloud copy, then compares it with the device copy and with t
 
 Before any local replacement, the device writes its current save to a backup slot on the device (`pathwise.cloud.backup.v1`). The backup holds one copy, the most recent replacement, and Settings can restore it.
 
+If the local save cannot be read at startup, automatic sync cannot upload the temporary recovery state. Home links directly to Cloud save. The player can explicitly restore a valid cloud save or an existing backup. The unreadable device save is kept separately as raw data before replacement, and the ordinary backup slot retains its previous contents.
+
 When the player is asked to choose, the dialog shows both copies as facts: coins, hints, levels solved, highest level, and when the cloud copy was saved. The player chooses **Keep this device** (the cloud copy is backed up on the device, then overwritten) or **Use cloud save** (this device's copy is backed up, then replaced).
 
 Account switching clears the base. The next sign-in therefore compares the device with the new account's cloud save, and the rules above apply. A used device is never replaced silently when a different account signs in.

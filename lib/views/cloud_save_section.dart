@@ -20,11 +20,16 @@ String _when(DateTime? time) {
 }
 
 String _statusLine(CloudSyncService cloud) => switch (cloud.status) {
+  _ when !cloud.deviceSaveReadable && cloud.signedIn =>
+    cloud.message ?? 'Restore a cloud save to recover progress on this device.',
   CloudSyncStatus.unsupported => 'Cloud save isn’t available on this device.',
   CloudSyncStatus.signedOut => 'Not signed in. Progress is saved on this device only. Sign in to back it up.',
   CloudSyncStatus.idle =>
     cloud.signedIn
-        ? 'Backed up with ${cloud.providerName}.'
+        ? (cloud.message ??
+              (cloud.lastSynced == null
+                  ? 'Signed in to ${cloud.providerName}.'
+                  : 'Backed up with ${cloud.providerName}.'))
         : 'Not signed in. Progress is saved on this device only.',
   CloudSyncStatus.syncing => 'Syncing your progress…',
   CloudSyncStatus.waitingForNetwork =>
@@ -35,6 +40,21 @@ String _statusLine(CloudSyncService cloud) => switch (cloud.status) {
     cloud.message ?? 'Your cloud save could not be read.',
   CloudSyncStatus.error => cloud.message ?? 'Sync failed. Try again later.',
 };
+
+Future<void> openCloudSave(BuildContext context) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Cloud save')),
+          body: const SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(GameTokens.spaceMd),
+              child: CloudSaveSection(),
+            ),
+          ),
+        ),
+      ),
+    );
 
 /// Settings → Cloud save. Shows status and offers sign-in, sync, restore and
 /// sign-out. It never shows identifiers, tokens or raw errors.
@@ -67,19 +87,7 @@ class CloudSaveSection extends StatelessWidget {
         title: const Text('Cloud save'),
         subtitle: Text(status),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (context) => Scaffold(
-              appBar: AppBar(title: const Text('Cloud save')),
-              body: const SafeArea(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.all(GameTokens.spaceMd),
-                  child: CloudSaveSection(),
-                ),
-              ),
-            ),
-          ),
-        ),
+        onTap: () => openCloudSave(context),
       );
     }
     final busy = cloud.status == CloudSyncStatus.syncing;
@@ -252,6 +260,7 @@ class _CloudChoiceWatcherState extends State<CloudChoiceWatcher> {
   void initState() {
     super.initState();
     widget.cloud?.addListener(_changed);
+    _changed();
   }
 
   @override
@@ -260,6 +269,7 @@ class _CloudChoiceWatcherState extends State<CloudChoiceWatcher> {
     if (oldWidget.cloud != widget.cloud) {
       oldWidget.cloud?.removeListener(_changed);
       widget.cloud?.addListener(_changed);
+      _changed();
     }
   }
 
@@ -275,13 +285,15 @@ class _CloudChoiceWatcherState extends State<CloudChoiceWatcher> {
     _showing = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = widget.navigatorKey.currentContext;
-      if (!mounted || context == null || cloud.choice == null) {
+      if (!mounted ||
+          context == null ||
+          cloud != widget.cloud ||
+          cloud.choice == null) {
         _showing = false;
         return;
       }
-      showDialog<void>(
+      showGameDialog<void>(
         context: context,
-        barrierDismissible: false,
         builder: (dialog) => _ConflictDialog(cloud: cloud),
       ).whenComplete(() => _showing = false);
     });
@@ -291,10 +303,42 @@ class _CloudChoiceWatcherState extends State<CloudChoiceWatcher> {
   Widget build(BuildContext context) => widget.child ?? const SizedBox.shrink();
 }
 
-class _ConflictDialog extends StatelessWidget {
+class _ConflictDialog extends StatefulWidget {
   const _ConflictDialog({required this.cloud});
 
   final CloudSyncService cloud;
+
+  @override
+  State<_ConflictDialog> createState() => _ConflictDialogState();
+}
+
+class _ConflictDialogState extends State<_ConflictDialog> {
+  bool _choosing = false;
+  bool _failed = false;
+
+  Future<void> _choose(bool keepDevice) async {
+    if (_choosing) return;
+    setState(() {
+      _choosing = true;
+      _failed = false;
+    });
+    try {
+      await widget.cloud.resolveChoice(keepDevice: keepDevice);
+    } catch (_) {
+      // Keep both options available after a failed local backup or sync.
+    } finally {
+      if (mounted) {
+        if (widget.cloud.choice == null) {
+          Navigator.pop(context);
+        } else {
+          setState(() {
+            _choosing = false;
+            _failed = true;
+          });
+        }
+      }
+    }
+  }
 
   Widget _summary(BuildContext context, String title, SaveSummary summary) {
     return GameCard(
@@ -333,7 +377,7 @@ class _ConflictDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final choice = cloud.choice;
+    final choice = widget.cloud.choice;
     if (choice == null) return const SizedBox.shrink();
     final saved = DateTime.fromMillisecondsSinceEpoch(choice.cloud.savedAt);
     return GameDialog(
@@ -349,23 +393,35 @@ class _ConflictDialog extends StatelessWidget {
             'Cloud save (${saved.day}/${saved.month}/${saved.year})',
             choice.cloud,
           ),
+          if (_failed) ...[
+            const SizedBox(height: GameTokens.spaceXs),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                widget.cloud.message ??
+                    'Couldn’t finish restoring progress. Try again.',
+              ),
+            ),
+          ],
         ],
       ),
       actions: [
-        ActionPill(
-          label: 'Use cloud save',
-          onTap: () {
-            Navigator.pop(context);
-            cloud.resolveChoice(keepDevice: false);
-          },
+        GameButton(
+          label: 'Later',
+          expand: false,
+          variant: GameButtonVariant.tertiary,
+          onPressed: _choosing ? null : () => Navigator.pop(context),
         ),
-        ActionPill(
+        GameButton(
+          label: 'Use cloud save',
+          expand: false,
+          variant: GameButtonVariant.secondary,
+          onPressed: _choosing ? null : () => _choose(false),
+        ),
+        GameButton(
           label: 'Keep this device',
-          tone: ActionTone.primary,
-          onTap: () {
-            Navigator.pop(context);
-            cloud.resolveChoice(keepDevice: true);
-          },
+          expand: false,
+          onPressed: _choosing ? null : () => _choose(true),
         ),
       ],
     );

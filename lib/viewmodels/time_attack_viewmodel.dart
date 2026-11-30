@@ -61,5 +61,5 @@ class TimeAttackResults {
   Duration? get fastest =>
       solved == 0 ? null : Duration(milliseconds: run.fastest);
 
-  String get headline => newBest ? 'New personal best!' : 'Time’s up';
+  String get headline => newBest ? 'New personal best!' : 'Run complete';
 }

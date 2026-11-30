@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../logic/ad_service.dart';
 import '../logic/social_sharing.dart';
 import '../model/app_model.dart';
+import '../model/app_themes.dart';
 import '../model/economy.dart';
 import '../model/economy_activity.dart';
 import '../model/progression.dart';
@@ -210,6 +211,7 @@ class _ProgressionViewState extends State<ProgressionView> {
 
   String _duration(int milliseconds) {
     final seconds = (milliseconds + 999) ~/ 1000;
+    if (seconds < 60) return '${seconds}s';
     return seconds % 60 == 0
         ? '${seconds ~/ 60} min'
         : '${seconds ~/ 60}m ${seconds % 60}s';
@@ -263,8 +265,8 @@ class _ProgressionViewState extends State<ProgressionView> {
                               onPressed: () => Navigator.maybePop(context),
                             )
                           : null,
-                      trailing: CurrencyBalance(
-                        amount: model.coinBalance,
+                      trailing: BalanceChip(
+                        coins: model.coinBalance,
                         onTap: _openCoinStore,
                       ),
                     ),
@@ -397,12 +399,10 @@ class _ProgressionViewState extends State<ProgressionView> {
     );
   }
 
-  /// Research purchases are synchronous. This holds the buttons until the
-  /// rebuilt prices are on screen so a fast double tap cannot buy two ranks
-  /// from one stale row.
+  /// Keeps a second tap from buying a rank while the first is saving.
   var _researchLocked = false;
 
-  void _buyResearch(AppModel model, Research item, int price) {
+  Future<void> _buyResearch(AppModel model, Research item, int price) async {
     if (_researchLocked) return;
     final rank = model.progression.rank(item);
     if (model.coinBalance < price) {
@@ -415,11 +415,15 @@ class _ProgressionViewState extends State<ProgressionView> {
       return;
     }
     _researchLocked = true;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _researchLocked = false,
-    );
-    if (model.research(item)) {
-      _feedback('${item.title} reached rank ${rank + 1}');
+    try {
+      final bought = await model.research(item);
+      if (mounted && bought) {
+        _feedback('${item.title} reached rank ${rank + 1}');
+      }
+    } finally {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _researchLocked = false,
+      );
     }
   }
 
@@ -457,6 +461,7 @@ class _ProgressionViewState extends State<ProgressionView> {
         fallback: Icon(_researchIcon(item), size: 32, color: p.mutedInk),
       ),
     );
+    final largeText = _largeText(context);
     return Padding(
       key: ValueKey('research-${item.name}'),
       padding: const EdgeInsets.symmetric(
@@ -467,36 +472,30 @@ class _ProgressionViewState extends State<ProgressionView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              unlocked ? art : Opacity(opacity: .55, child: art),
-              const SizedBox(width: GameTokens.spaceSm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: titleStyle,
-                    ),
-                    Text(
-                      _researchBenefit(item),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GameText.caption(p),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: GameTokens.spaceXs),
-                trailing,
+          if (largeText) ...[
+            Row(
+              children: [
+                unlocked ? art : Opacity(opacity: .55, child: art),
+                const SizedBox(width: GameTokens.spaceSm),
+                Expanded(child: _researchCopy(item, titleStyle, p)),
               ],
+            ),
+            if (trailing != null) ...[
+              const SizedBox(height: GameTokens.spaceXs),
+              Align(alignment: Alignment.centerLeft, child: trailing),
             ],
-          ),
+          ] else
+            Row(
+              children: [
+                unlocked ? art : Opacity(opacity: .55, child: art),
+                const SizedBox(width: GameTokens.spaceSm),
+                Expanded(child: _researchCopy(item, titleStyle, p)),
+                if (trailing != null) ...[
+                  const SizedBox(width: GameTokens.spaceXs),
+                  trailing,
+                ],
+              ],
+            ),
           const SizedBox(height: GameTokens.spaceXs),
           if (!unlocked && prerequisite != null)
             _lockedLine(progress, prerequisite)
@@ -506,6 +505,26 @@ class _ProgressionViewState extends State<ProgressionView> {
       ),
     );
   }
+
+  Widget _researchCopy(Research item, TextStyle titleStyle, BoardPalette p) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: titleStyle,
+          ),
+          Text(
+            _researchBenefit(item),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GameText.caption(p),
+          ),
+        ],
+      );
 
   /// "Requires Boost Efficiency · Rank 3" with the real progress towards it.
   Widget _lockedLine(Progression progress, Research prerequisite) {
@@ -546,30 +565,26 @@ class _ProgressionViewState extends State<ProgressionView> {
     final effectStyle = rank == 0
         ? GameText.caption(p)
         : GameText.label(p).copyWith(color: mastered ? p.route : p.ink);
-    final rankText = Semantics(
-      label: mastered
-          ? 'Max rank, $rank of ${item.limit}'
-          : 'Rank $rank of ${item.limit}',
-      excludeSemantics: true,
-      child: Text(
-        'Rank $rank / ${item.limit}',
-        style: GameText.numeric(GameText.caption(p)),
-      ),
+    final rankText = Text(
+      'Rank $rank / ${item.limit}',
+      style: GameText.numeric(GameText.caption(p)),
     );
     final bar = SegmentIndicator(
       filled: rank,
       total: item.limit,
       semanticLabel: 'Rank $rank of ${item.limit}',
     );
+    final largeText = _largeText(context);
     final effectText = Text(
       effect,
-      maxLines: 1,
+      maxLines: largeText ? 2 : 1,
       overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.end,
+      textAlign: largeText ? TextAlign.start : TextAlign.end,
       style: GameText.numeric(effectStyle),
     );
-    if (_largeText(context)) {
-      return Column(
+    final Widget content;
+    if (largeText) {
+      content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -583,18 +598,27 @@ class _ProgressionViewState extends State<ProgressionView> {
           bar,
         ],
       );
+    } else {
+      content = Row(
+        children: [
+          rankText,
+          const SizedBox(width: GameTokens.spaceXs),
+          Expanded(child: bar),
+          const SizedBox(width: GameTokens.spaceXs),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _effectMaxWidth),
+            child: effectText,
+          ),
+        ],
+      );
     }
-    return Row(
-      children: [
-        rankText,
-        const SizedBox(width: GameTokens.spaceXs),
-        Expanded(child: bar),
-        const SizedBox(width: GameTokens.spaceXs),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _effectMaxWidth),
-          child: effectText,
-        ),
-      ],
+    return Semantics(
+      container: true,
+      label:
+          '${mastered ? 'Max rank. ' : ''}'
+          'Rank $rank of ${item.limit}. $effect',
+      excludeSemantics: true,
+      child: content,
     );
   }
 
@@ -694,7 +718,7 @@ class _ProgressionViewState extends State<ProgressionView> {
     final p = context.palette;
     final style = GameText.display(
       p,
-    ).copyWith(fontSize: size, color: boost.multiplier >= 3 ? p.accent : p.ink);
+    ).copyWith(fontSize: size, color: boost.multiplier >= 3 ? p.route : p.ink);
     return Text('${boost.multiplier}×', style: GameText.numeric(style));
   }
 
@@ -838,32 +862,38 @@ class _ProgressionViewState extends State<ProgressionView> {
   /// The four products in equal-height tiles, two to a line (one at large
   /// text scales).
   Widget _shopGrid(AppModel model, {required bool adsEnabled}) {
-    final columns = _largeText(context) ? 1 : 2;
-    final boosts = Boost.values;
-    return Column(
-      children: [
-        for (var start = 0; start < boosts.length; start += columns)
-          Padding(
-            padding: const EdgeInsets.only(bottom: GameTokens.gap),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = start; i < start + columns; i++) ...[
-                    if (i > start) const SizedBox(width: GameTokens.gap),
-                    Expanded(
-                      child: _shopTile(
-                        model,
-                        boosts[i],
-                        adsEnabled: adsEnabled,
-                      ),
-                    ),
-                  ],
-                ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = _largeText(context) || constraints.maxWidth < 320
+            ? 1
+            : 2;
+        final boosts = Boost.values;
+        return Column(
+          children: [
+            for (var start = 0; start < boosts.length; start += columns)
+              Padding(
+                padding: const EdgeInsets.only(bottom: GameTokens.gap),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = start; i < start + columns; i++) ...[
+                        if (i > start) const SizedBox(width: GameTokens.gap),
+                        Expanded(
+                          child: _shopTile(
+                            model,
+                            boosts[i],
+                            adsEnabled: adsEnabled,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -977,12 +1007,10 @@ class _ProgressionViewState extends State<ProgressionView> {
     return null;
   }
 
-  /// Boost purchases are synchronous. Like research, this holds the buttons
-  /// until the rebuilt balance is on screen so a fast double tap cannot buy
-  /// twice from one stale tile.
+  /// Keeps a second tap from buying the boost while the first is saving.
   var _boostBuyLocked = false;
 
-  void _buyBoost(AppModel model, Boost boost, int price) {
+  Future<void> _buyBoost(AppModel model, Boost boost, int price) async {
     if (_boostBuyLocked) return;
     if (model.coinBalance < price) {
       showInsufficientCoins(
@@ -994,10 +1022,13 @@ class _ProgressionViewState extends State<ProgressionView> {
       return;
     }
     _boostBuyLocked = true;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _boostBuyLocked = false,
-    );
-    model.buyBoost(boost);
+    try {
+      await model.buyBoost(boost);
+    } finally {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _boostBuyLocked = false,
+      );
+    }
   }
 
   Widget _boostPurchaseAction(AppModel model, Boost boost, int price) {

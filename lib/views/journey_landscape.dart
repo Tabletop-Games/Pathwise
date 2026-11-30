@@ -394,6 +394,7 @@ class _JourneyWorldPainter extends CustomPainter {
       final endSlot = startSlot + _rowsPerScene - 1;
       final topY = _slotBottomY(endSlot, size.height, offset) - extent;
       final bottomY = _slotBottomY(startSlot, size.height, offset);
+      if (bottomY + overlap < 0 || topY - overlap > size.height) continue;
       drawSceneBand(
         s,
         Rect.fromLTRB(0, topY - overlap, size.width, bottomY + overlap),

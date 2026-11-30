@@ -424,10 +424,51 @@ class AppModel extends ChangeNotifier
   Crate? get fallingCrate => _fallingCrate;
   int get hintsRemaining => _hintBalance;
 
-  bool research(Research item) {
+  bool _savingProgression = false;
+
+  Future<bool> _saveProgressionMutation(bool Function() mutate) async {
+    if (_savingProgression || _disposed || storageError) return false;
+    _savingProgression = true;
+    final walletBefore = _wallet.snapshot();
+    final revisionBefore = achievementRevision;
+    final serialBefore = progression.serial;
+    final mapsBefore = [
+      for (final map in [
+        progression.ranks,
+        progression.inventory,
+        progression.active,
+        activity.counts,
+        activity.balances,
+      ])
+        (map, Map<String, int>.of(map)),
+    ];
+    try {
+      if (!mutate()) return false;
+      if (!await flush()) {
+        _wallet.restore(walletBefore);
+        achievementRevision = revisionBefore;
+        progression.serial = serialBefore;
+        for (final (map, before) in mapsBefore) {
+          map
+            ..clear()
+            ..addAll(before);
+        }
+        if (!_disposed) notifyListeners();
+        return false;
+      }
+      if (!_disposed) {
+        feedback(HapticEvent.research, SoundEvent.research);
+        notifyListeners();
+      }
+      return true;
+    } finally {
+      _savingProgression = false;
+    }
+  }
+
+  Future<bool> research(Research item) => _saveProgressionMutation(() {
     final rank = progression.rank(item);
-    if (storageError ||
-        rank >= item.limit ||
+    if (rank >= item.limit ||
         !progression.unlocked(item) ||
         !_wallet.add(
           'research/${item.name}/$rank',
@@ -440,9 +481,8 @@ class AppModel extends ChangeNotifier
     achievementRevision++;
     activity.event(EconomyEvent.researchBought, coinBalance);
     _awardAchievements();
-    _progressionChanged();
     return true;
-  }
+  });
 
   final _boostAdDays = <String, String>{};
 
@@ -495,14 +535,13 @@ class AppModel extends ChangeNotifier
     return true;
   }
 
-  bool buyBoost(Boost item) {
-    if (storageError ||
-        !_wallet.add(
-          'boost/${progression.serial}',
-          item.title,
-          -progression.discount(item.price),
-          _today(),
-        ))
+  Future<bool> buyBoost(Boost item) => _saveProgressionMutation(() {
+    if (!_wallet.add(
+      'boost/${progression.serial}',
+      item.title,
+      -progression.discount(item.price),
+      _today(),
+    ))
       return false;
     progression.serial++;
     activity.event(EconomyEvent.boostBought, coinBalance);
@@ -511,17 +550,15 @@ class AppModel extends ChangeNotifier
       (value) => value + 1,
       ifAbsent: () => 1,
     );
-    _progressionChanged();
     return true;
-  }
+  });
 
-  bool activateBoost(Boost item) {
+  Future<bool> activateBoost(Boost item) => _saveProgressionMutation(() {
     final now = progressionTime;
-    if (storageError || !progression.canActivate(item, now)) return false;
+    if (!progression.canActivate(item, now)) return false;
     progression.activate(item, now);
-    _progressionChanged();
     return true;
-  }
+  });
 
   void setDebugResources({int? coins, int? hints}) {
     if (!developerMode || storageError) return;
@@ -1861,6 +1898,7 @@ class AppModel extends ChangeNotifier
 
   int? recentStreakDay;
   int? dailyRunMilliseconds;
+  int? dailyRunHints;
   bool dailyImprovedBest = false;
   bool dailyRewardsSaved = false;
   int dailyStreakCoins = 0;
@@ -1970,6 +2008,7 @@ class AppModel extends ChangeNotifier
     selectedMultiplier = null;
     recentStreakDay = null;
     dailyRunMilliseconds = null;
+    dailyRunHints = null;
     dailyImprovedBest = false;
     dailyRewardsSaved = false;
     dailyStreakCoins = 0;
@@ -2255,6 +2294,7 @@ class AppModel extends ChangeNotifier
       newBest = improved;
       if (id.mode == PlayMode.daily) {
         dailyRunMilliseconds = time;
+        dailyRunHints = totalHints;
         dailyImprovedBest = previous != null && improved;
       }
       completedThisVisit = true;

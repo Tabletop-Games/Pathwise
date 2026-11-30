@@ -21,7 +21,7 @@ void main() {
     'messages contain real result fields without puzzle or account data',
     () {
       final results = [
-        (daily, ['23 Nov 2026', '1m 42s', 'Hints used: 2']),
+        (daily, ['23 Nov 2026', '1m 42s', 'Used 2 hints']),
         (
           ShareResult.attack(score: 1800, puzzles: 18, newBest: true),
           ['1800 points', '18 puzzles', 'personal best'],
@@ -156,7 +156,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(open);
       await tester.pumpAndSettle();
-      expect(events.first, contains('Hints used: 2'));
+      expect(events.first, contains('Used 2 hints'));
       expect(events.first, contains(ShareLinks.playStore));
       expect(Uri.parse(events[1]).host, 'www.linkedin.com');
       final link = find.text('Copy link');

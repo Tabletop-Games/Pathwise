@@ -20,7 +20,7 @@ enum GameHeaderVariant { standard, hero, compact }
 
 /// In-body page header. Use it under the app bar, or in place of one on
 /// screens that draw their own chrome. [trailing] is typically a
-/// [CurrencyBalance].
+/// [BalanceChip].
 class GamePageHeader extends StatelessWidget {
   const GamePageHeader({
     required this.title,
@@ -88,89 +88,6 @@ class GamePageHeader extends StatelessWidget {
             trailing!,
           ],
         ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Currency balance
-// ---------------------------------------------------------------------------
-
-/// A balance for any currency or counter (coins, hints, wheel tickets). Coins
-/// should keep using [BalanceChip]; this widget takes the art, so the same
-/// look works for the other resources. Digits are tabular.
-class CurrencyBalance extends StatelessWidget {
-  const CurrencyBalance({
-    required this.amount,
-    this.asset = SemanticAsset.coin,
-    this.unitLabel = 'coins',
-    this.onTap,
-    this.compact = false,
-    super.key,
-  });
-
-  final int amount;
-  final SemanticAsset asset;
-
-  /// Spoken unit, for example `coins` or `hints`. Never shown on screen.
-  final String unitLabel;
-  final VoidCallback? onTap;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final height = compact ? 30.0 : 36.0;
-    return Semantics(
-      button: onTap != null,
-      label: '$amount $unitLabel',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkResponse(
-        onTap: onTap == null
-            ? null
-            : () {
-                playUiFeedback(context);
-                onTap!();
-              },
-        radius: 28,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: GameTokens.minTouch,
-            minWidth: GameTokens.minTouch,
-          ),
-          child: Center(
-            widthFactor: 1,
-            child: Container(
-              height: height,
-              padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
-              decoration: BoxDecoration(
-                color: p.quiet,
-                borderRadius: BorderRadius.circular(GameTokens.pillRadius),
-                border: Border.all(color: p.cardEdge),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SemanticAssetImage(asset, size: compact ? 16 : 18),
-                  const SizedBox(width: 6),
-                  Text(
-                    '$amount',
-                    style: GameText.numeric(
-                      TextStyle(
-                        color: p.ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: compact ? 14 : 16,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

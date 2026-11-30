@@ -275,7 +275,7 @@ final class AdaptiveNotificationScheduler {
 
     final planned = <ScheduledNotificationInfo>[];
     final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
 
     // Decide primary day for daily/streak reminder: today if not yet solved
     // and target time hasn't passed, otherwise tomorrow.
@@ -306,7 +306,7 @@ final class AdaptiveNotificationScheduler {
           category: NotificationCategory.streak,
           channel: NotificationService.channelStreak,
           title: 'Keep your $currentStreak-day streak going',
-          body: 'Finish today’s Daily Challenge to keep your streak alive.',
+          body: 'Finish today’s Daily Challenge to keep your streak.',
           scheduledAt: todayCandidate,
         ),
       );
@@ -331,8 +331,8 @@ final class AdaptiveNotificationScheduler {
           id: NotificationService.dailyId,
           category: NotificationCategory.daily,
           channel: NotificationService.channelDaily,
-          title: 'Daily Challenge ready',
-          body: 'Your next Daily Challenge is ready to play.',
+          title: 'Daily Challenge',
+          body: 'A new challenge is ready. Can you solve it today?',
           scheduledAt: at,
         ),
       );
@@ -341,7 +341,7 @@ final class AdaptiveNotificationScheduler {
     // 3. Occasional friendly gameplay invitation (2 days out, only when not
     //    competing with a daily/streak reminder on the same day).
     if (prefs.inviteReminder) {
-      final inviteDay = today.add(const Duration(days: 2));
+      final inviteDay = DateTime(today.year, today.month, today.day + 2);
       final mins = chooseReminderMinutes(prefs, inviteDay);
       final at = DateTime(
         inviteDay.year,
@@ -351,8 +351,8 @@ final class AdaptiveNotificationScheduler {
         mins % 60,
       );
       const messages = [
-        'Ready for a little brain exercise?',
-        'Take a moment to unwind with a puzzle.',
+        'Ready for a quick puzzle?',
+        'Take a short break with a new puzzle.',
         'Your next Pathwise puzzle is waiting.',
       ];
       final body =
@@ -533,20 +533,20 @@ class NotificationService extends ChangeNotifier {
     NotificationCategory.daily => (
       testDailyId,
       channelDaily,
-      'Daily challenge ready (Test)',
-      "Today's puzzle is ready. Can you solve it?",
+      'Daily Challenge (Test)',
+      'A new challenge is ready. Can you solve it today?',
     ),
     NotificationCategory.streak => (
       testStreakId,
       channelStreak,
       'Keep your streak going (Test)',
-      'Solve a quick puzzle today to keep your streak alive.',
+      'Finish today’s Daily Challenge to keep your streak.',
     ),
     NotificationCategory.invite => (
       testInviteId,
       channelInvites,
       'Pathwise (Test)',
-      'Ready for a little brain exercise?',
+      'Ready for a quick puzzle?',
     ),
   };
 

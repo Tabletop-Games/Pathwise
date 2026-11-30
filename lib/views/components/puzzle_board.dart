@@ -470,13 +470,10 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       _settle();
     }
     if (oldWidget.puzzle != widget.puzzle) {
-      _springTip = null;
-      _springVel = Offset.zero;
-      _springScale = 1.0;
-      _springScaleVel = 0.0;
-      _springTarget = null;
+      _pointer = null;
+      _previous = null;
+      _settle();
       _lastRouteLen = widget.model.path.length;
-      _animatedVisual.value = null;
       _pulsedCheckpointCell = null;
       _checkpointPulse.stop();
       _checkpointPulse.value = 0;

@@ -31,7 +31,7 @@ final class PuzzleId {
     PlayMode.levels => 'Level $value',
     PlayMode.daily =>
       checkpoint == null
-          ? 'Daily challenge'
+          ? 'Daily Challenge'
           : 'Daily · $checkpoint/$dailyCheckpointCount',
   };
 

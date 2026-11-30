@@ -53,7 +53,8 @@ final class ShareResult {
     ];
     return ShareResult._(
       'Pathwise Daily Challenge — ${date.day} ${months[date.month - 1]} ${date.year}',
-      'Solved in ${_duration(time)}. Hints used: $hints.'
+      'Solved in ${_duration(time)}. '
+          'Used $hints ${hints == 1 ? 'hint' : 'hints'}.'
           '${newBest ? ' New personal best!' : ''}',
       'Think you can beat my time?',
     );
@@ -67,33 +68,33 @@ final class ShareResult {
     newBest
         ? 'New Pathwise Time Attack personal best!'
         : 'Pathwise Time Attack',
-    '$score points. $puzzles ${puzzles == 1 ? 'puzzle' : 'puzzles'} solved.',
+    '$score points. Solved $puzzles ${puzzles == 1 ? 'puzzle' : 'puzzles'}.',
     'Think you can beat that?',
   );
 
   factory ShareResult.level({required int level, required int total}) =>
       ShareResult._(
         'Level $level cleared in Pathwise!',
-        '$total levels cleared.',
+        'Campaign progress: $total ${total == 1 ? 'level' : 'levels'} cleared.',
         'Can you catch up?',
       );
 
   factory ShareResult.achievement(String name, String description) =>
       ShareResult._(
-        'Pathwise Achievement Unlocked',
-        '$name — $description',
+        'Achievement unlocked: $name',
+        description,
         'Think you can unlock it too?',
       );
 
   factory ShareResult.research(String name, int rank) => ShareResult._(
-    'Pathwise Research Milestone',
-    'I reached rank $rank in $name.',
+    'Research milestone: $name',
+    'Reached rank $rank.',
     'What would you research first?',
   );
 
   factory ShareResult.cosmetic(String name) => ShareResult._(
-    'Pathwise Theme Unlocked',
-    'I added $name to my collection.',
+    'Theme unlocked: $name',
+    'Added to my collection.',
     'Which theme would you choose?',
   );
 
@@ -115,8 +116,7 @@ abstract final class ShareContentBuilder {
   static String caption(ShareResult result, ShareDestination destination) {
     final ShareResult(:heading, :details, :invitation) = result;
     return switch (destination) {
-      ShareDestination.x =>
-        '$heading\n${_xDetails(details, heading, invitation)}\n$invitation',
+      ShareDestination.x => _xCaption(heading, details, invitation),
       ShareDestination.linkedin =>
         '$heading\n\n$details\n\nTry this route-drawing puzzle on Google Play.',
       ShareDestination.whatsapp => '$heading\n\n$details\n\n$invitation',
@@ -125,17 +125,24 @@ abstract final class ShareContentBuilder {
     };
   }
 
-  static String _xDetails(String text, String heading, String invitation) {
-    // X counts a range of Unicode characters as two. Use a conservative
-    // estimate outside ASCII so even long translated achievement names fit.
-    var count = '\n\n$heading$invitation'.runes.fold(
-      0,
-      (sum, rune) => sum + (rune <= 127 ? 1 : 2),
-    );
+  static int _xWeight(String text) =>
+      text.runes.fold(0, (sum, rune) => sum + (rune <= 127 ? 1 : 2));
+
+  static String _xCaption(String heading, String details, String invitation) {
+    final available = _xBodyLimit - 2 - _xWeight(invitation);
+    final title = _xFit(heading, available);
+    final body = _xFit(details, available - _xWeight(title));
+    return [title, if (body.isNotEmpty) body, invitation].join('\n');
+  }
+
+  static String _xFit(String text, int budget) {
+    if (_xWeight(text) <= budget) return text;
+    if (budget < 2) return '';
+    var count = 0;
     final body = StringBuffer();
     for (final rune in text.runes) {
       count += rune <= 127 ? 1 : 2;
-      if (count >= _xBodyLimit - 2) return '${body.toString().trimRight()}…';
+      if (count > budget - 2) return '${body.toString().trimRight()}…';
       body.writeCharCode(rune);
     }
     return text;

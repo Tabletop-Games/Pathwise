@@ -191,13 +191,16 @@ class _DeveloperViewState extends State<DeveloperView> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
-            child: Text(
-              title,
-              style: TextStyle(
-                color: p.mutedInk,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-                letterSpacing: 0.4,
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: p.mutedInk,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  letterSpacing: 0.4,
+                ),
               ),
             ),
           ),
@@ -225,28 +228,31 @@ class _DeveloperViewState extends State<DeveloperView> {
                   if (_statusMessage != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: GameCard(
-                        padding: const EdgeInsets.all(12),
-                        selected: true,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: SelectableText(
-                                _statusMessage!,
-                                style: TextStyle(
-                                  color: p.ink,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: GameCard(
+                          padding: const EdgeInsets.all(12),
+                          selected: true,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: SelectableText(
+                                  _statusMessage!,
+                                  style: TextStyle(
+                                    color: p.ink,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              tooltip: 'Dismiss',
-                              icon: const Icon(Icons.close, size: 18),
-                              onPressed: () =>
-                                  setState(() => _statusMessage = null),
-                            ),
-                          ],
+                              IconButton(
+                                tooltip: 'Dismiss status message',
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () =>
+                                    setState(() => _statusMessage = null),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -605,12 +611,17 @@ class _DeveloperViewState extends State<DeveloperView> {
                       ),
                     ]),
                   section('Diagnostics', [
+                    _kv('Cloud sync', _cloudDiagnostic(cloud)),
                     _kv(
-                      'Cloud sync',
-                      cloud == null ? 'Unavailable' : cloud.status.name,
+                      'Online features',
+                      model.onlineReady ? 'Ready' : 'Offline; paused',
                     ),
-                    _kv('Online ready', '${model.onlineReady}'),
-                    _kv('Storage error', '${model.storageError}'),
+                    _kv(
+                      'Save storage',
+                      model.storageError ? 'Write error' : 'Ready',
+                    ),
+                    if (notifications == null)
+                      _kv('Notifications', 'Service unavailable'),
                     _kv(
                       'Owned themes / tips',
                       '${model.ownedThemes} / ${model.ownedTipsCount}',
@@ -625,13 +636,42 @@ class _DeveloperViewState extends State<DeveloperView> {
     );
   }
 
+  String _cloudDiagnostic(CloudSyncService? cloud) {
+    if (cloud == null) return 'Service unavailable';
+    return switch (cloud.status) {
+      CloudSyncStatus.unsupported => 'Unsupported on this device',
+      CloudSyncStatus.signedOut => 'Not signed in; device save only',
+      CloudSyncStatus.idle => cloud.signedIn ? 'Backed up' : 'Device save only',
+      CloudSyncStatus.syncing => 'Syncing',
+      CloudSyncStatus.waitingForNetwork => 'Offline; sync queued',
+      CloudSyncStatus.conflict => 'Needs a save choice',
+      CloudSyncStatus.damaged => 'Cloud save unreadable',
+      CloudSyncStatus.error => 'Sync failed',
+    };
+  }
+
   Widget _kv(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
-      ],
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Semantics(
+      container: true,
+      label: '$label: $value',
+      child: ExcludeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Text(label, softWrap: true)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                softWrap: true,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }

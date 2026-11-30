@@ -41,7 +41,7 @@ Previewing never purchases or equips. Buying a theme or tip writes the debit, ow
 
 ## Research
 
-Ranks are permanent and bought with coins. Prices follow the curve above with each family's `base`; the three specialties require rank 3 of a prerequisite.
+Ranks are permanent and bought with coins. Research purchases, boost purchases and boost activation are saved as one change and rolled back if the write fails. Prices follow the curve above with each family's `base`; the three specialties require rank 3 of a prerequisite.
 
 | Research | Effect per rank | Max rank |
 | --- | --- | ---: |

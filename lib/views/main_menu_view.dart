@@ -21,6 +21,7 @@ import '../ui/game_ui.dart';
 import '../viewmodels/home_viewmodel.dart';
 import '../viewmodels/time_attack_viewmodel.dart';
 import 'campaign_journey_view.dart';
+import 'cloud_save_section.dart';
 import 'components/chapter_reward_dialog.dart';
 import 'connection_view.dart';
 import 'developer_view.dart';
@@ -351,6 +352,32 @@ class _MainMenuViewState extends State<MainMenuView>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
+                  if (model.storageError) ...[
+                    GameCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              model.storage.isProtected
+                                  ? 'This device’s save couldn’t be read.'
+                                  : 'Progress couldn’t be saved. Try again when storage is available.',
+                              style: GameText.label(palette),
+                            ),
+                          ),
+                          if (model.storage.isProtected)
+                            GameButton(
+                              label: 'Open cloud save',
+                              variant: GameButtonVariant.secondary,
+                              expand: false,
+                              onPressed: () => openCloudSave(context),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: GameTokens.spaceXs),
+                  ],
                   _CampaignHeroCard(
                     palette: palette,
                     theme: model.theme,
@@ -566,11 +593,6 @@ class _MainMenuViewState extends State<MainMenuView>
                       label: const Text('Developer dashboard'),
                     ),
                   ],
-                  if (model.storageError)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 14),
-                      child: Text('Local progress is temporarily unavailable.'),
-                    ),
                 ],
               ),
             ),

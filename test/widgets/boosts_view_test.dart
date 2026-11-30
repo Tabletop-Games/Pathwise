@@ -204,7 +204,10 @@ void main() {
       clock += const Duration(minutes: 1, seconds: 1).inMilliseconds;
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('3m 59s left'), findsOneWidget);
-      clock += const Duration(minutes: 4).inMilliseconds;
+      clock += const Duration(minutes: 3).inMilliseconds;
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('59s left'), findsOneWidget);
+      clock += const Duration(seconds: 59).inMilliseconds;
       await tester.pump(const Duration(seconds: 1));
       expect(_active(Boost.doubleTen), findsNothing);
       expect(find.text('Another boost is active'), findsNothing);

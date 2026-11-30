@@ -343,7 +343,7 @@ void main() {
       await app.applyVerifiedPurchase('pack-1', coins: 500, themes: false),
       true,
     );
-    expect(app.research(Research.magnet), true);
+    expect(await app.research(Research.magnet), true);
     expect(await app.unlockTheme(PathwiseTheme.forestMint), true);
     expect(app.achievementCounters[AchievementMetric.research], 1);
     expect(app.achievementCounters[AchievementMetric.themes], 1);

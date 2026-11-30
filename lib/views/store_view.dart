@@ -121,8 +121,8 @@ class _StoreViewState extends State<StoreView> {
                               onPressed: () => Navigator.maybePop(context),
                             )
                           : null,
-                      trailing: CurrencyBalance(
-                        amount: model.coinBalance,
+                      trailing: BalanceChip(
+                        coins: model.coinBalance,
                         onTap: () => _selectCategory(2),
                       ),
                     ),

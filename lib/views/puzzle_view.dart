@@ -230,25 +230,15 @@ class PuzzleView extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: switch ((model.loading, model.loadError, puzzle)) {
-            (true, _, _) => const Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: 'Preparing puzzle',
-              ),
+            (true, _, _) => const GameStatePanel.loading(
+              title: 'Preparing puzzle',
             ),
             (_, final String message, _) when model.levelUnavailable != null =>
               _LevelsUnavailable(message: message, model: model),
-            (_, final String message, _) => Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(message),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => model.open(id),
-                    child: const Text('Try again'),
-                  ),
-                ],
-              ),
+            (_, final String message, _) => GameStatePanel.error(
+              title: 'Couldn’t open this puzzle',
+              message: message,
+              onAction: () => model.open(id),
             ),
             (_, _, null) => const SizedBox.shrink(),
             (_, _, final board?) => Stack(
@@ -774,7 +764,7 @@ class _CompletionState extends State<_Completion> {
         ? model.lastReward - levelCoins
         : 0;
     final bonusCoins = model.completionBonusCoins;
-    final hints = result?.hints ?? model.hintsUsed;
+    final hints = model.dailyRunHints ?? result?.hints ?? model.hintsUsed;
     final isLevel = id.mode == PlayMode.levels;
     final isFinalDaily = id.mode == PlayMode.daily && id.checkpoint == null;
     final title = id.checkpoint != null
@@ -830,10 +820,10 @@ class _CompletionState extends State<_Completion> {
             id.value as String,
             time: Duration(
               milliseconds:
-                  result?.milliseconds ?? model.elapsed.value.inMilliseconds,
+                  dailyRun ?? dailyBest ?? model.elapsed.value.inMilliseconds,
             ),
-            hints: result?.hints ?? hints,
-            newBest: model.newBest,
+            hints: hints,
+            newBest: model.dailyImprovedBest,
           )
         : null;
 
@@ -951,7 +941,7 @@ class _CompletionState extends State<_Completion> {
       icon: Icons.replay_rounded,
       compact: true,
       variant: GameButtonVariant.secondary,
-      onPressed: () => isFinalDaily
+      onPressed: () => id.mode == PlayMode.daily
           ? model.replayDaily(id.value as String)
           : model.open(id, replay: true),
     );

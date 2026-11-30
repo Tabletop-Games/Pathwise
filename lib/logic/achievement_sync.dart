@@ -202,7 +202,12 @@ class AchievementSync extends ChangeNotifier {
     if (existing != null) return existing;
     final generation = _generation;
     final requested = _desired();
-    final future = _reconcile(generation);
+    final future = _reconcile(generation).catchError((Object _) {
+      if (_current(generation)) {
+        status = AchievementSyncStatus.unavailable;
+        notifyListeners();
+      }
+    });
     _flight = future;
     try {
       await future;
