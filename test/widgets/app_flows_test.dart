@@ -739,6 +739,7 @@ void main() {
           .widget<Semantics>(
             find.byKey(const ValueKey('journey-chapter-choice-4000')),
           )
+          .properties
           .enabled,
       isFalse,
     );

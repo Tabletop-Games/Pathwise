@@ -10,7 +10,6 @@ import '../logic/update_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/game_state.dart';
-import '../model/native_achievements.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/control_art.dart';
 import '../ui/art/game_assets.dart';
@@ -646,13 +645,11 @@ class _SectionTitle extends StatelessWidget {
     required this.art,
     required this.title,
     required this.palette,
-    this.trailing,
   });
 
   final ArtKind art;
   final String title;
   final BoardPalette palette;
-  final String? trailing;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -669,15 +666,6 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
       ),
-      if (trailing != null)
-        Text(
-          trailing!,
-          style: TextStyle(
-            color: palette.mutedInk,
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
-          ),
-        ),
     ],
   );
 }

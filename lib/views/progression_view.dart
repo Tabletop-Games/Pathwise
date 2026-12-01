@@ -1004,17 +1004,15 @@ class _ProgressionViewState extends State<ProgressionView> {
   }
 }
 
-/// A sentence-case section title with an optional one-line subtitle.
+/// A sentence-case section title.
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.title, {this.subtitle});
+  const _SectionHeader(this.title);
 
   final String title;
-  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final line = subtitle;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         GameTokens.space2xs,
@@ -1029,7 +1027,6 @@ class _SectionHeader extends StatelessWidget {
             header: true,
             child: Text(title, style: GameText.heading(p)),
           ),
-          if (line != null) Text(line, style: GameText.caption(p)),
         ],
       ),
     );

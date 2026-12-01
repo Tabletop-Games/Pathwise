@@ -1234,12 +1234,7 @@ class _PackTile extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: buyable ? p.route : p.quiet,
-        border: buyable
-            ? null
-            : Border(
-                top: wide ? BorderSide.none : BorderSide(color: p.cardEdge),
-                left: wide ? BorderSide(color: p.cardEdge) : BorderSide.none,
-              ),
+        border: buyable ? null : Border(top: BorderSide(color: p.cardEdge)),
       ),
       child: priceLabel,
     );
@@ -1286,7 +1281,7 @@ class _PackTile extends StatelessWidget {
         onTap: buyable
             ? () {
                 playUiFeedback(context);
-                onBuy(details!);
+                onBuy(details);
               }
             : null,
         child: body,

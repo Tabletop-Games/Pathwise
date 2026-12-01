@@ -6,7 +6,6 @@ import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/path_tips.dart';
-import 'package:pathwise/model/product_catalog.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';

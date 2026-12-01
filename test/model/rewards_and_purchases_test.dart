@@ -4,7 +4,6 @@ import 'package:pathwise/logic/game_state_storage.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/game_state.dart';
-import 'package:pathwise/model/path_tips.dart';
 import 'package:pathwise/model/user_preferences.dart';
 
 import '../support/fixtures.dart';
