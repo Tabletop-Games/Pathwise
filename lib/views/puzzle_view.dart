@@ -870,11 +870,10 @@ class _CompletionState extends State<_Completion> {
       );
     }
 
-    final earnedBreakdown = bonusCoins > 0
-        ? '$levelCoins level reward + $bonusCoins bonus coins'
-        : milestoneCoins > 0
-        ? '$levelCoins level reward + $milestoneCoins milestone coins'
-        : null;
+    final earnedBreakdown = [
+      if (milestoneCoins > 0) '+$milestoneCoins milestone coins',
+      if (bonusCoins > 0) 'Includes $bonusCoins wheel bonus coins',
+    ];
     final showMystery =
         model.firstCampaignClear && isLevel && model.latestDiscovery != null;
     final showProgress =
@@ -882,11 +881,11 @@ class _CompletionState extends State<_Completion> {
     final rewards = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isLevel && earnedBreakdown != null)
+        if (isLevel && earnedBreakdown.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: GameTokens.spaceXs),
             child: Text(
-              earnedBreakdown,
+              earnedBreakdown.join(' · '),
               textAlign: TextAlign.center,
               style: GameText.numeric(
                 GameText.caption(palette).copyWith(
@@ -918,20 +917,7 @@ class _CompletionState extends State<_Completion> {
         ],
         if (recent.isNotEmpty) ...[
           const SizedBox(height: GameTokens.spaceXs),
-          AchievementBanner(
-            title: recent.length == 1
-                ? recent.first.name
-                : '${recent.length} achievements unlocked!',
-            description: recent.length == 1
-                ? recent.first.description
-                : '${recent.first.name} and more',
-            asset: SemanticAsset.achievementTrophy,
-            coins: 0,
-            unlocked: true,
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const PlayGamesView()),
-            ),
-          ),
+          _NewAchievements(model: model),
         ],
       ],
     );
@@ -954,7 +940,9 @@ class _CompletionState extends State<_Completion> {
       label: leaveLabel,
       icon: isLevel ? Icons.map_outlined : null,
       compact: true,
-      variant: GameButtonVariant.secondary,
+      variant: isLevel
+          ? GameButtonVariant.tertiary
+          : GameButtonVariant.secondary,
       semanticLabel: isLevel ? 'Return to Journey' : null,
       onPressed: returnAction,
     );
@@ -1744,6 +1732,30 @@ class _StarDepletionTrackPainter extends CustomPainter {
       oldDelegate.trackHeight != trackHeight;
 }
 
+/// Keeps the same achievement callout on all three kinds of result.
+class _NewAchievements extends StatelessWidget {
+  const _NewAchievements({required this.model});
+
+  final AppModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = model.recentAchievements;
+    final names = recent.length == 1
+        ? recent.single.name
+        : '${recent.length} achievements';
+    return AchievementBanner(
+      title: '$names unlocked!',
+      description: model.suggestSharing
+          ? 'View and share in Achievements'
+          : 'View your achievements',
+      asset: SemanticAsset.achievementTrophy,
+      onTap: () => Navigator.of(context)
+          .push<void>(MaterialPageRoute(builder: (_) => const PlayGamesView())),
+    );
+  }
+}
+
 class _AttackResults extends StatelessWidget {
   const _AttackResults({required this.model});
   final AppModel model;
@@ -1755,7 +1767,6 @@ class _AttackResults extends StatelessWidget {
     final recent = model.recentAchievements;
     final average = results.average;
     final fastest = results.fastest;
-    String time(Duration? value) => value == null ? '–' : formatTime(value);
     return AtmosphericBackdrop(
       child: SafeArea(
         child: ResultsScaffold(
@@ -1795,53 +1806,45 @@ class _AttackResults extends StatelessWidget {
                 icon: Icons.check_circle_outline_rounded,
                 highlight: results.newBest,
               ),
-              StatItem(
-                value: '+${results.coins}',
-                label: 'Coins earned',
-                asset: SemanticAsset.coin,
-              ),
+              if (results.coins > 0)
+                StatItem(
+                  value: '+${results.coins}',
+                  label: 'Coins earned',
+                  asset: SemanticAsset.coin,
+                ),
             ],
           ),
           rewards: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              StatGroupCard(
-                items: [
-                  StatItem(
-                    value: time(average),
-                    label: 'Average puzzle',
-                    icon: Icons.schedule_rounded,
-                  ),
-                  StatItem(
-                    value: time(fastest),
-                    label: 'Fastest puzzle',
-                    icon: Icons.bolt_rounded,
-                  ),
-                  StatItem(
-                    value: results.previousBest > 0
-                        ? '${results.previousBest}'
-                        : '–',
-                    label: 'Previous best',
-                    icon: Icons.emoji_events_outlined,
-                  ),
-                ],
-              ),
+              if (average != null ||
+                  fastest != null ||
+                  results.previousBest > 0)
+                StatGroupCard(
+                  items: [
+                    if (average != null)
+                      StatItem(
+                        value: formatTime(average),
+                        label: 'Average puzzle',
+                        icon: Icons.schedule_rounded,
+                      ),
+                    if (fastest != null)
+                      StatItem(
+                        value: formatTime(fastest),
+                        label: 'Fastest puzzle',
+                        icon: Icons.bolt_rounded,
+                      ),
+                    if (results.previousBest > 0)
+                      StatItem(
+                        value: '${results.previousBest}',
+                        label: 'Previous best',
+                        icon: Icons.emoji_events_outlined,
+                      ),
+                  ],
+                ),
               if (recent.isNotEmpty) ...[
                 const SizedBox(height: GameTokens.spaceSm),
-                AchievementBanner(
-                  title: recent.length == 1
-                      ? recent.last.name
-                      : '${recent.length} achievements unlocked!',
-                  description: recent.length == 1
-                      ? recent.last.description
-                      : '${recent.last.name} and more',
-                  asset: SemanticAsset.achievementTrophy,
-                  coins: 0,
-                  unlocked: true,
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => const PlayGamesView()),
-                  ),
-                ),
+                _NewAchievements(model: model),
               ],
             ],
           ),

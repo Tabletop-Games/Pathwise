@@ -700,14 +700,19 @@ class BalanceChip extends StatelessWidget {
                 children: [
                   const CoinMark(size: 18),
                   const SizedBox(width: 6),
-                  Text(
-                    '$coins',
-                    style: GameText.numeric(
-                      TextStyle(
-                        color: p.ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        height: 1,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 100),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '$coins',
+                        style: GameText.numeric(
+                          GameText.label(p).copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            height: 1,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -820,6 +825,66 @@ Future<T?> showGameDialog<T>(
       : null,
   builder: builder,
 );
+
+Future<T?> showGameSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: isScrollControlled,
+  backgroundColor: context.palette.surface,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  ),
+  clipBehavior: Clip.antiAlias,
+  showDragHandle: true,
+  useSafeArea: true,
+  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : null,
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: builder(context),
+  ),
+);
+
+class GameNumberField extends StatelessWidget {
+  const GameNumberField({
+    required this.label,
+    required this.onSubmitted,
+    this.controller,
+    this.onChanged,
+    this.hint,
+    this.error,
+    this.autofocus = false,
+    super.key,
+  });
+
+  final String label;
+  final ValueChanged<String> onSubmitted;
+  final TextEditingController? controller;
+  final ValueChanged<String>? onChanged;
+  final String? hint, error;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    autofocus: autofocus,
+    keyboardType: TextInputType.number,
+    textInputAction: TextInputAction.go,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: hint,
+      errorText: error,
+      errorMaxLines: 3,
+      border: const OutlineInputBorder(),
+    ),
+  );
+}
 
 /// Small icon-and-label chip for benefits and stats.
 class InfoChip extends StatelessWidget {

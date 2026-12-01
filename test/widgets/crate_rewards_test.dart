@@ -5,6 +5,7 @@ import 'package:pathwise/logic/billing_service.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/progression.dart';
+import 'package:pathwise/views/falling_crate.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +35,41 @@ class CrateAds extends AdService {
 }
 
 void main() {
+  testWidgets(
+    'banner resizing preserves the crate position throughout flight',
+    (tester) async {
+      final model = AppModel(storage: MemoryStorage(), snapshot: {});
+      final height = ValueNotifier(600.0);
+      const crate = (id: 'fixture/crate', coins: 20);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: model,
+          child: MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder<double>(
+                valueListenable: height,
+                builder: (_, value, child) =>
+                    SizedBox(width: 320, height: value, child: child),
+                child: const FallingCrate(crate: crate),
+              ),
+            ),
+          ),
+        ),
+      );
+      final crateButton = find.byTooltip('Catch supply crate');
+      for (final nextHeight in [550.0, 600.0, 520.0]) {
+        await tester.pump(const Duration(seconds: 1));
+        final before = tester.getCenter(crateButton);
+        height.value = nextHeight;
+        await tester.pump();
+        expect(tester.getCenter(crateButton), before);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      height.dispose();
+      model.dispose();
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('crate odds, cooldown and rolling cap', () {

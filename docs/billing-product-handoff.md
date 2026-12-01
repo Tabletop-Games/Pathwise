@@ -23,13 +23,9 @@ These five permanent products compose through capabilities in `lib/model/entitle
 
 Optional rewarded videos remain available to players who own Remove Ads or Premium.
 
-## Retired Premium ID and ownership check
+## Retired development products
 
-`pathwise_premium` is not part of the current catalogue. It represented themes, ad removal and a one-time 1,000-coin bonus, without path tips. The current Premium has different benefits, so the new flagship uses `pathwise_premium_all_access`; do not repurpose the old ID.
-
-Repository history does not establish whether either retired product was created in Play Console or purchased by anyone. Before rollout, the Play Console owner must check registration and order history for both IDs. If any legitimate owners exist, implement and verify restoration of their original benefits before releasing this catalogue. The new Premium never grants the former coin bonus.
-
-`pathwise_complete_premium` is also retired; do not create it for the current catalogue.
+The current pre-release catalogue uses `pathwise_premium_all_access` for Premium. Leave `pathwise_premium` and `pathwise_complete_premium` out of the active Play Console lineup. The old development coin bonus is absent from the current product.
 
 ## Play Console setup
 
@@ -40,6 +36,6 @@ Repository history does not establish whether either retired product was created
 5. Add license testers and use the internal test track to verify purchases, restoration, overlaps and refunds.
 6. Configure the Play Billing licensing public key as `PATHWISE_PLAY_BILLING_PUBLIC_KEY` using the secure setup in [play-console-setup.md](play-console-setup.md). Never commit the key.
 
-Do not activate the new Premium listing until the owner has completed the retired-ID ownership check above. A product absent from or unavailable through Play Billing appears unavailable in the Store; the app does not invent a price.
+A product unavailable through Play Billing appears unavailable in the Store. Prices come from Play Billing.
 
 See also [monetization.md](monetization.md), [cloud-saves.md](cloud-saves.md#purchases-and-the-cloud) and [play-console-setup.md](play-console-setup.md#5-billing-play-console-owner-manual).

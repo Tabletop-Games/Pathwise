@@ -6,6 +6,7 @@ import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/path_tips.dart';
+import 'package:pathwise/model/product_catalog.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
@@ -17,6 +18,27 @@ import '../support/fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('store exposes the approved five paid products and five coin packs', () {
+    expect(coinPackOrder, [
+      'pathwise_coins_500',
+      'pathwise_coins_1250',
+      'pathwise_coins_3000',
+      'pathwise_coins_7500',
+      'pathwise_coins_18000',
+    ]);
+    expect(
+      {
+        premiumProduct,
+        cosmeticsProduct,
+        removeAdsProduct,
+        themePassProduct,
+        pathTipsProduct,
+      }.length,
+      5,
+    );
+    expect(storeProducts.containsKey('pathwise_complete_premium'), isFalse);
+  });
 
   test('catalogue identifiers and independent initial prices are stable', () {
     expect(PathTip.values.length, 19);

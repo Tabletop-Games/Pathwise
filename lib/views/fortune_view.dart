@@ -31,6 +31,7 @@ class _FortuneViewState extends State<FortuneView> {
   FortunePrize? _reveal, _pending;
   double _rotation = 0;
   bool _working = false, _checkingVideos = false, _saveFailed = false;
+  bool _preparingSpin = false, _videoFailed = false;
 
   @override
   void initState() {
@@ -87,14 +88,26 @@ class _FortuneViewState extends State<FortuneView> {
   Future<void> _spin(FortuneCatalog catalog, {bool video = false}) async {
     if (_working || _pending != null) return;
     final model = context.read<AppModel>();
-    setState(() => _working = true);
+    setState(() {
+      _working = true;
+      _preparingSpin = video;
+      _videoFailed = false;
+    });
     try {
       if (video) {
         model.recordActivity(EconomyEvent.wheelRequested);
-        final messenger = ScaffoldMessenger.of(context);
         final ads = context.read<AdService>();
+        final ready = await ads.prepareRewardVideo(
+          RewardPlacement.wheel,
+          canPresent: _current,
+        );
+        if (!_current()) return;
+        if (!ready) {
+          setState(() => _videoFailed = true);
+          return;
+        }
         var rewarded = false;
-        final shown = await ads.watchVideo(
+        await ads.watchVideo(
           (receipt) async {
             final prize = await model.spinRewardedFortune(catalog, receipt);
             if (prize != null) {
@@ -107,20 +120,18 @@ class _FortuneViewState extends State<FortuneView> {
           canPresent: _current,
           waitForReward: true,
         );
-        if (mounted && !rewarded) {
-          final fallback = shown
-              ? 'Video closed before the reward finished.'
-              : 'No video available right now.';
-          messenger.showSnackBar(
-            SnackBar(content: Text(ads.message ?? fallback)),
-          );
-        }
+        if (mounted && !rewarded) setState(() => _videoFailed = true);
       } else {
         final prize = await model.spinFreeFortune(catalog);
         if (mounted && prize != null) _show(catalog, prize);
       }
     } finally {
-      if (mounted) setState(() => _working = false);
+      if (mounted) {
+        setState(() {
+          _working = false;
+          _preparingSpin = false;
+        });
+      }
     }
   }
 
@@ -168,7 +179,7 @@ class _FortuneViewState extends State<FortuneView> {
     if (_pending != null) {
       return Text('Spinning…', style: GameText.heading(palette));
     }
-    if (_working) {
+    if (_working && !_preparingSpin) {
       return Text('Adding your coins…', style: GameText.heading(palette));
     }
     if (_saveFailed) {
@@ -197,14 +208,13 @@ class _FortuneViewState extends State<FortuneView> {
     final wait = model.fortuneWait;
     final videoAvailable = model.fortuneVideoAvailable;
     final showVideo = ads.wheelConfigured;
-    final videoReady = ads.readyFor(RewardPlacement.wheel);
     final busy = _working || _pending != null;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final retryPrize = _saveFailed ? model.pendingFortune : null;
     final canSpin =
         !busy && retryPrize == null && wait == 0 && !model.storageError;
     final canVideoSpin =
-        !busy && retryPrize == null && videoAvailable && videoReady;
+        !busy && retryPrize == null && videoAvailable && model.onlineReady;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayFor(palette),
       child: Scaffold(
@@ -305,27 +315,30 @@ class _FortuneViewState extends State<FortuneView> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        SizedBox(
-                          height: 72,
-                          child: Semantics(
-                            liveRegion: true,
-                            child: AnimatedSwitcher(
-                              duration: reduced
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 220),
-                              child: Center(
-                                key: ValueKey((
-                                  _pending?.id,
-                                  _reveal?.id,
-                                  _working,
-                                  _saveFailed,
-                                )),
-                                child: _resultLine(palette),
+                        if (_pending != null ||
+                            _reveal != null ||
+                            _saveFailed ||
+                            (_working && !_preparingSpin))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: AnimatedSwitcher(
+                                duration: reduced
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 220),
+                                child: Center(
+                                  key: ValueKey((
+                                    _pending?.id,
+                                    _reveal?.id,
+                                    _working,
+                                    _saveFailed,
+                                  )),
+                                  child: _resultLine(palette),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
                         if (retryPrize != null)
                           GameButton(
                             label: 'Save reward again',
@@ -355,16 +368,41 @@ class _FortuneViewState extends State<FortuneView> {
                           GameButton(
                             key: const ValueKey('wheel-video'),
                             variant: GameButtonVariant.rewarded,
-                            loading: videoAvailable && !videoReady && !busy,
-                            label: !videoAvailable
+                            loading: _preparingSpin,
+                            label: !videoAvailable || !model.onlineReady
                                 ? 'Video unavailable'
-                                : (videoReady
-                                      ? 'Watch ad to spin'
-                                      : 'Preparing video…'),
+                                : _preparingSpin
+                                ? 'Preparing video…'
+                                : _videoFailed
+                                ? 'Retry video'
+                                : 'Watch ad to spin',
                             onPressed: canVideoSpin
                                 ? () => _spin(catalog, video: true)
                                 : null,
                           ),
+                          if (videoAvailable && !model.onlineReady)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                'Connect to watch an ad',
+                                style: GameText.caption(palette),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          if (_videoFailed &&
+                              videoAvailable &&
+                              model.onlineReady)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  'No video reward received. You can try again.',
+                                  style: GameText.caption(palette),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
                         ],
                       ],
                     ),
@@ -506,7 +544,12 @@ class _WheelSpinButtonState extends State<_WheelSpinButton> {
   void _sync() {
     if (widget.wait > 0) {
       _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        if (context.read<AppModel>().fortuneWait <= 0) {
+          _timer?.cancel();
+          _timer = null;
+        }
+        setState(() {});
       });
     } else {
       _timer?.cancel();
@@ -522,14 +565,21 @@ class _WheelSpinButtonState extends State<_WheelSpinButton> {
 
   @override
   Widget build(BuildContext context) {
-    final wait = context.read<AppModel>().fortuneWait;
-    final canSpin = widget.canSpin || (wait == 0 && widget.wait > 0);
+    final model = context.read<AppModel>();
+    final wait = model.fortuneWait;
+    final canSpin =
+        !widget.busy &&
+        !model.storageError &&
+        wait == 0 &&
+        (widget.canSpin || widget.wait > 0);
     return GameButton(
       key: const ValueKey('wheel-spin'),
       icon: wait > 0 ? Icons.timer_outlined : Icons.rotate_right_rounded,
       loading: widget.busy,
       label: widget.busy
-          ? 'Spinning…'
+          ? 'Please wait…'
+          : wait < 0
+          ? 'Free spin paused'
           : wait > 0
           ? 'Next free spin in ${fortuneCountdown(wait)}'
           : 'Free spin',

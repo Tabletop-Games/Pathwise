@@ -385,7 +385,7 @@ Future<void> _screens(
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), level);
       await tester.pump();
-      await tester.tap(find.text('Go'));
+      await tester.tap(find.widgetWithText(ActionPill, 'Jump to level'));
       await tester.pumpAndSettle();
     }
 

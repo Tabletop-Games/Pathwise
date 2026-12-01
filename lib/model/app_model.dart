@@ -885,7 +885,7 @@ class AppModel extends ChangeNotifier
   final _owned = <PathwiseTheme>{};
   final _ownedTips = <PathTip>{PathTip.classic};
   PathTip _equippedTip = PathTip.classic;
-  bool _tipMutation = false;
+  bool _cosmeticMutation = false;
 
   /// The equipped tip, or the starter when the equipped one is no longer
   /// accessible, for example after a refund removed Path Tips Forever.
@@ -893,15 +893,15 @@ class AppModel extends ChangeNotifier
       ownsTip(_equippedTip) ? _equippedTip : PathTip.classic;
   bool ownsTip(PathTip tip) => hasPathTipPass || _ownedTips.contains(tip);
 
-  /// Coin debit and ownership are persisted together in the same snapshot.
+  /// Coin debit, ownership and the equipped tip share one save.
   Future<bool> buyTip(PathTip tip) async {
-    if (_tipMutation ||
+    if (_cosmeticMutation ||
         _disposed ||
         storageError ||
         ownsTip(tip) ||
         tip.price <= 0)
       return false;
-    _tipMutation = true;
+    _cosmeticMutation = true;
     final walletBefore = _wallet.snapshot();
     final equippedBefore = _equippedTip;
     try {
@@ -918,27 +918,28 @@ class AppModel extends ChangeNotifier
         _wallet.restore(walletBefore);
         _ownedTips.remove(tip);
         _equippedTip = equippedBefore;
+        if (!_disposed) notifyListeners();
         return false;
       }
       feedback(HapticEvent.cosmetic, SoundEvent.cosmetic);
-      notifyListeners();
+      if (!_disposed) notifyListeners();
       return true;
     } finally {
-      _tipMutation = false;
+      _cosmeticMutation = false;
     }
   }
 
   Future<bool> equipTip(PathTip tip) async {
-    if (_tipMutation || _disposed || storageError || !ownsTip(tip))
+    if (_cosmeticMutation || _disposed || storageError || !ownsTip(tip))
       return false;
-    _tipMutation = true;
+    _cosmeticMutation = true;
     try {
       _equippedTip = tip;
       feedback(HapticEvent.cosmetic, SoundEvent.cosmetic);
       notifyListeners();
       return await flush();
     } finally {
-      _tipMutation = false;
+      _cosmeticMutation = false;
     }
   }
 
@@ -1540,13 +1541,11 @@ class AppModel extends ChangeNotifier
   static int? _levelFromKey(String id) =>
       id.startsWith('levels/') ? int.tryParse(id.substring(7)) : null;
 
-  bool _themeMutation = false;
-
   Future<bool> unlockTheme(PathwiseTheme theme) async {
-    if (_themeMutation || _disposed || ownsTheme(theme) || storageError) {
+    if (_cosmeticMutation || _disposed || ownsTheme(theme) || storageError) {
       return false;
     }
-    _themeMutation = true;
+    _cosmeticMutation = true;
     final walletBefore = _wallet.snapshot();
     final themeBefore = _prefs.theme;
     final revisionBefore = achievementRevision;
@@ -1577,13 +1576,14 @@ class AppModel extends ChangeNotifier
         activity.balances
           ..clear()
           ..addAll(balancesBefore);
+        if (!_disposed) notifyListeners();
         return false;
       }
       feedback(HapticEvent.cosmetic, SoundEvent.cosmetic);
       if (!_disposed) notifyListeners();
       return true;
     } finally {
-      _themeMutation = false;
+      _cosmeticMutation = false;
     }
   }
 
@@ -2582,7 +2582,7 @@ class AppModel extends ChangeNotifier
   }
 
   void setTheme(PathwiseTheme theme) {
-    if (!ownsTheme(theme)) return;
+    if (_cosmeticMutation || !ownsTheme(theme)) return;
     _prefs.theme = theme;
     feedback(HapticEvent.cosmetic, SoundEvent.cosmetic);
     notifyListeners();

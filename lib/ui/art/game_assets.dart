@@ -116,12 +116,15 @@ enum SemanticAsset {
   // Native achievement groups and tiers (see
   // [semanticAssetForNativeAchievement]). No dedicated art yet.
   achievementCampaign(transparentPlaceholderPath),
+  achievementCampaignMastery(transparentPlaceholderPath),
   achievementStarTier1(transparentPlaceholderPath),
   achievementStarTier2(transparentPlaceholderPath),
   achievementStarTier3(transparentPlaceholderPath),
   achievementHintFree(transparentPlaceholderPath),
   achievementPrecision(transparentPlaceholderPath),
   achievementDaily(transparentPlaceholderPath),
+  achievementDailyDevotion(transparentPlaceholderPath),
+  achievementDailyLegacy(transparentPlaceholderPath),
   achievementTimeAttackFirst(transparentPlaceholderPath),
   achievementTimeAttackTier1(transparentPlaceholderPath),
   achievementTimeAttackTier2(transparentPlaceholderPath),
@@ -263,10 +266,13 @@ AchievementGroup achievementGroupFor(AchievementMetric metric) =>
     };
 
 /// Art for a native achievement: one ID per group, with distinct tiers for
-/// star mastery (by target) and Time Attack (first run and each score tier).
+/// Campaign, stars and Daily by target, and Time Attack by score.
 SemanticAsset semanticAssetForNativeAchievement(NativeAchievement item) =>
     switch (item.metric) {
-      AchievementMetric.solves => SemanticAsset.achievementCampaign,
+      AchievementMetric.solves =>
+        item.target >= 1000
+            ? SemanticAsset.achievementCampaignMastery
+            : SemanticAsset.achievementCampaign,
       AchievementMetric.threeStar =>
         item.target <= 20
             ? SemanticAsset.achievementStarTier1
@@ -275,7 +281,12 @@ SemanticAsset semanticAssetForNativeAchievement(NativeAchievement item) =>
             : SemanticAsset.achievementStarTier3,
       AchievementMetric.hintFree => SemanticAsset.achievementHintFree,
       AchievementMetric.precision => SemanticAsset.achievementPrecision,
-      AchievementMetric.daily => SemanticAsset.achievementDaily,
+      AchievementMetric.daily =>
+        item.target <= 30
+            ? SemanticAsset.achievementDaily
+            : item.target <= 365
+            ? SemanticAsset.achievementDailyDevotion
+            : SemanticAsset.achievementDailyLegacy,
       AchievementMetric.attackFinished =>
         SemanticAsset.achievementTimeAttackFirst,
       AchievementMetric.attackScore =>

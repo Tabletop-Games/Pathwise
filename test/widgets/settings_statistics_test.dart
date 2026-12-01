@@ -98,7 +98,7 @@ void main() {
           await tester.pump();
           expect(find.text('Audio & feedback'), findsOneWidget);
           expect(find.text('Sound effects'), findsOneWidget);
-          expect(find.text('Sound volume'), findsOneWidget);
+          expect(find.text('Volume'), findsOneWidget);
           expect(find.text('Haptic feedback'), findsOneWidget);
           expect(find.byType(Slider), findsOneWidget);
           // Rebuilds must not replay sounds.

@@ -12,6 +12,8 @@ Live ads and billing are off by default. Enable them only after the checklist in
 
 Gameplay never waits for an ad. Optional rewarded videos remain available to ad-free players. Rewards come only from the SDK's earned callback: dismissal, load failure or show failure pays nothing, and each reward instance pays once. Android debug and profile builds use Google's sample ad units. The release build can run consent (UMP) with production metadata while blocking ad requests.
 
+The Fortune Wheel loads an optional video when requested and offers a retry if no reward was received.
+
 Rewards are verified on the device, which is weaker than server-side verification; see [security.md](security.md).
 
 ## Purchases
@@ -31,7 +33,7 @@ Entitlements are resolved in one place, `lib/model/entitlements.dart`. Each prod
 
 Cosmetics bought with coins are never removed when a bundle is refunded. An equipped theme or path tip that is no longer accessible falls back to the default. Premium has no coin bonus; it grants the same three capabilities as owning all three individual products. Complete Cosmetics grants the same cosmetic access as owning Themes Forever and Path Tips Forever.
 
-The five permanent product IDs are `pathwise_premium_all_access`, `pathwise_complete_cosmetics`, `pathwise_remove_ads`, `pathwise_themes_forever` and `pathwise_path_tips_forever`. The app and Play Console must use these exact IDs. The old `pathwise_premium` product had materially different benefits and is retired from the current catalogue; see [billing-product-handoff.md](billing-product-handoff.md) for setup and the required check of its Play Console history and any existing owners before rollout.
+The five permanent product IDs are `pathwise_premium_all_access`, `pathwise_complete_cosmetics`, `pathwise_remove_ads`, `pathwise_themes_forever` and `pathwise_path_tips_forever`. The app and Play Console must use these exact IDs. The old `pathwise_premium` product had materially different benefits and is retired from the current catalogue; see [billing-product-handoff.md](billing-product-handoff.md) for setup.
 
 The app verifies the Play-signed purchase on the device against the configured licensing public key, checks package, product and token, saves the grant (keyed by a hash of the purchase token) and only then consumes or acknowledges it. Pending and cancelled purchases never grant. On start the app asks Google Play which permanent products the account owns and sets entitlements to match, so refunds and reinstalls are reconciled. Consumed coin packs cannot be rebuilt from Billing after save loss. If billing is unavailable the Coins and Premium tabs show one shared message and no price button, never an invented price.
 

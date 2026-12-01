@@ -119,6 +119,41 @@ class AdService extends ChangeNotifier {
       ready(_rewarded[placement]) && _canRequest && !_fullScreen;
   bool get wheelConfigured => enabled;
   bool get videoReady => readyFor(RewardPlacement.coins);
+
+  /// Wait for an on-demand reward load already started by [prepare].
+  Future<bool> prepareRewardVideo(
+    RewardPlacement placement, {
+    required bool Function() canPresent,
+  }) async {
+    bool isReady() =>
+        placement == RewardPlacement.coins ? videoReady : readyFor(placement);
+    if (!canPresent()) return false;
+    if (isReady()) return true;
+    await prepare(canPresent: canPresent);
+    if (!canPresent()) return false;
+    if (isReady()) return true;
+    if (!_loadingRewarded.contains(placement)) return false;
+    final loaded = Completer<bool>();
+    void check() {
+      if (loaded.isCompleted) return;
+      if (isReady()) {
+        loaded.complete(true);
+      } else if (!_loadingRewarded.contains(placement)) {
+        loaded.complete(false);
+      }
+    }
+
+    addListener(check);
+    try {
+      return await loaded.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => false,
+      );
+    } finally {
+      removeListener(check);
+    }
+  }
+
   String _unit(RewardPlacement placement) => switch (placement) {
     RewardPlacement.coins ||
     RewardPlacement.crate ||

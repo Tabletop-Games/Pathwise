@@ -49,11 +49,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlayGamesView), findsOneWidget);
     expect(find.text('First Steps'), findsOneWidget);
+    expect(find.byTooltip('Share achievement'), findsNothing);
     final claim = find.text('Claim').first;
     await tester.ensureVisible(claim);
     await tester.tap(claim);
     await tester.pumpAndSettle();
     expect(model.coinBalance, balance + 10);
+    expect(find.byTooltip('Share achievement'), findsOneWidget);
     expect(
       model.nativeAchievementRewardClaimed(
         nativeAchievements.firstWhere((item) => item.id == 'firstSteps'),
@@ -429,6 +431,8 @@ void main() {
         await tester.tap(upgrade.first);
         await tester.pumpAndSettle();
         expect(find.textContaining('Rank 1 / '), findsOneWidget);
+        expect(find.text('Current: +1 coin'), findsOneWidget);
+        expect(find.text('Next: +2 coins'), findsOneWidget);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         await tester.pageBack();
@@ -439,8 +443,24 @@ void main() {
         await tester.tap(find.text('Boosts'));
         await tester.pumpAndSettle();
         expect(
-          find.byKey(const ValueKey('boost-inventory-doubleTen')),
+          find.byKey(const ValueKey('boost-management-doubleTen')),
           findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('boost-management-doubleSixty')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('boost-management-tripleFifteen')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('boost-management-quadrupleTen')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('boost-shop-doubleTen')),
+          findsNothing,
         );
         final activate = find.text('Activate').first;
         await tester.ensureVisible(activate);
@@ -709,14 +729,14 @@ void main() {
 
     await tester.tap(find.byTooltip('Chapters'));
     await tester.pumpAndSettle();
-    expect(find.text('Chapters'), findsOneWidget);
+    expect(find.text('Choose a chapter'), findsOneWidget);
     const chapter = 3999;
     final chapterChoice = find.byKey(
       const ValueKey('journey-chapter-choice-$chapter'),
     );
     expect(
       tester
-          .widget<ListTile>(
+          .widget<Semantics>(
             find.byKey(const ValueKey('journey-chapter-choice-4000')),
           )
           .enabled,
@@ -736,10 +756,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Jump to level number'));
     await tester.pumpAndSettle();
-    final go = find.widgetWithText(FilledButton, 'Go');
+    final go = find.widgetWithText(ActionPill, 'Jump to level');
     await tester.enterText(find.byType(TextField), '0');
     await tester.pump();
-    expect(tester.widget<FilledButton>(go).onPressed, isNull);
+    expect(find.textContaining('Enter a level from 1 to '), findsOneWidget);
     await tester.enterText(find.byType(TextField), '1000');
     await tester.pump();
     await tester.tap(go);

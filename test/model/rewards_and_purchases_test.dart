@@ -4,6 +4,7 @@ import 'package:pathwise/logic/game_state_storage.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/model/path_tips.dart';
 import 'package:pathwise/model/user_preferences.dart';
 
 import '../support/fixtures.dart';
@@ -101,6 +102,33 @@ void main() {
       expect(
         restored.coinBalance,
         balance - economy.themePrice(PathwiseTheme.forestMint),
+      );
+      model.dispose();
+      restored.dispose();
+    },
+  );
+
+  test(
+    'theme and tip purchases serialize and preserve the saved balance',
+    () async {
+      final store = MemoryStorage();
+      final model = create(store, {'archivedCoins': 2000});
+      const theme = PathwiseTheme.forestMint;
+      const tip = PathTip.crystal;
+      final balance = model.coinBalance;
+      final results = await Future.wait([
+        model.unlockTheme(theme),
+        model.buyTip(tip),
+      ]);
+      expect(results, [true, false]);
+      expect(model.ownsTip(tip), isFalse);
+      expect(await model.buyTip(tip), isTrue);
+      final restored = create(store, await store.load());
+      expect(restored.theme, theme);
+      expect(restored.equippedTip, tip);
+      expect(
+        restored.coinBalance,
+        balance - economy.themePrice(theme) - tip.price,
       );
       model.dispose();
       restored.dispose();

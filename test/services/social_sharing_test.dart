@@ -1,10 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/social_sharing.dart';
 import 'package:pathwise/model/app_model.dart';
-import 'package:pathwise/model/native_achievements.dart';
-import 'package:pathwise/views/share_view.dart';
 
 import '../support/fixtures.dart';
 
@@ -111,9 +108,9 @@ void main() {
     },
   );
 
-  testWidgets(
-    'LinkedIn copies the caption first and previews on a small screen',
-    (tester) async {
+  test(
+    'LinkedIn copies the caption before opening and supports link copying',
+    () async {
       final events = <String>[];
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -132,74 +129,30 @@ void main() {
         messenger.setMockMethodCallHandler(channel, null);
         messenger.setMockMethodCallHandler(SystemChannels.platform, null);
       });
-      await tester.binding.setSurfaceSize(const Size(320, 530));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData.dark(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(1.6)),
-            child: child!,
-          ),
-          home: ShareView(result: daily),
-        ),
-      );
-      await tester.tap(find.text('LinkedIn'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('paste it into your LinkedIn post'),
-        findsOneWidget,
-      );
-      final open = find.text('Copy caption and open LinkedIn');
-      await tester.ensureVisible(open);
-      await tester.pumpAndSettle();
-      await tester.tap(open);
-      await tester.pumpAndSettle();
+      const service = ShareDestinationService();
+      expect(await service.open(daily, ShareDestination.linkedin), isTrue);
       expect(events.first, contains('Used 2 hints'));
       expect(events.first, contains(ShareLinks.playStore));
       expect(Uri.parse(events[1]).host, 'www.linkedin.com');
-      final link = find.text('Copy link');
-      await tester.ensureVisible(link);
-      await tester.pumpAndSettle();
-      await tester.tap(link);
-      await tester.pumpAndSettle();
+      await service.copyLink();
       expect(events.last, ShareLinks.playStore);
-      final message = find.text('Copy message');
-      await tester.ensureVisible(message);
-      await tester.pumpAndSettle();
-      await tester.tap(message);
-      await tester.pumpAndSettle();
+      await service.copyMessage(daily, ShareDestination.linkedin);
       expect(events.last, events.first);
-      expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets(
-    'setting disables celebration suggestions without spending coins',
-    (tester) async {
-      final model = AppModel(storage: MemoryStorage(), snapshot: {});
-      final balance = model.coinBalance;
-      model.recentAchievements = [nativeAchievements.first];
-      await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: AchievementCelebration(model))),
-      );
-      expect(find.byTooltip('Share Achievement'), findsNothing);
-      model.setSharingSuggestions(false);
-      await model.flush();
-      await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: AchievementCelebration(model))),
-      );
-      expect(find.byTooltip('Share Achievement'), findsNothing);
-      expect(find.text('First Steps'), findsOneWidget);
-      expect(model.coinBalance, balance);
-      final restored = AppModel(
-        storage: MemoryStorage(),
-        snapshot: await model.storage.load(),
-      );
-      expect(restored.suggestSharing, false);
-      model.dispose();
-      restored.dispose();
-    },
-  );
+  test('sharing preference persists without spending coins', () async {
+    final model = AppModel(storage: MemoryStorage(), snapshot: {});
+    final balance = model.coinBalance;
+    model.setSharingSuggestions(false);
+    await model.flush();
+    expect(model.coinBalance, balance);
+    final restored = AppModel(
+      storage: MemoryStorage(),
+      snapshot: await model.storage.load(),
+    );
+    expect(restored.suggestSharing, false);
+    model.dispose();
+    restored.dispose();
+  });
 }

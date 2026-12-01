@@ -1,201 +1,26 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/social_sharing.dart';
-import '../model/app_model.dart';
 import '../ui/art/control_art.dart';
-import '../ui/game_art.dart';
 
 class ShareResultButton extends StatelessWidget {
   const ShareResultButton({
     super.key,
     required this.result,
     this.label = 'Share result',
-    this.prominent = false,
   });
 
   final ShareResult result;
   final String label;
-  final bool prominent;
 
   @override
   Widget build(BuildContext context) {
     void open() =>
         const ShareDestinationService().open(result, ShareDestination.android);
-    return prominent
-        ? FilledButton.tonalIcon(
-            onPressed: open,
-            icon: const PathIcon(ControlGlyph.share),
-            label: Text(label),
-          )
-        : TextButton.icon(
-            onPressed: open,
-            icon: const PathIcon(ControlGlyph.share),
-            label: Text(label),
-          );
-  }
-}
-
-class ShareView extends StatefulWidget {
-  const ShareView({
-    super.key,
-    required this.result,
-    this.service = const ShareDestinationService(),
-  });
-
-  final ShareResult result;
-  final ShareDestinationService service;
-
-  @override
-  State<ShareView> createState() => _ShareViewState();
-}
-
-class _ShareViewState extends State<ShareView> {
-  var _destination = ShareDestination.android;
-  var _busy = false;
-  String? _feedback;
-
-  Future<void> _run(Future<String?> Function() action) async {
-    setState(() {
-      _busy = true;
-      _feedback = null;
-    });
-    String? feedback;
-    try {
-      feedback = await action();
-    } on PlatformException {
-      feedback = 'Sharing is unavailable on this device.';
-    } on MissingPluginException {
-      feedback = 'Sharing is unavailable on this device.';
-    }
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _feedback = feedback;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final message = ShareContentBuilder.message(widget.result, _destination);
-    final linkedIn = _destination == ShareDestination.linkedin;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Share result')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final destination in ShareDestination.values)
-                    ChoiceChip(
-                      label: Text(destination.label),
-                      selected: _destination == destination,
-                      onSelected: _busy
-                          ? null
-                          : (_) => setState(() {
-                              _destination = destination;
-                              _feedback = null;
-                            }),
-                    ),
-                ],
-              ),
-              if (linkedIn)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Pathwise copies this caption so you can paste it into your LinkedIn post.',
-                  ),
-                ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: SelectableText(message),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() async {
-                            final opened = await widget.service.open(
-                              widget.result,
-                              _destination,
-                            );
-                            if (!opened && linkedIn) {
-                              return 'Caption copied. LinkedIn sharing couldn’t be opened on this device.';
-                            }
-                            if (!opened) return 'No sharing app is available.';
-                            return linkedIn
-                                ? 'Caption copied and ready to paste.'
-                                : null;
-                          }),
-                    icon: const PathIcon(ControlGlyph.share),
-                    label: Text(
-                      linkedIn
-                          ? 'Copy caption and open LinkedIn'
-                          : _destination == ShareDestination.android
-                          ? 'Open Android share sheet'
-                          : 'Share with ${_destination.label}',
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() async {
-                            await widget.service.copyMessage(
-                              widget.result,
-                              _destination,
-                            );
-                            return 'Message copied.';
-                          }),
-                    child: const Text('Copy message'),
-                  ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() async {
-                            await widget.service.copyLink();
-                            return 'Link copied.';
-                          }),
-                    child: const Text('Copy link'),
-                  ),
-                ],
-              ),
-              if (_feedback case final feedback?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(liveRegion: true, child: Text(feedback)),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class AchievementCelebration extends StatelessWidget {
-  const AchievementCelebration(this.model, {super.key});
-  final AppModel model;
-
-  @override
-  Widget build(BuildContext context) {
-    if (model.recentAchievements.isEmpty) return const SizedBox.shrink();
-    final item = model.recentAchievements.last;
-    return ListTile(
-      leading: GameArt(ArtKind.trophy, size: 38),
-      title: Text(item.name),
-      subtitle: Text(item.description),
+    return TextButton.icon(
+      onPressed: open,
+      icon: const PathIcon(ControlGlyph.share),
+      label: Text(label),
     );
   }
 }

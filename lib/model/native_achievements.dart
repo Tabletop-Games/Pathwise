@@ -203,7 +203,7 @@ const nativeAchievements = [
   NativeAchievement(
     'dailyRoutine',
     'Daily Routine',
-    'Solve 7 Daily Challenges that count toward achievements',
+    'Complete 7 Daily Challenges on separate days',
     AchievementMetric.daily,
     7,
     incremental: true,
@@ -211,7 +211,7 @@ const nativeAchievements = [
   NativeAchievement(
     'dailyDevotion',
     'Daily Devotion',
-    'Solve 30 Daily Challenges that count toward achievements',
+    'Complete 30 Daily Challenges on separate days',
     AchievementMetric.daily,
     30,
     incremental: true,
@@ -219,7 +219,7 @@ const nativeAchievements = [
   NativeAchievement(
     'dailyVeteran',
     'Daily Veteran',
-    'Solve 100 Daily Challenges that count toward achievements',
+    'Complete 100 Daily Challenges on separate days',
     AchievementMetric.daily,
     100,
     incremental: true,
@@ -227,7 +227,7 @@ const nativeAchievements = [
   NativeAchievement(
     'dailyLegend',
     'Daily Legend',
-    'Solve 365 Daily Challenges that count toward achievements',
+    'Complete 365 Daily Challenges on separate days',
     AchievementMetric.daily,
     365,
     incremental: true,
@@ -560,7 +560,7 @@ const nativeAchievements = [
   NativeAchievement(
     'dailyMilestone730',
     'Daily Explorer',
-    'Solve 730 Daily Challenges that count toward achievements',
+    'Complete 730 Daily Challenges on separate days',
     AchievementMetric.daily,
     730,
     incremental: true,
@@ -568,7 +568,7 @@ const nativeAchievements = [
   NativeAchievement(
     'dailyMilestone1825',
     'Daily Champion',
-    'Solve 1,825 Daily Challenges that count toward achievements',
+    'Complete 1,825 Daily Challenges on separate days',
     AchievementMetric.daily,
     1825,
     incremental: true,
@@ -576,7 +576,7 @@ const nativeAchievements = [
   NativeAchievement(
     'dailyMilestone3650',
     'Daily Luminary',
-    'Solve 3,650 Daily Challenges that count toward achievements',
+    'Complete 3,650 Daily Challenges on separate days',
     AchievementMetric.daily,
     3650,
     incremental: true,

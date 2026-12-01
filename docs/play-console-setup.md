@@ -70,7 +70,7 @@ The OAuth client that Play Games sign-in uses is created automatically for the P
 ## 5. Billing (Play Console owner, Manual)
 
 1. Play Console → Monetize with Play → Products → In-app products. Configure the five permanent products and five coin packs in the [billing product handoff](billing-product-handoff.md).
-2. The five coin packs are consumable. The five permanent products are one-time, non-consumable products. The new Premium uses `pathwise_premium_all_access`; complete the retired `pathwise_premium` ownership and order-history check in the handoff before rollout.
+2. The five coin packs are consumable. The five permanent products are one-time, non-consumable products. Use `pathwise_premium_all_access` for Premium and keep retired development products out of the active lineup.
 3. Activate each product and set prices. The app shows the price returned by Play. Do not put prices in the code.
 4. Monetization setup → copy the **licensing public key** into `PATHWISE_PLAY_BILLING_PUBLIC_KEY`. The app uses it to verify purchase signatures on the device.
 5. License testers: Settings → License testing → add the tester accounts. License testers buy with no real charge, and only they can test purchases before release.

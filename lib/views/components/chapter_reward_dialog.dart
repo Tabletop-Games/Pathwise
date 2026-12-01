@@ -9,11 +9,8 @@ import '../../ui/game_components.dart';
 import '../../ui/game_ui.dart';
 
 Future<void> showChapterReward(BuildContext context, int chapter) =>
-    showDialog<void>(
-      context: context,
-      animationStyle: MediaQuery.disableAnimationsOf(context)
-          ? AnimationStyle.noAnimation
-          : null,
+    showGameDialog<void>(
+      context,
       builder: (_) => _ChapterRewardDialog(chapter: chapter),
     );
 

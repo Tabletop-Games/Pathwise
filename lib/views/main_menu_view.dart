@@ -384,7 +384,7 @@ class _MainMenuViewState extends State<MainMenuView>
                     equippedTip: model.equippedTip,
                     chapterNameText: chapterName(chapter),
                     chapterProgress: chapterProgress,
-                    playLabel: model.levelsSolved == 0
+                    playLabel: model.highestUnlocked == 1
                         ? 'Play level 1'
                         : 'Continue · Level ${model.highestUnlocked}',
                     onPlay: () => openPuzzle(
@@ -1294,13 +1294,17 @@ class _WheelCardState extends State<_WheelCard> {
   Widget build(BuildContext context) {
     final wait = context.read<AppModel>().fortuneWait;
     final ready = widget.spinReady || wait == 0;
+    final status = widget.unavailable
+        ? 'Unavailable'
+        : wait < 0
+        ? 'Free spin paused'
+        : ready
+        ? 'Free spin'
+        : fortuneCountdown(wait);
     return Semantics(
       button: true,
-      label: widget.unavailable
-          ? 'Fortune Wheel, unavailable'
-          : ready
-          ? 'Fortune Wheel, free spin ready'
-          : 'Fortune Wheel, ${fortuneCountdown(wait)}',
+      enabled: !widget.unavailable,
+      label: 'Fortune Wheel, $status',
       child: GameCard(
         selected: ready && !widget.unavailable,
         onTap: widget.unavailable ? null : widget.onTap,
@@ -1330,11 +1334,7 @@ class _WheelCardState extends State<_WheelCard> {
                     ),
                   ),
                   Text(
-                    widget.unavailable
-                        ? 'Unavailable'
-                        : ready
-                        ? 'Free spin'
-                        : fortuneCountdown(wait),
+                    status,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GameText.numeric(

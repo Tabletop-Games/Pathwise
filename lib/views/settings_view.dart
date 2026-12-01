@@ -85,66 +85,34 @@ class SettingsView extends StatelessWidget {
                     SwitchListTile(
                       secondary: const PathIcon(ControlGlyph.sound),
                       title: const Text('Sound effects'),
-                      subtitle: Text(
-                        model.soundEnabled
-                            ? 'On'
-                            : 'Off. Turn on to adjust volume',
-                      ),
                       value: model.soundEnabled,
                       onChanged: model.setSoundEnabled,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Sound volume',
-                                  style: TextStyle(
-                                    color: model.soundEnabled
-                                        ? p.ink
-                                        : p.mutedInk,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15,
+                    if (model.soundEnabled)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Text('Volume', style: GameText.label(p)),
+                            Expanded(
+                              child: Semantics(
+                                label: 'Sound volume',
+                                child: Slider(
+                                  value: model.soundVolume,
+                                  semanticFormatterCallback: (value) =>
+                                      '${(value * 100).round()} percent',
+                                  onChanged: model.setSoundVolume,
+                                  onChangeEnd: (value) => model.setSoundVolume(
+                                    value,
+                                    preview: true,
                                   ),
                                 ),
                               ),
-                              Text(
-                                model.soundEnabled ? '$volumePercent%' : 'Off',
-                                style: TextStyle(
-                                  color: p.mutedInk,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Semantics(
-                            slider: true,
-                            enabled: model.soundEnabled,
-                            label: 'Sound volume',
-                            value: model.soundEnabled
-                                ? '$volumePercent percent'
-                                : 'Sound effects are off',
-                            child: Slider(
-                              value: model.soundVolume,
-                              onChanged: model.soundEnabled
-                                  ? (value) => model.setSoundVolume(value)
-                                  : null,
-                              onChangeEnd: model.soundEnabled
-                                  ? (value) => model.setSoundVolume(
-                                      value,
-                                      preview: true,
-                                    )
-                                  : null,
                             ),
-                          ),
-                        ],
+                            Text('$volumePercent%', style: GameText.label(p)),
+                          ],
+                        ),
                       ),
-                    ),
                     SwitchListTile(
                       secondary: const PathIcon(ControlGlyph.haptics),
                       title: const Text('Haptic feedback'),
@@ -156,16 +124,14 @@ class SettingsView extends StatelessWidget {
                     _NotificationSettingsSection(model: model, palette: p),
                   section('Gameplay', [
                     ListTile(
-                      leading: GameArt(ArtKind.levels, size: 28),
+                      leading: const Icon(Icons.help_outline_rounded),
                       title: const Text('How to play'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => openLevelOneDemo(context),
                     ),
                     SwitchListTile(
+                      secondary: const Icon(Icons.share_outlined),
                       title: const Text('Suggest sharing achievements'),
-                      subtitle: const Text(
-                        'Offer to share when you earn an achievement',
-                      ),
                       value: model.suggestSharing,
                       onChanged: model.setSharingSuggestions,
                     ),
@@ -173,11 +139,7 @@ class SettingsView extends StatelessWidget {
                   section('Account & data', [
                     if (cloud != null) const CloudSaveSection(compact: true),
                     ListTile(
-                      leading: const SemanticAssetImage(
-                        SemanticAsset.achievementTrophy,
-                        size: 28,
-                        fallback: Icon(Icons.emoji_events_outlined),
-                      ),
+                      leading: const Icon(Icons.emoji_events_outlined),
                       title: const Text('Achievements'),
                       subtitle: const Text('Rewards and Google Play sync'),
                       trailing: const Icon(Icons.chevron_right),
@@ -192,6 +154,7 @@ class SettingsView extends StatelessWidget {
                   section('About & support', [
                     if (ads.canManagePrivacy)
                       ListTile(
+                        leading: const Icon(Icons.privacy_tip_outlined),
                         title: const Text('Ad privacy'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () async {
@@ -378,10 +341,16 @@ class StatisticsView extends StatelessWidget {
                     footer: summary.recentAttackRuns.isEmpty
                         ? null
                         : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (final run in summary.recentAttackRuns)
+                              Text(
+                                'Recent runs',
+                                style: GameText.label(palette),
+                              ),
+                              for (final (index, run)
+                                  in summary.recentAttackRuns.indexed)
                                 _Stat(
-                                  '${run.minutes}-minute run · ${run.clears.length} solved',
+                                  '${index == 0 ? 'Latest' : '#${index + 1}'} · ${run.minutes} min · ${run.clears.length} solved',
                                   '${run.score} points',
                                 ),
                             ],
@@ -480,14 +449,15 @@ class _ChapterSummary extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Text(
-                        'Next: Level ${summary.currentLevel}',
-                        style: GameText.numeric(GameText.label(palette)),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   GameBar(value: summary.chapterProgress, height: 7),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Next level · ${summary.currentLevel}',
+                    style: GameText.numeric(GameText.label(palette)),
+                  ),
                 ],
               ),
             ),

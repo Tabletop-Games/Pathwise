@@ -563,51 +563,34 @@ class _StatGroupItem extends StatelessWidget {
 // Achievement banner
 // ---------------------------------------------------------------------------
 
-/// One achievement row: category art, title, description, coin reward and
-/// either a progress bar (locked) or a check (unlocked). Pass
-/// [semanticAssetForNativeAchievement] for [asset].
+/// A newly unlocked achievement with a direct route to the earned list.
 class AchievementBanner extends StatelessWidget {
   const AchievementBanner({
     required this.title,
     required this.description,
     required this.asset,
-    required this.coins,
-    this.unlocked = false,
-    this.progress,
-    this.progressLabel,
-    this.onTap,
+    required this.onTap,
     super.key,
   });
 
-  final String title;
-  final String description;
+  final String title, description;
   final SemanticAsset asset;
-  final int coins;
-  final bool unlocked;
-
-  /// 0 to 1 while locked. Omit when the achievement has no partial state.
-  final double? progress;
-  final String? progressLabel;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final status = unlocked ? 'Unlocked' : 'Locked';
     return GameCard(
       onTap: onTap,
-      selected: unlocked,
-      semanticLabel: '$title, $status. $description. $coins coins',
+      selected: true,
+      semanticLabel: '$title. $description',
       padding: const EdgeInsets.all(GameTokens.spaceSm),
       child: Row(
         children: [
-          Opacity(
-            opacity: unlocked ? 1 : .55,
-            child: SemanticAssetImage(
-              asset,
-              size: 44,
-              fallback: Icon(Icons.emoji_events_rounded, color: p.route),
-            ),
+          SemanticAssetImage(
+            asset,
+            size: 44,
+            fallback: Icon(Icons.emoji_events_rounded, color: p.route),
           ),
           const SizedBox(width: GameTokens.spaceSm),
           Expanded(
@@ -616,31 +599,11 @@ class AchievementBanner extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(title, style: GameText.heading(p)),
-                const SizedBox(height: 2),
-                Text(description, style: GameText.body(p)),
-                if (!unlocked && progress != null) ...[
-                  const SizedBox(height: GameTokens.spaceXs),
-                  GameProgressBar(
-                    value: progress!,
-                    valueLabel: progressLabel,
-                    height: 6,
-                  ),
-                ],
+                Text(description, style: GameText.caption(p)),
               ],
             ),
           ),
-          const SizedBox(width: GameTokens.spaceXs),
-          if (unlocked)
-            const SemanticAssetImage(SemanticAsset.check, size: 28)
-          else
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CoinMark(size: 16),
-                const SizedBox(width: 4),
-                Text('$coins', style: GameText.numeric(GameText.label(p))),
-              ],
-            ),
+          Icon(Icons.chevron_right_rounded, color: p.route),
         ],
       ),
     );

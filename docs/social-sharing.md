@@ -1,6 +1,6 @@
 # Social sharing
 
-Pathwise prepares text using the result shown in the game. Players preview it, choose where it goes, and control whether they send or publish it. Every destination includes the same [Pathwise listing](https://play.google.com/store/apps/details?id=com.shenmareparas.pathwise). The URL may be inaccessible to the public before launch. The game and clipboard work independently of the listing.
+Pathwise prepares text using the result shown in the game. The game opens Android’s share sheet, where players choose the destination and decide whether to send or publish the result. Every destination includes the same [Pathwise listing](https://play.google.com/store/apps/details?id=com.shenmareparas.pathwise). The URL may be inaccessible to the public before launch. The game and clipboard work independently of the listing.
 
 | Where | Shareable information |
 | --- | --- |
@@ -10,16 +10,12 @@ Pathwise prepares text using the result shown in the game. Players preview it, c
 | Statistics and Google Play Achievements | Earned Pathwise achievements and locally earned or Google-confirmed achievements |
 | Research and Themes | Maximum Research ranks and individually earned prestige themes |
 
-## Destinations
+## Sharing and privacy
 
-- **WhatsApp** uses plain text with WhatsApp or WhatsApp Business. The Android share sheet opens if neither can handle the message.
-- **X** opens its public Web Intent with a concise caption and a separate URL parameter. The formatter reserves X’s 23-character URL weight and conservatively counts Unicode. Posting may require an X session. [X Web Intent](https://developer.x.com/en/docs/x-for-websites/tweet-button/guides/web-intent)
-- **LinkedIn** copies the complete caption first and opens the supported URL sharing page. Paste the caption in the composer or use it in the LinkedIn app. The preview explains this before opening.
-- **Telegram** opens its public sharing link with the encoded caption and URL. Android may open Telegram or the browser. [Telegram Sharing Button](https://core.telegram.org/widgets/share)
-- **More Apps** opens the Android chooser with plain text. Copy Message and Copy Link are also available.
+The game hands plain text to the Android share sheet. Android manages available apps and clipboard actions. Pathwise sends no images, route coordinates, seeds, contacts or Google account details. Opening the share sheet has no effect on rewards.
 
-The Share view requests no contacts or account identity. It exports no images, route coordinates, seeds, or Google account details. Opening a share action or copying text has no coin or achievement effect. Turn off **Suggest sharing achievements** in Settings to hide the Share action in completion celebrations. Explicit result buttons and manual sharing in the achievement lists remain available.
+Turn off **Suggest sharing achievements** in Settings to remove the share suggestion from completion banners. The banners still open Achievements, and claimed achievements still have a share action.
 
 ## Verification
 
-Flutter tests exercise the typed templates, X length budget, URL encoding, narrow-screen preview, clipboard order, missing-app fallback, and optional suggestions. For live Android checks see [publisher setup](../docs/play-console-setup.md#3-play-games-services-project-play-console-owner).
+Flutter tests exercise the typed templates, X length budget, URL encoding, clipboard order, missing-app fallback and the sharing preference. For live Android checks see [publisher setup](../docs/play-console-setup.md#3-play-games-services-project-play-console-owner).

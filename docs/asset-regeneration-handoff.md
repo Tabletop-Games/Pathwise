@@ -8,9 +8,9 @@ Sources of truth: `lib/ui/art/game_assets.dart` (`SemanticAsset`, lookup functio
 
 | Measure | Count |
 | --- | --- |
-| `SemanticAsset` entries | 65 |
+| `SemanticAsset` entries | 68 |
 | Entries that resolve to an existing file | 30 |
-| Entries that resolve to the shared transparent placeholder (`isPlaceholder`), each a NEW required asset | 35 |
+| Entries that resolve to the shared transparent placeholder (`isPlaceholder`), each a NEW required asset | 38 |
 | Distinct existing files behind the 30 existing entries | 30 (28 to regenerate, 2 Journey chests to preserve). No two entries share a file. |
 | Distinct existing non-Journey files in use, to regenerate | 52 (28 from `SemanticAsset` + `ui/compass.webp` via `ArtKind.levels` + 19 tips + 4 biomes) |
 | Distinct non-Journey files in use but not behind any `SemanticAsset` | 24 (19 tips and 4 biomes through `tipAssetPath` and `biomeAssetPath`, plus `ui/compass.webp`) |
@@ -18,7 +18,7 @@ Sources of truth: `lib/ui/art/game_assets.dart` (`SemanticAsset`, lookup functio
 | Art files on disk | 74 (52 to regenerate + 22 to preserve), plus `assets/placeholders/transparent.png`. None is unused. |
 | `SemanticAsset` entries no screen reads yet | 7 (listed at the end) |
 
-The 35 placeholder entries are 13 research items, 14 native achievement groups and tiers, 4 board mechanic emblems, 2 store products (`pathTipsForever`, `completeCosmetics`), `momentum` and `boostsNavigation`.
+The 38 placeholder entries are 13 research items, 17 native achievement groups and tiers, 4 board mechanic emblems, 2 store products (`pathTipsForever`, `completeCosmetics`), `momentum` and `boostsNavigation`.
 
 ## Conventions
 
@@ -26,6 +26,7 @@ The 35 placeholder entries are 13 research items, 14 native achievement groups a
 - Every file is 1:1 at 192x192 WebP with a transparent background, except biomes (2:1, 640x320, full-bleed, no transparency).
 - Sizes are logical pixels read from the call sites. The art is drawn square with `BoxFit.contain`.
 - Placeholder `transparent` means the entry resolves to `assets/placeholders/transparent.png` (1x1), so the slot is blank until art exists. Every such entry is a NEW asset: there is no source file, and the Final path column names the file to create. `none` means the entry already has its own file.
+- Keep the main silhouette inside the central 80% of a square canvas unless the asset already has fitted bounds. Leave a clear outer margin for glows and shadows, and match silhouette weight across tiers. Journey files are excluded from this guidance.
 - Small variant "yes" means the art is drawn at 24 px or less somewhere, so it needs a simplified version that reads at that size.
 - Action values: `regenerate` (replace the existing file), `new` (create the file named in Final path), `PRESERVE` (do not touch).
 - Replacing a file in place needs no code change. A new file needs only the path in the `SemanticAsset` enum to change.
@@ -41,7 +42,7 @@ Do not edit, rename or regenerate these 22 files. They are referenced by `journe
 | `journey/iso_platform_completed.png`, `iso_platform_current.png`, `iso_platform_locked.png`, `iso_pedestal.png`, `iso_ruin_terrace.png`, `iso_ocean_cove.png`, `iso_forest_grove.png`, `iso_winter_glacier.png`, `iso_desert_mesa.png` | Isometric platforms and scenery |
 | `resources/chest_closed.webp`, `resources/chest_open.webp` | Chapter treasure. Drawn by `campaign_journey_view.dart` through `ArtKind.treasure` and `ArtKind.treasureOpen`, so they count as Journey art. Also shown on Home (pending treasure banner, 32) and in the chapter reward dialog (74). |
 
-## Semantic registry (65 entries)
+## Semantic registry (68 entries)
 
 ### Streaks, daily play, rewards and supplies (13)
 
@@ -61,21 +62,24 @@ Do not edit, rename or regenerate these 22 files. They are referenced by `journe
 | `videoReward` | `ui/video_reward.webp` | same | regenerate | none | Every rewarded-video button (`GameButtonVariant.rewarded`) | 22 | Watch a reward video | `check` | 1:1, yes | Yes, 22 px |
 | `mysteryDiscovery` | `ui/gift.webp` | same | regenerate | none | ID unused. File is drawn only by `ArtKind.gift` in the final stage of `ProgressPips`, which no screen enables today | 26 | Surprise reward | `supplyCrate`, `treasureClosed`, `fortuneWheel` | 1:1, yes | No |
 
-### Achievements (16)
+### Achievements (19)
 
-The Achievements screen (`play_games_view.dart`, row art 44 px) calls `semanticAssetForNativeAchievement`, the only achievement lookup. `achievementTrophy` is also used directly as the generic emblem. Daily achievements of every target map to `achievementDaily`.
+The Achievements screen (`play_games_view.dart`, row art 44 px) calls `semanticAssetForNativeAchievement`, the only achievement lookup. `achievementTrophy` is also used directly as the generic emblem. Daily targets use three tiers. Campaign targets from 1,000 upward use mastery artwork.
 
 | ID | Source now | Final path | Action | Placeholder | Screens and features | Size | Meaning | Must differ from | Aspect, alpha | Small variant |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `achievementTrophy` | `ui/trophy.webp` | same | regenerate | none | New-achievement banner on level, Daily and Time Attack results; Home Time Attack setup (best score); Settings Achievements row and summary; Streak best-streak chip; also `ArtKind.trophy` on Home Achievements tile, share celebration, cloud save chip | 44; 22; 28, 40; 16; 34, 38, 16 | Trophy for achievements and records | `researchMastery`, `achievementCampaign` | 1:1, yes | Yes, 16 px |
+| `achievementTrophy` | `ui/trophy.webp` | same | regenerate | none | New-achievement banner on level, Daily and Time Attack results; Home Time Attack setup (best score); Statistics Achievements summary; Streak best-streak chip; also `ArtKind.trophy` on Home Achievements tile and cloud save chip | 44; 22; 40; 16; 34, 16 | Trophy for achievements and records | `researchMastery`, `achievementCampaign` | 1:1, yes | Yes, 16 px |
 | `achievementResearch` | `ui/research.webp` | same | regenerate | none | Achievements, Research group (3 items); file also drawn through `ArtKind.research` on the Home Research tile (30) | 44; 30 | Research lab | `researchTuning` | 1:1, yes | No |
-| `achievementCampaign` | none | `ui/achievement_campaign.webp` | new | transparent | Achievements, Campaign group (puzzles solved: 1 to 1,000,000) | 44 | Solving campaign and Daily puzzles | `achievementTrophy` | 1:1, yes | No |
+| `achievementCampaign` | none | `ui/achievement_campaign.webp` | new | transparent | Achievements, Campaign group, targets below 1,000 | 44 | Solving campaign and Daily puzzles | `achievementTrophy` | 1:1, yes | No |
+| `achievementCampaignMastery` | none | `ui/achievement_campaign_mastery.webp` | new | transparent | Campaign group, targets from 1,000 | 44 | Long-term campaign mastery, a summit or landmark | `achievementCampaign`, `achievementTrophy` | 1:1, yes | No |
 | `achievementStarTier1` | none | `ui/achievement_star_1.webp` | new | transparent | Achievements, Stars group, target 20 or less (5, 10, 20 levels) | 44 | Early three-star mastery | Tiers 2 and 3, `tips/star.webp`, campaign rating star (vector `RatingStar`) | 1:1, yes | No |
 | `achievementStarTier2` | none | `ui/achievement_star_2.webp` | new | transparent | Same, target 21 to 1,000 (50, 100, 500, 1,000) | 44 | Mid three-star mastery | Tiers 1 and 3 | 1:1, yes | No |
 | `achievementStarTier3` | none | `ui/achievement_star_3.webp` | new | transparent | Same, target above 1,000 (5,000 to 1,000,000) | 44 | Top three-star mastery | Tiers 1 and 2 | 1:1, yes | No |
 | `achievementHintFree` | none | `ui/achievement_hint_free.webp` | new | transparent | Achievements, Hint-free group (1 to 1,000,000 solves) | 44 | Solving without hints | `hint`, `achievementPrecision` | 1:1, yes | No |
 | `achievementPrecision` | none | `ui/achievement_precision.webp` | new | transparent | Achievements, Precision group (first-try solves) | 44 | Solving on the first try without Clear or hints | `achievementHintFree` | 1:1, yes | No |
-| `achievementDaily` | none | `ui/achievement_daily.webp` | new | transparent | Achievements, Daily group, every target | 44 | Playing the Daily Challenge | `streakFlame`, `dailyChallenge` | 1:1, yes | No |
+| `achievementDaily` | none | `ui/achievement_daily.webp` | new | transparent | Achievements, Daily group, through 30 days | 44 | Playing the Daily Challenge | `streakFlame`, `dailyChallenge` | 1:1, yes | No |
+| `achievementDailyDevotion` | none | `ui/achievement_daily_devotion.webp` | new | transparent | Daily group, targets 31–365 | 44 | Established Daily routine, layered calendar pages | `achievementDaily`, `achievementDailyLegacy`, streak flame | 1:1, yes | No |
+| `achievementDailyLegacy` | none | `ui/achievement_daily_legacy.webp` | new | transparent | Daily group, targets above 365 | 44 | Multi-year Daily mastery, an ornate calendar medallion | `achievementDaily`, `achievementDailyDevotion`, trophy | 1:1, yes | No |
 | `achievementTimeAttackFirst` | none | `ui/achievement_attack_first.webp` | new | transparent | Achievements, Time Attack group, "Against the Clock" | 44 | First finished Time Attack session | Score tiers, `timeAttack` | 1:1, yes | No |
 | `achievementTimeAttackTier1` | none | `ui/achievement_attack_1.webp` | new | transparent | Same, score target 300 or less (Quick Draw) | 44 | Time Attack score tier 1 | Tiers 2 and 3 | 1:1, yes | No |
 | `achievementTimeAttackTier2` | none | `ui/achievement_attack_2.webp` | new | transparent | Same, target 301 to 600 (Speed Solver) | 44 | Time Attack score tier 2 | Tiers 1 and 3 | 1:1, yes | No |

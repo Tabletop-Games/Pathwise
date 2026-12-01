@@ -69,10 +69,10 @@ Each row supplies the Console display name, description, type, initial state, st
 | `firstTry` | First-Try Genius | Solve a campaign or Daily puzzle on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
 | `precision` | Perfect Precision | Solve 100 campaign or Daily puzzles on the first try without Clear or hints | Incremental | Revealed | 100 | skill.png | Publisher ID pending |
 | `dailyDiscovery` | Daily Discovery | Solve your first Daily Challenge | Standard | Revealed | — | daily.png | Publisher ID pending |
-| `dailyRoutine` | Daily Routine | Solve 7 Daily Challenges that count toward achievements | Incremental | Revealed | 7 | daily.png | Publisher ID pending |
-| `dailyDevotion` | Daily Devotion | Solve 30 Daily Challenges that count toward achievements | Incremental | Revealed | 30 | daily.png | Publisher ID pending |
-| `dailyVeteran` | Daily Veteran | Solve 100 Daily Challenges that count toward achievements | Incremental | Revealed | 100 | daily.png | Publisher ID pending |
-| `dailyLegend` | Daily Legend | Solve 365 Daily Challenges that count toward achievements | Incremental | Hidden | 365 | daily.png | Publisher ID pending |
+| `dailyRoutine` | Daily Routine | Complete 7 Daily Challenges on separate days | Incremental | Revealed | 7 | daily.png | Publisher ID pending |
+| `dailyDevotion` | Daily Devotion | Complete 30 Daily Challenges on separate days | Incremental | Revealed | 30 | daily.png | Publisher ID pending |
+| `dailyVeteran` | Daily Veteran | Complete 100 Daily Challenges on separate days | Incremental | Revealed | 100 | daily.png | Publisher ID pending |
+| `dailyLegend` | Daily Legend | Complete 365 Daily Challenges on separate days | Incremental | Hidden | 365 | daily.png | Publisher ID pending |
 | `againstTheClock` | Against the Clock | Finish a Time Attack session with at least one solve | Standard | Revealed | — | attack.png | Publisher ID pending |
 | `quickDraw` | Quick Draw | Score 300 points in one Time Attack session | Standard | Revealed | — | attack.png | Publisher ID pending |
 | `speedSolver` | Speed Solver | Score 600 points in one Time Attack session | Standard | Revealed | — | attack.png | Publisher ID pending |
@@ -117,9 +117,9 @@ Each row supplies the Console display name, description, type, initial state, st
 | `precisionMilestone250000` | Precision Trailblazer | Solve 250,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
 | `precisionMilestone500000` | Precision Immortal | Solve 500,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
 | `precisionMilestone1000000` | Perfect Million | Solve 1,000,000 campaign or Daily puzzles on the first try without Clear or hints | Standard | Revealed | — | skill.png | Publisher ID pending |
-| `dailyMilestone730` | Daily Explorer | Solve 730 Daily Challenges that count toward achievements | Incremental | Revealed | 730 | daily.png | Publisher ID pending |
-| `dailyMilestone1825` | Daily Champion | Solve 1,825 Daily Challenges that count toward achievements | Incremental | Revealed | 1825 | daily.png | Publisher ID pending |
-| `dailyMilestone3650` | Daily Luminary | Solve 3,650 Daily Challenges that count toward achievements | Incremental | Revealed | 3650 | daily.png | Publisher ID pending |
+| `dailyMilestone730` | Daily Explorer | Complete 730 Daily Challenges on separate days | Incremental | Revealed | 730 | daily.png | Publisher ID pending |
+| `dailyMilestone1825` | Daily Champion | Complete 1,825 Daily Challenges on separate days | Incremental | Revealed | 1825 | daily.png | Publisher ID pending |
+| `dailyMilestone3650` | Daily Luminary | Complete 3,650 Daily Challenges on separate days | Incremental | Revealed | 3650 | daily.png | Publisher ID pending |
 | `tipsMilestone1` | First Companion | Collect a path tip other than the starter tip | Standard | Revealed | — | progression.png | Publisher ID pending |
 | `tipsMilestone3` | Companion Collector | Collect 3 path tips other than the starter tip | Incremental | Revealed | 3 | progression.png | Publisher ID pending |
 | `tipsMilestone5` | Companion Explorer | Collect 5 path tips other than the starter tip | Incremental | Revealed | 5 | progression.png | Publisher ID pending |

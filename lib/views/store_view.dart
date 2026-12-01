@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:material_ui/material_ui.dart';
@@ -477,21 +475,6 @@ class _StoreViewState extends State<StoreView> {
 
   bool _canPresentVideo() => mounted && ModalRoute.isCurrentOf(context) == true;
 
-  /// Waits until [ads] has a coin video ready, or gives up after a while.
-  /// Loading itself is started by [AdService.prepare].
-  Future<void> _awaitVideo(AdService ads) {
-    if (ads.videoReady) return Future<void>.value();
-    final ready = Completer<void>();
-    void check() {
-      if (ads.videoReady && !ready.isCompleted) ready.complete();
-    }
-
-    ads.addListener(check);
-    return ready.future
-        .timeout(const Duration(seconds: 10), onTimeout: () {})
-        .whenComplete(() => ads.removeListener(check));
-  }
-
   /// One tap on Watch ad: prepare the video when it is not ready, then show it.
   /// The reward guards are the ones the two-step flow always had. The reward is
   /// granted only from the earned callback and saved before it counts.
@@ -505,14 +488,16 @@ class _StoreViewState extends State<StoreView> {
     });
     try {
       if (!ads.videoReady) {
-        await ads.prepare(canPresent: _canPresentVideo);
-        await _awaitVideo(ads);
-        if (!mounted) return;
-        if (!ads.videoReady) {
+        final ready = await ads.prepareRewardVideo(
+          RewardPlacement.coins,
+          canPresent: _canPresentVideo,
+        );
+        if (!_canPresentVideo()) return;
+        if (!ready) {
           setState(() => _videoFailed = true);
           return;
         }
-        if (!_canPresentVideo() || !model.canEarnAdBonus) return;
+        if (!model.canEarnAdBonus) return;
         setState(() => _preparingVideo = false);
       }
       final shown = await ads.watchVideo((id) async {
@@ -543,13 +528,14 @@ class _StoreViewState extends State<StoreView> {
     }
   }
 
-  /// Every coin pack in two columns. An odd final pack spans the full width.
+  /// Every coin pack uses the same two-column card. An odd final pack is
+  /// centered in the last row instead of being stretched into a banner.
   Widget _packGrid(
     AppModel model,
     BillingService billing,
     String? recommended,
   ) {
-    Widget tile(int index, {bool wide = false}) {
+    Widget tile(int index) {
       final id = coinPackOrder[index];
       final entry = storeProducts[id]!;
       return _PackTile(
@@ -557,7 +543,6 @@ class _StoreViewState extends State<StoreView> {
         tier: entry.label.split(' · ').first,
         coins: entry.coins,
         asset: semanticAssetForCoinPack(id),
-        wide: wide,
         product: billing.products.where((p) => p.id == id).firstOrNull,
         highlight: id == recommended,
         enabled: billing.enabled && !billing.buying && !model.storageError,
@@ -582,7 +567,18 @@ class _StoreViewState extends State<StoreView> {
               ),
             )
           else
-            tile(i, wide: true),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Spacer(),
+                  const SizedBox(width: GameTokens.space2xs),
+                  Expanded(flex: 2, child: tile(i)),
+                  const SizedBox(width: GameTokens.space2xs),
+                  const Spacer(),
+                ],
+              ),
+            ),
         ],
       ],
     );
@@ -1030,7 +1026,9 @@ class _BillingStatus extends StatelessWidget {
     final p = context.palette;
     final message = billing.message;
     if (messageOnly) {
-      if (message == null) return const SizedBox.shrink();
+      if (message == null || !billing.enabled || billing.products.isEmpty) {
+        return const SizedBox.shrink();
+      }
       return Padding(
         padding: const EdgeInsets.only(top: GameTokens.spaceXs),
         child: Semantics(
@@ -1165,8 +1163,8 @@ String _coinsText(int amount) =>
     '${_formatCoins(amount)} ${amount == 1 ? 'coin' : 'coins'}';
 
 /// One coin pack. The whole tile buys. The price strip is fused to the bottom
-/// edge (the right edge when [wide]). A pack without a Google Play price shows
-/// a muted strip with a lock glyph; the shared `_BillingStatus` explains why.
+/// edge. A pack without a Google Play price shows a muted lock glyph; the
+/// shared `_BillingStatus` explains why.
 class _PackTile extends StatelessWidget {
   const _PackTile({
     required this.tier,
@@ -1175,7 +1173,6 @@ class _PackTile extends StatelessWidget {
     required this.product,
     required this.enabled,
     required this.onBuy,
-    this.wide = false,
     this.highlight = false,
     super.key,
   });
@@ -1184,7 +1181,7 @@ class _PackTile extends StatelessWidget {
   final int coins;
   final SemanticAsset asset;
   final ProductDetails? product;
-  final bool highlight, enabled, wide;
+  final bool highlight, enabled;
   final void Function(ProductDetails) onBuy;
 
   @override
@@ -1194,8 +1191,8 @@ class _PackTile extends StatelessWidget {
     final buyable = details != null && enabled;
     final art = SemanticAssetImage(
       asset,
-      size: wide ? 48 : 56,
-      fallback: CoinMark(size: wide ? 40 : 46),
+      size: 48,
+      fallback: CoinMark(size: 40),
     );
     final amount = FittedBox(
       fit: BoxFit.scaleDown,
@@ -1246,66 +1243,35 @@ class _PackTile extends StatelessWidget {
       ),
       child: priceLabel,
     );
-    final Widget body;
-    if (wide) {
-      body = IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.all(GameTokens.spaceSm),
-                  child: Row(
-                    children: [
-                      art,
-                      const SizedBox(width: GameTokens.spaceSm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: amount,
-                            ),
-                            unit,
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                GameTokens.spaceXs,
+                GameTokens.spaceSm,
+                GameTokens.spaceXs,
+                GameTokens.spaceXs,
               ),
-            ),
-            SizedBox(width: 128, child: strip),
-          ],
-        ),
-      );
-    } else {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  GameTokens.spaceXs,
-                  GameTokens.spaceSm,
-                  GameTokens.spaceXs,
-                  GameTokens.spaceXs,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [art, const SizedBox(height: 6), amount, unit],
-                ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  art,
+                  const SizedBox(height: 4),
+                  Text(tier, style: GameText.caption(p)),
+                  const SizedBox(height: 2),
+                  amount,
+                  unit,
+                ],
               ),
             ),
           ),
-          strip,
-        ],
-      );
-    }
+        ),
+        strip,
+      ],
+    );
     final tile = Material(
       color: p.card,
       shape: RoundedRectangleBorder(
@@ -1598,6 +1564,27 @@ class _PremiumHero extends StatelessWidget {
                       ),
                       const SizedBox(height: GameTokens.space2xs),
                       Text(info.description, style: GameText.body(p)),
+                      if (featured) ...[
+                        const SizedBox(height: GameTokens.spaceXs),
+                        Wrap(
+                          spacing: GameTokens.space2xs,
+                          runSpacing: GameTokens.space2xs,
+                          children: const [
+                            _EntitlementTag(
+                              icon: Icons.palette_outlined,
+                              label: 'Themes',
+                            ),
+                            _EntitlementTag(
+                              icon: Icons.route_outlined,
+                              label: 'Path tips',
+                            ),
+                            _EntitlementTag(
+                              icon: Icons.block_rounded,
+                              label: 'No banner or exit ads',
+                            ),
+                          ],
+                        ),
+                      ],
                       if (note != null) ...[
                         const SizedBox(height: 6),
                         Text(
@@ -1614,6 +1601,34 @@ class _PremiumHero extends StatelessWidget {
             _PurchaseControl(title: info.title, offer: offer, prominent: true),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _EntitlementTag extends StatelessWidget {
+  const _EntitlementTag({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: p.quiet,
+        borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+        border: Border.all(color: p.cardEdge),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: p.route),
+          const SizedBox(width: 4),
+          Flexible(child: Text(label, style: GameText.caption(p))),
+        ],
       ),
     );
   }

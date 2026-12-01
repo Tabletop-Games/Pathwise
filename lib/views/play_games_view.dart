@@ -162,11 +162,8 @@ class _PlayGamesViewState extends State<PlayGamesView> {
     Map<AchievementGroup, int> counts,
     int total,
   ) async {
-    final choice = await showModalBottomSheet<({AchievementGroup? group})>(
-      context: context,
-      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-          ? AnimationStyle.noAnimation
-          : null,
+    final choice = await showGameSheet<({AchievementGroup? group})>(
+      context,
       builder: (context) => _CategorySheet(
         selected: _group,
         groups: groups,
@@ -780,6 +777,17 @@ class _AchievementRow extends StatelessWidget {
     final earned = entry.state != _State.inProgress;
     final claimable = ready && !claimed;
     final justClaimed = ready && claimed;
+    final asset = semanticAssetForNativeAchievement(item);
+    final mastery = switch (asset) {
+      SemanticAsset.achievementCampaignMastery ||
+      SemanticAsset.achievementStarTier2 ||
+      SemanticAsset.achievementStarTier3 ||
+      SemanticAsset.achievementDailyDevotion ||
+      SemanticAsset.achievementDailyLegacy ||
+      SemanticAsset.achievementTimeAttackTier2 ||
+      SemanticAsset.achievementTimeAttackTier3 => true,
+      _ => false,
+    };
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : _swap;
@@ -809,7 +817,7 @@ class _AchievementRow extends StatelessWidget {
       ),
       _Trailing.share => IconButton(
         tooltip: 'Share achievement',
-        icon: Icon(Icons.share_outlined, color: p.ink),
+        icon: Icon(Icons.share_outlined, color: p.mutedInk, size: 20),
         onPressed: () => const ShareDestinationService().open(
           ShareResult.achievement(item.name, item.description),
           ShareDestination.android,
@@ -840,23 +848,45 @@ class _AchievementRow extends StatelessWidget {
                 Opacity(
                   opacity: earned ? 1 : .6,
                   child: SemanticAssetImage(
-                    semanticAssetForNativeAchievement(item),
+                    asset,
                     size: 44,
                     fallback: Icon(
-                      switch (item.metric) {
-                        AchievementMetric.solves => Icons.explore_outlined,
-                        AchievementMetric.threeStar => Icons.star_rounded,
-                        AchievementMetric.hintFree => Icons.lightbulb_outline,
-                        AchievementMetric.precision => Icons.gps_fixed_rounded,
-                        AchievementMetric.daily =>
-                          Icons.event_available_rounded,
-                        AchievementMetric.attackFinished ||
-                        AchievementMetric.attackScore => Icons.timer_outlined,
-                        AchievementMetric.research => Icons.science_outlined,
-                        AchievementMetric.themes => Icons.palette_outlined,
-                        AchievementMetric.tips => Icons.route_outlined,
-                        AchievementMetric.crates => Icons.inventory_2_outlined,
-                      },
+                      mastery
+                          ? switch (item.metric) {
+                              AchievementMetric.solves =>
+                                Icons.landscape_rounded,
+                              AchievementMetric.daily =>
+                                asset == SemanticAsset.achievementDailyLegacy
+                                    ? Icons.workspace_premium_rounded
+                                    : Icons.calendar_month_rounded,
+                              AchievementMetric.attackScore =>
+                                Icons.speed_rounded,
+                              _ =>
+                                asset == SemanticAsset.achievementStarTier3
+                                    ? Icons.auto_awesome_rounded
+                                    : Icons.stars_rounded,
+                            }
+                          : switch (item.metric) {
+                              AchievementMetric.solves =>
+                                Icons.explore_outlined,
+                              AchievementMetric.threeStar => Icons.star_rounded,
+                              AchievementMetric.hintFree =>
+                                Icons.lightbulb_outline,
+                              AchievementMetric.precision =>
+                                Icons.gps_fixed_rounded,
+                              AchievementMetric.daily =>
+                                Icons.event_available_rounded,
+                              AchievementMetric.attackFinished ||
+                              AchievementMetric.attackScore =>
+                                Icons.timer_outlined,
+                              AchievementMetric.research =>
+                                Icons.science_outlined,
+                              AchievementMetric.themes =>
+                                Icons.palette_outlined,
+                              AchievementMetric.tips => Icons.route_outlined,
+                              AchievementMetric.crates =>
+                                Icons.inventory_2_outlined,
+                            },
                       size: 28,
                       color: p.route,
                     ),
@@ -876,7 +906,8 @@ class _AchievementRow extends StatelessWidget {
                           container: true,
                           excludeSemantics: true,
                           label:
-                              '${item.name}. ${item.description}. $status. $reward coins',
+                              '${item.name}. ${item.description}. $status'
+                              '${claimed ? '' : '. $reward coins'}',
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,

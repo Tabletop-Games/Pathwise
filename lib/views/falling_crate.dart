@@ -27,6 +27,8 @@ class _FallingCrateState extends State<FallingCrate>
   static const _edge = 4.0;
   late final AnimationController _flight;
   final _horizontal = Random().nextDouble();
+  double? _flightHeight;
+  double? _flightWidth;
   bool _caught = false;
 
   @override
@@ -73,52 +75,61 @@ class _FallingCrateState extends State<FallingCrate>
     if (_caught) return const SizedBox.shrink();
     final reduce = MediaQuery.disableAnimationsOf(context);
     return LayoutBuilder(
-      builder: (_, constraints) => ClipRect(
-        child: AnimatedBuilder(
-          animation: _flight,
-          builder: (_, child) {
-            final time = _flight.value;
-            final distance = time * (.65 + .35 * time);
-            final minLeft = max(_edge, constraints.maxWidth * 0.10);
-            final maxLeft = max(
-              minLeft,
-              min(
-                constraints.maxWidth - _size - _edge,
-                constraints.maxWidth * 0.90 - _size,
-              ),
-            );
-            final horizontalRoom = max(0.0, maxLeft - minLeft);
-            return Stack(
-              children: [
-                Positioned(
-                  left: minLeft + _horizontal * horizontalRoom,
-                  top: reduce
-                      ? constraints.maxHeight * .12
-                      : -_size + (constraints.maxHeight + _size) * distance,
-                  child: Transform.rotate(
-                    angle: reduce ? 0 : .14 * (time * 2 - 1),
-                    child: child,
-                  ),
+      builder: (_, constraints) {
+        // Keep one trajectory when a banner finishes sizing during flight.
+        // A width change can be a rotation, which needs a new flight area.
+        if (_flightWidth != constraints.maxWidth) {
+          _flightWidth = constraints.maxWidth;
+          _flightHeight = constraints.maxHeight;
+        }
+        final height = _flightHeight!;
+        return ClipRect(
+          child: AnimatedBuilder(
+            animation: _flight,
+            builder: (_, child) {
+              final time = _flight.value;
+              final distance = time * (.65 + .35 * time);
+              final minLeft = max(_edge, constraints.maxWidth * 0.10);
+              final maxLeft = max(
+                minLeft,
+                min(
+                  constraints.maxWidth - _size - _edge,
+                  constraints.maxWidth * 0.90 - _size,
                 ),
-              ],
-            );
-          },
-          child: IconButton(
-            tooltip: 'Catch supply crate',
-            onPressed: _catchCrate,
-            padding: EdgeInsets.zero,
-            icon: const SemanticAssetImage(
-              SemanticAsset.supplyCrate,
-              size: _size,
-              fallback: Icon(Icons.inventory_2_rounded),
-            ),
-            constraints: const BoxConstraints.tightFor(
-              width: _size,
-              height: _size,
+              );
+              final horizontalRoom = max(0.0, maxLeft - minLeft);
+              return Stack(
+                children: [
+                  Positioned(
+                    left: minLeft + _horizontal * horizontalRoom,
+                    top: reduce
+                        ? height * .12
+                        : -_size + (height + _size) * distance,
+                    child: Transform.rotate(
+                      angle: reduce ? 0 : .14 * (time * 2 - 1),
+                      child: child,
+                    ),
+                  ),
+                ],
+              );
+            },
+            child: IconButton(
+              tooltip: 'Catch supply crate',
+              onPressed: _catchCrate,
+              padding: EdgeInsets.zero,
+              icon: const SemanticAssetImage(
+                SemanticAsset.supplyCrate,
+                size: _size,
+                fallback: Icon(Icons.inventory_2_rounded),
+              ),
+              constraints: const BoxConstraints.tightFor(
+                width: _size,
+                height: _size,
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
