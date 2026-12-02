@@ -719,9 +719,8 @@ class _WheelPainter extends CustomPainter {
       final angle = start + sweep / 2;
       final spot =
           center + Offset(math.cos(angle), math.sin(angle)) * (radius * .66);
-      // Prize labels sit on changing, illustrated wedge colors. Keep them
-      // consistently white so dark wedges never produce low-contrast text.
-      const ink = Colors.white;
+      // Match the foreground used by the wheel's primary Free spin button.
+      final ink = palette.onRoute;
       final coinCenter = spot.translate(0, -radius * .11);
       final coinRadius = radius * .115;
 
