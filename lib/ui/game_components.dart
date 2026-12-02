@@ -793,11 +793,11 @@ class ResultsScaffold extends StatelessWidget {
 /// [locked] costs coins, [owned] can be equipped, [equipped] is in use.
 enum CosmeticStatus { locked, owned, equipped }
 
-/// Number of grid columns for [CosmeticGridCard]: three on an ordinary phone
-/// at the default text scale, two when the width is narrow or text is large.
+/// Number of grid columns for [CosmeticGridCard]: three above 450dp at the
+/// default text scale, two when the width is narrower or text is large.
 int cosmeticColumns(BuildContext context, double width) {
   final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-  return width >= 330 && scale <= 1.15 ? 3 : 2;
+  return width >= 450 && scale <= 1.15 ? 3 : 2;
 }
 
 /// Grid height for one [CosmeticGridCard] cell of [cellWidth]. It grows with

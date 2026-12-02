@@ -114,7 +114,7 @@ void main() {
       const Offset(0, -400),
     );
     await tester.pumpAndSettle();
-    final grid = tester.widget<GridView>(
+    final grid = tester.widget<CustomScrollView>(
       find.byKey(const PageStorageKey('store-themes')),
     );
     expect(grid.controller!.offset, greaterThan(0));

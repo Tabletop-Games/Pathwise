@@ -929,12 +929,15 @@ void main() {
       find.descendant(of: card, matching: find.byType(LevelOneBoardPreview)),
     );
     await tester.pumpAndSettle();
+    expect(find.text('You own this theme.'), findsNothing);
+    expect(find.textContaining('Costs '), findsNothing);
+    expect(find.text('Share Theme Discovery'), findsNothing);
     expect(model.theme.label, 'Field');
     expect(model.coinBalance, 50);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(of: card, matching: find.byType(PricePill)),
+      find.descendant(of: card, matching: find.byType(GameButton)),
     );
     await tester.pumpAndSettle();
     final shortfall =

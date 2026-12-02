@@ -1445,8 +1445,6 @@ class AppModel extends ChangeNotifier
     return flush();
   }
 
-  bool earnedTheme(PathwiseTheme theme) => _owned.contains(theme);
-
   Puzzle? get puzzle => _game?.puzzle;
   List<int> get path => _game?.path ?? const [];
   int? get tip => _game?.tip;

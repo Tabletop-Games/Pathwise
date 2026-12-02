@@ -92,10 +92,14 @@ final class ShareResult {
     'What would you research first?',
   );
 
-  factory ShareResult.cosmetic(String name) => ShareResult._(
-    'Theme unlocked: $name',
-    'Added to my collection.',
-    'Which theme would you choose?',
+  factory ShareResult.collection({
+    required String type,
+    required int owned,
+    required int total,
+  }) => ShareResult._(
+    'My Pathwise collection',
+    'I have collected $owned of $total $type on Pathwise.',
+    'How much of the collection can you unlock?',
   );
 
   final String heading, details, invitation;

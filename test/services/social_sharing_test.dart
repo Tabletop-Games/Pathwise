@@ -32,7 +32,10 @@ void main() {
           ['Field Specialist', 'Earn four field marks'],
         ),
         (ShareResult.research('Coin Magnet', 10), ['rank 10', 'Coin Magnet']),
-        (ShareResult.cosmetic('High Pass'), ['High Pass']),
+        (
+          ShareResult.collection(type: 'themes', owned: 20, total: 27),
+          ['20 of 27 themes on Pathwise'],
+        ),
       ];
       for (final (result, expected) in results) {
         for (final destination in ShareDestination.values) {

@@ -67,6 +67,58 @@ void main() {
     model.dispose();
   });
 
+  testWidgets('theme and tip directories share collection progress in footer', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 850));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = AppModel(storage: MemoryStorage(), snapshot: {});
+    final ads = AdService();
+    final billing = BillingService(persist: (_) async => true);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: model),
+          ChangeNotifierProvider.value(value: ads),
+          ChangeNotifierProvider.value(value: billing),
+        ],
+        child: const MaterialApp(home: StoreView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final themesScroll = find.byKey(const PageStorageKey('store-themes'));
+    await tester.scrollUntilVisible(
+      find.text('Themes on Pathwise'),
+      240,
+      scrollable: find.descendant(
+        of: themesScroll,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('4 / 27'), findsOneWidget);
+    expect(find.text('Share collection'), findsOneWidget);
+
+    await tester.tap(find.text('Path tips'));
+    await tester.pumpAndSettle();
+    final tipsScroll = find.byKey(const PageStorageKey('store-tips'));
+    await tester.scrollUntilVisible(
+      find.text('Path tips on Pathwise'),
+      240,
+      scrollable: find.descendant(
+        of: tipsScroll,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('1 / 19'), findsOneWidget);
+    expect(find.text('Share collection'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    model.dispose();
+    ads.dispose();
+    billing.dispose();
+  });
+
   test('tip purchase atomically debits and equips', () async {
     final storage = MemoryStorage();
     final model = AppModel(
@@ -199,23 +251,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Store'), findsOneWidget);
       expect(find.byKey(const ValueKey('theme-card-field')), findsOneWidget);
-      final grid = tester.widget<GridView>(
-        find.byKey(const PageStorageKey('store-themes')),
+      final grid = tester.widget<SliverGrid>(
+        find.descendant(
+          of: find.byKey(const PageStorageKey('store-themes')),
+          matching: find.byType(SliverGrid),
+        ),
       );
       expect(
         (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
             .crossAxisCount,
-        size.width >= 330 ? 3 : 2,
+        size.width >= 450 ? 3 : 2,
       );
       await tester.tap(find.text('Path tips'));
       await tester.pumpAndSettle();
-      final tips = tester.widget<GridView>(
-        find.byKey(const PageStorageKey('store-tips')),
+      final tips = tester.widget<SliverGrid>(
+        find.descendant(
+          of: find.byKey(const PageStorageKey('store-tips')),
+          matching: find.byType(SliverGrid),
+        ),
       );
       expect(
         (tips.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
             .crossAxisCount,
-        size.width >= 330 ? 3 : 2,
+        size.width >= 450 ? 3 : 2,
       );
       expect(find.byType(TipArtwork), findsWidgets);
       final card = find.byKey(const ValueKey('tip-card-crystal'));

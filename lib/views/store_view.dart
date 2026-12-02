@@ -164,25 +164,67 @@ class _StoreViewState extends State<StoreView> {
     required ScrollController controller,
     required int count,
     required Widget Function(int index) itemBuilder,
+    required Widget footer,
   }) => LayoutBuilder(
     builder: (context, constraints) {
       final columns = cosmeticColumns(context, constraints.maxWidth);
       final cell = (constraints.maxWidth - 24 - (columns - 1) * 8) / columns;
-      return GridView.builder(
+      return CustomScrollView(
         key: storageKey,
         controller: controller,
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-        itemCount: count,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          mainAxisExtent: cosmeticExtent(context, cell),
-        ),
-        itemBuilder: (context, index) => itemBuilder(index),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                mainAxisExtent: cosmeticExtent(context, cell),
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => itemBuilder(index),
+                childCount: count,
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 20, 12, 24),
+              child: footer,
+            ),
+          ),
+        ],
       );
     },
   );
+
+  Widget _collectionFooter({
+    required String label,
+    required String shareType,
+    required int owned,
+    required int total,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GameProgressBar(
+          value: total == 0 ? 0 : owned / total,
+          label: label,
+          valueLabel: '$owned / $total',
+        ),
+        const SizedBox(height: GameTokens.spaceXs),
+        ShareResultButton(
+          result: ShareResult.collection(
+            type: shareType,
+            owned: owned,
+            total: total,
+          ),
+          label: 'Share collection',
+        ),
+      ],
+    );
+  }
 
   Widget _themesGrid(AppModel model) {
     final themes = List<PathwiseTheme>.of(PathwiseTheme.values)
@@ -199,6 +241,12 @@ class _StoreViewState extends State<StoreView> {
       storageKey: const PageStorageKey('store-themes'),
       controller: _tabScrolls[0],
       count: themes.length,
+      footer: _collectionFooter(
+        label: 'Themes on Pathwise',
+        shareType: 'themes',
+        owned: model.ownedThemes,
+        total: PathwiseTheme.values.length,
+      ),
       itemBuilder: (index) {
         final theme = themes[index];
         final owned = model.ownsTheme(theme);
@@ -244,6 +292,12 @@ class _StoreViewState extends State<StoreView> {
     storageKey: const PageStorageKey('store-tips'),
     controller: _tabScrolls[1],
     count: PathTip.values.length,
+    footer: _collectionFooter(
+      label: 'Path tips on Pathwise',
+      shareType: 'path tips',
+      owned: model.ownedTipsCount,
+      total: PathTip.values.length,
+    ),
     itemBuilder: (index) {
       final tip = PathTip.values[index];
       final owned = model.ownsTip(tip);
@@ -724,76 +778,58 @@ class _StoreViewState extends State<StoreView> {
         value: overlayFor(candidate),
         child: Theme(
           data: candidate.theme,
-          child: Builder(
-            builder: (ctx) => GameDialog(
-              title: theme.label,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: candidate.canvas,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: LevelOneBoardPreview(
-                        palette: candidate,
-                        tip: model.equippedTip,
-                      ),
+          child: GameDialog(
+            title: theme.label,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: candidate.canvas,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: LevelOneBoardPreview(
+                      palette: candidate,
+                      tip: model.equippedTip,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    model.theme == theme
-                        ? 'Equipped now.'
-                        : owned
-                        ? 'You own this theme.'
-                        : 'Costs $price coins. Buying equips it right away.',
-                    textAlign: TextAlign.center,
-                    style: GameText.body(ctx.palette),
-                  ),
-                  if (model.earnedTheme(theme) &&
-                      economy.themePrice(theme) >= 4500)
-                    ShareResultButton(
-                      result: ShareResult.cosmetic(theme.label),
-                      label: 'Share Theme Discovery',
-                    ),
-                ],
-              ),
-              actions: [
-                GameButton(
-                  label: 'Close',
-                  variant: GameButtonVariant.tertiary,
-                  expand: false,
-                  onPressed: () => Navigator.pop(dialog),
                 ),
-                if (model.theme != theme)
-                  if (owned)
-                    GameButton(
-                      label: 'Equip',
-                      expand: false,
-                      onPressed: () {
-                        model.setTheme(theme);
-                        Navigator.pop(dialog);
-                      },
-                    )
-                  else
-                    GameButton(
-                      label: 'Buy & equip',
-                      variant: GameButtonVariant.purchase,
-                      price: price,
-                      affordable: model.coinBalance >= price,
-                      expand: false,
-                      semanticLabel:
-                          'Buy and equip ${theme.label} for $price coins',
-                      onPressed: () {
-                        Navigator.pop(dialog);
-                        _buyTheme(model, theme);
-                      },
-                    ),
               ],
             ),
+            actions: [
+              GameButton(
+                label: 'Close',
+                variant: GameButtonVariant.tertiary,
+                expand: false,
+                onPressed: () => Navigator.pop(dialog),
+              ),
+              if (model.theme != theme)
+                if (owned)
+                  GameButton(
+                    label: 'Equip',
+                    expand: false,
+                    onPressed: () {
+                      model.setTheme(theme);
+                      Navigator.pop(dialog);
+                    },
+                  )
+                else
+                  GameButton(
+                    label: 'Buy & equip',
+                    variant: GameButtonVariant.purchase,
+                    price: price,
+                    affordable: model.coinBalance >= price,
+                    expand: false,
+                    semanticLabel:
+                        'Buy and equip ${theme.label} for $price coins',
+                    onPressed: () {
+                      Navigator.pop(dialog);
+                      _buyTheme(model, theme);
+                    },
+                  ),
+            ],
           ),
         ),
       ),
@@ -822,14 +858,6 @@ class _StoreViewState extends State<StoreView> {
                       Text(
                         economy.tipRarity(tip),
                         style: GameText.heading(palette),
-                      ),
-                      Text(
-                        model.equippedTip == tip
-                            ? 'Equipped now.'
-                            : owned
-                            ? 'You own this path tip.'
-                            : 'Costs ${tip.price} coins. Buying equips it right away.',
-                        style: GameText.body(palette),
                       ),
                     ],
                   ),
