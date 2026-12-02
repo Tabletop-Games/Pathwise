@@ -559,6 +559,9 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
         scrollBehavior: const PathwiseScrollBehavior(),
         title: 'Pathwise',
         theme: BoardPalette.palettes[theme]!.theme,
+        // A theme change is a single palette swap. Interpolating every color
+        // can expose mismatched foregrounds and surfaces as a brief flash.
+        themeAnimationDuration: Duration.zero,
         builder: connectivity == null
             ? null
             : (context, child) => CloudChoiceWatcher(

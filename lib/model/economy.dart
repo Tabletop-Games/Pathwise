@@ -125,6 +125,10 @@ class EconomyRules {
     PathwiseTheme.basinGold => 800,
     PathwiseTheme.copperSky => 1500,
     PathwiseTheme.highPass => 2500,
+    PathwiseTheme.sakura => 800,
+    PathwiseTheme.emberGlow => 1800,
+    PathwiseTheme.citrusGrove => 3200,
+    PathwiseTheme.orchidNight => 5000,
   };
 }
 

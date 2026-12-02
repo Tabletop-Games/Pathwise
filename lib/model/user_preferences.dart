@@ -23,7 +23,11 @@ enum PathwiseTheme {
   signal('High Contrast'),
   basinGold('Basin Gold'),
   copperSky('Copper Sky'),
-  highPass('High Pass');
+  highPass('High Pass'),
+  sakura('Sakura'),
+  emberGlow('Ember Glow'),
+  citrusGrove('Citrus Grove'),
+  orchidNight('Orchid Night');
 
   const PathwiseTheme(this.label);
   final String label;

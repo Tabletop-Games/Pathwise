@@ -205,7 +205,7 @@ void main() {
       expect(
         (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
             .crossAxisCount,
-        size.width >= 560 ? 3 : 2,
+        size.width >= 330 ? 3 : 2,
       );
       await tester.tap(find.text('Path tips'));
       await tester.pumpAndSettle();
@@ -215,7 +215,7 @@ void main() {
       expect(
         (tips.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
             .crossAxisCount,
-        size.width >= 560 ? 3 : 2,
+        size.width >= 330 ? 3 : 2,
       );
       expect(find.byType(TipArtwork), findsWidgets);
       final card = find.byKey(const ValueKey('tip-card-crystal'));

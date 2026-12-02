@@ -12,7 +12,7 @@ import '../../model/user_preferences.dart';
 
 enum BiomeKind { ocean, forest, winter, desert }
 
-/// Maps each of the 23 themes to its corresponding illustrated environment.
+/// Maps each of the 27 themes to its corresponding illustrated environment.
 BiomeKind biomeForTheme(PathwiseTheme theme) => switch (theme) {
   PathwiseTheme.oceanicBreeze ||
   PathwiseTheme.blackwater ||
@@ -23,18 +23,22 @@ BiomeKind biomeForTheme(PathwiseTheme theme) => switch (theme) {
   PathwiseTheme.field ||
   PathwiseTheme.forestMint ||
   PathwiseTheme.koi ||
+  PathwiseTheme.sakura ||
   PathwiseTheme.highPass => BiomeKind.forest,
   PathwiseTheme.glacier ||
   PathwiseTheme.chalk ||
   PathwiseTheme.amoledCarbon ||
   PathwiseTheme.royalVelvet ||
   PathwiseTheme.violet ||
+  PathwiseTheme.orchidNight ||
   PathwiseTheme.signal => BiomeKind.winter,
   PathwiseTheme.terracotta ||
   PathwiseTheme.warmWalnut ||
   PathwiseTheme.canyon ||
   PathwiseTheme.parchment ||
   PathwiseTheme.gilded ||
+  PathwiseTheme.emberGlow ||
+  PathwiseTheme.citrusGrove ||
   PathwiseTheme.basinGold ||
   PathwiseTheme.copperSky => BiomeKind.desert,
 };

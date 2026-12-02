@@ -5,6 +5,27 @@ import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
 
 void main() {
+  test('every theme has its own color identity', () {
+    final identities = <String, PathwiseTheme>{};
+    for (final theme in PathwiseTheme.values) {
+      final palette = BoardPalette.palettes[theme]!;
+      final identity = [
+        palette.canvas,
+        palette.surface,
+        palette.route,
+        palette.accent,
+      ].map((color) => color.toARGB32()).join(':');
+      expect(
+        identities.containsKey(identity),
+        isFalse,
+        reason:
+            '${theme.label} shares all signature colors with '
+            '${identities[identity]?.label}',
+      );
+      identities[identity] = theme;
+    }
+  });
+
   test('every catalogue palette provides readable card and action colours', () {
     for (final theme in PathwiseTheme.values) {
       final palette = BoardPalette.palettes[theme]!;

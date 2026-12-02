@@ -10,7 +10,7 @@ A polished, illustrated mobile puzzle game: a large board and a campaign path in
 
 | Concern | Location |
 | --- | --- |
-| Palettes and themes (23, including AMOLED and High Contrast) | `lib/model/app_themes.dart`, `lib/model/user_preferences.dart` (`PathwiseTheme`) |
+| Palettes and themes (27, including AMOLED and High Contrast) | `lib/model/app_themes.dart`, `lib/model/user_preferences.dart` (`PathwiseTheme`) |
 | Tokens, low-level widgets, dialog frame | `lib/ui/game_ui.dart` (`GameTokens`, `GameText`, `GameCard`, `PricePill`, `ActionPill`, `GameSegmented`, `GameBar`, `ProgressPips`, `RatingStar`, `BalanceChip`, `RewardAmount`, `InfoChip`, `GameDialog`, `showGameSheet`, `GameNumberField`) |
 | Screen-level shared components | `lib/ui/game_components.dart` (see below) |
 | Illustration lookup and image cache | `lib/ui/art/game_assets.dart` (`SemanticAsset` registry), `lib/ui/game_art.dart` (`GameArt`, `SemanticAssetImage`) |
@@ -83,6 +83,8 @@ Page titles match everywhere: `GamePageHeader` and the theme's `AppBarTheme.titl
 ## Themes and accessibility
 
 `test/model/theme_contrast_test.dart` checks every palette in `PathwiseTheme.values`. Text must reach 4.5:1 and meaningful graphics 3:1 against the colour actually behind them. Cosmetic artwork in the Store is shown as it is; only the tip on the board gets a contrast halo, and only on the High Contrast and AMOLED themes.
+
+Applying a theme swaps the full palette immediately. It does not crossfade colors, avoiding flashes that pair foregrounds with the wrong surfaces.
 
 ## Visual regression
 

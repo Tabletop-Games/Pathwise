@@ -258,7 +258,7 @@ void main() {
       expect(v2.hintsRemaining, 0);
       expect(v2.hasThemePass, isTrue);
       expect(v2.adFree, isFalse);
-      expect(v2.ownedThemes, 23);
+      expect(v2.ownedThemes, PathwiseTheme.values.length);
       expect(v2.theme.label, 'Warm Walnut');
       expect(v2.coinBalance, 90);
       await v2.flush();
