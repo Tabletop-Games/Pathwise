@@ -719,7 +719,9 @@ class _WheelPainter extends CustomPainter {
       final angle = start + sweep / 2;
       final spot =
           center + Offset(math.cos(angle), math.sin(angle)) * (radius * .66);
-      final ink = palette.onColor(outerTone);
+      // Prize labels sit on changing, illustrated wedge colors. Keep them
+      // consistently white so dark wedges never produce low-contrast text.
+      const ink = Colors.white;
       final coinCenter = spot.translate(0, -radius * .11);
       final coinRadius = radius * .115;
 
