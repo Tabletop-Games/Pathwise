@@ -666,11 +666,11 @@ class _WheelPainter extends CustomPainter {
     // Recessed rim studs / warm jewel bulbs around the brass perimeter.
     const bulbCount = 18;
     final bulbRadius = radius + 5.2;
-    final bulbSocket = Paint()..color = _navy.withValues(alpha: .72);
-    final bulbGlow = Paint()
-      ..color = const Color(0xFFFFF4C2).withValues(alpha: .42);
-    final bulbCore = Paint()..color = const Color(0xFFFFF9E2);
-    final bulbSpec = Paint()..color = Colors.white.withValues(alpha: .9);
+    final bulbColor = palette.onRoute;
+    final bulbSocket = Paint()..color = bulbColor.withValues(alpha: .72);
+    final bulbGlow = Paint()..color = bulbColor.withValues(alpha: .42);
+    final bulbCore = Paint()..color = bulbColor;
+    final bulbSpec = Paint()..color = bulbColor.withValues(alpha: .9);
     for (var i = 0; i < bulbCount; i++) {
       final angle = -math.pi / 2 + (i / bulbCount) * full;
       final pt = center + Offset(math.cos(angle), math.sin(angle)) * bulbRadius;
