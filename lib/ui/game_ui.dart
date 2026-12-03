@@ -666,9 +666,23 @@ class RewardAmount extends StatelessWidget {
 
 /// Balance chip used in headers. Tapping opens the Coins category.
 class BalanceChip extends StatelessWidget {
-  const BalanceChip({required this.coins, this.onTap, super.key});
+  const BalanceChip({
+    required this.coins,
+    this.onTap,
+    this.rewardAnimationFrom,
+    this.rewardAmount = 0,
+    this.rewardAnimationId,
+    super.key,
+  });
   final int coins;
   final VoidCallback? onTap;
+
+  /// When set, counts a newly saved reward up from this balance.
+  final int? rewardAnimationFrom;
+  final int rewardAmount;
+
+  /// Change this for each saved reward to replay the count and +N animation.
+  final int? rewardAnimationId;
 
   @override
   Widget build(BuildContext context) {
@@ -687,43 +701,109 @@ class BalanceChip extends StatelessWidget {
             minWidth: GameTokens.minTouch,
           ),
           child: Center(
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: p.quiet,
-                borderRadius: BorderRadius.circular(GameTokens.pillRadius),
-                border: Border.all(color: p.cardEdge),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CoinMark(size: 18),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 100),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '$coins',
-                        style: GameText.numeric(
-                          GameText.label(p).copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            height: 1,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: p.quiet,
+                    borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+                    border: Border.all(color: p.cardEdge),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CoinMark(size: 18),
+                      const SizedBox(width: 6),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 100),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: rewardAnimationId == null
+                              ? _balanceText(coins, p)
+                              : TweenAnimationBuilder<int>(
+                                  key: ValueKey('balance-$rewardAnimationId'),
+                                  tween: IntTween(
+                                    begin: rewardAnimationFrom ?? coins,
+                                    end: coins,
+                                  ),
+                                  duration: const Duration(milliseconds: 900),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (context, value, child) =>
+                                      _balanceText(value, p),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (rewardAnimationId != null && rewardAmount > 0)
+                  Positioned(
+                    top: -18,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: TweenAnimationBuilder<double>(
+                        key: ValueKey('balance-reward-$rewardAnimationId'),
+                        tween: Tween(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 1000),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, progress, child) => Opacity(
+                          opacity: 1 - progress,
+                          child: Transform.translate(
+                            offset: Offset(0, -12 * progress),
+                            child: child,
+                          ),
+                        ),
+                        child: Semantics(
+                          liveRegion: true,
+                          label: '+$rewardAmount coins',
+                          child: ExcludeSemantics(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: p.route,
+                                borderRadius: BorderRadius.circular(
+                                  GameTokens.pillRadius,
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: GameTokens.spaceXs,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  '+$rewardAmount',
+                                  style: GameText.numeric(
+                                    GameText.caption(p).copyWith(
+                                      color: p.onRoute,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _balanceText(int value, BoardPalette palette) => Text(
+    '$value',
+    style: GameText.numeric(
+      GameText.label(palette)
+          .copyWith(fontSize: 16, fontWeight: FontWeight.w800, height: 1),
+    ),
+  );
 }
 
 /// System bars follow the equipped canvas.

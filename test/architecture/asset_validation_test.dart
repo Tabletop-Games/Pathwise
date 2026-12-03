@@ -31,6 +31,21 @@ void main() {
     expect(found, expected);
   });
 
+  test('every semantic artwork entry has its own bundled illustration', () {
+    final paths = <String>{};
+    final missing = <String>[];
+    final duplicates = <String>[];
+    for (final asset in SemanticAsset.values) {
+      expect(asset.path, startsWith('assets/art/'));
+      if (!File(asset.path).existsSync())
+        missing.add('${asset.name}: ${asset.path}');
+      if (!paths.add(asset.path))
+        duplicates.add('${asset.name}: ${asset.path}');
+    }
+    expect(missing, isEmpty, reason: 'missing semantic art: $missing');
+    expect(duplicates, isEmpty, reason: 'shared semantic art: $duplicates');
+  });
+
   test('every bundled asset folder is declared in pubspec.yaml', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     for (final folder in [
@@ -90,11 +105,13 @@ void main() {
         ))!;
         final width = image.width;
         final height = image.height;
+        var visiblePixels = 0;
         for (var y = 0; y < height; y++) {
           for (var x = 0; x < width; x++) {
             final border = x < 2 || x >= width - 2 || y < 2 || y >= height - 2;
-            if (!border) continue;
             final alpha = data.getUint8((y * width + x) * 4 + 3);
+            if (alpha >= 128) visiblePixels++;
+            if (!border) continue;
             expect(
               alpha,
               0,
@@ -102,6 +119,7 @@ void main() {
             );
           }
         }
+        expect(visiblePixels, greaterThan(0), reason: file.path);
         image.dispose();
         codec.dispose();
       }

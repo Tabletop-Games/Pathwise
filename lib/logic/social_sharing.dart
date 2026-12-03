@@ -190,6 +190,13 @@ class ShareDestinationService {
     }
   }
 
+  Future<bool> openWebPage(Uri uri) async {
+    if (uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    return _open('web', uri.toString());
+  }
+
   Future<void> copyMessage(ShareResult result, ShareDestination destination) =>
       Clipboard.setData(
         ClipboardData(text: ShareContentBuilder.message(result, destination)),
@@ -204,7 +211,7 @@ class ShareDestinationService {
       await copyMessage(result, destination);
     }
     final url = ShareContentBuilder.web(result, destination);
-    if (url != null && await _open('web', url.toString())) return true;
+    if (url != null && await openWebPage(url)) return true;
     if (destination == ShareDestination.whatsapp &&
         await _open('whatsapp', message))
       return true;

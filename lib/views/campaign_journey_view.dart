@@ -307,7 +307,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                   SnackBar(
                     behavior: SnackBarBehavior.floating,
                     content: Text(
-                      'Clear Level ${model.highestUnlocked} first to unlock Level $level',
+                      'Clear Level ${level - 1} first to unlock Level $level',
                     ),
                   ),
                 );
@@ -439,7 +439,7 @@ class _ChapterSelectorSheetState extends State<_ChapterSelectorSheet> {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(10),
                             child: Image.asset(
-                              biomeAssetPath(_biomeForChapter(chapter)),
+                              biomeAssetPath(biomeForChapter(chapter)),
                               width: 58,
                               height: 58,
                               fit: BoxFit.cover,

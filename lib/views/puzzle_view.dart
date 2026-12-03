@@ -412,7 +412,8 @@ class PuzzleView extends StatelessWidget {
                   const Positioned.fill(
                     child: AtmosphericBackdrop(child: SizedBox.expand()),
                   ),
-                  if (model.completedThisVisit &&
+                  if (model.completionSaved &&
+                      model.completedThisVisit &&
                       !MediaQuery.disableAnimationsOf(context))
                     Positioned.fill(
                       child: IgnorePointer(
@@ -428,13 +429,23 @@ class PuzzleView extends StatelessWidget {
                   BlockSemantics(
                     child: SafeArea(
                       bottom: false,
-                      child: _Completion(
-                        key: ValueKey(id),
-                        onReturnToLevels: onReturnToLevels,
-                        model: model,
-                        id: id,
-                        palette: palette,
-                      ),
+                      child: !model.completionSaved
+                          ? model.completionSaving
+                                ? const GameStatePanel.loading(
+                                    title: 'Saving your progress…',
+                                  )
+                                : GameStatePanel.error(
+                                    title: 'Progress couldn’t be saved',
+                                    message: 'Retry to save this solve and its rewards.',
+                                    onAction: model.retryCompletionSave,
+                                  )
+                          : _Completion(
+                              key: ValueKey(id),
+                              onReturnToLevels: onReturnToLevels,
+                              model: model,
+                              id: id,
+                              palette: palette,
+                            ),
                     ),
                   ),
                 ],
@@ -688,10 +699,18 @@ class _Completion extends StatefulWidget {
 }
 
 class _CompletionState extends State<_Completion> {
+  late int _visibleCompletionBonusCoins = widget.model.completionBonusCoins;
+
   AppModel get model => widget.model;
   PuzzleId get id => widget.id;
   BoardPalette get palette => widget.palette;
   VoidCallback? get onReturnToLevels => widget.onReturnToLevels;
+
+  void _revealCompletionBonus() {
+    final latest = model.completionBonusCoins;
+    if (!mounted || latest == _visibleCompletionBonusCoins) return;
+    setState(() => _visibleCompletionBonusCoins = latest);
+  }
 
   @override
   void initState() {
@@ -763,7 +782,9 @@ class _CompletionState extends State<_Completion> {
     final milestoneCoins = id.mode == PlayMode.levels
         ? model.lastReward - levelCoins
         : 0;
-    final bonusCoins = model.completionBonusCoins;
+    final bonusCoins = id.mode == PlayMode.levels
+        ? _visibleCompletionBonusCoins
+        : model.completionBonusCoins;
     final hints = model.dailyRunHints ?? result?.hints ?? model.hintsUsed;
     final isLevel = id.mode == PlayMode.levels;
     final isFinalDaily = id.mode == PlayMode.daily && id.checkpoint == null;
@@ -779,7 +800,7 @@ class _CompletionState extends State<_Completion> {
     final recent = model.recentAchievements;
     final dailyBest = result?.milliseconds;
     final dailyRun = model.dailyRunMilliseconds;
-    final levelTotal = levelCoins + bonusCoins;
+    final levelTotal = levelCoins + milestoneCoins + bonusCoins;
     final summaryItems = <StatItem>[
       if (isFinalDaily) ...[
         if (dailyRun != null)
@@ -862,16 +883,25 @@ class _CompletionState extends State<_Completion> {
         ],
       );
     } else if (isLevel) {
-      hero = _AttemptStarsRow(
-        stars: model.attemptStars,
-        previousBest: model.previousAttemptBestStars,
-        isFirstClear: model.firstCampaignClear,
-        palette: palette,
+      hero = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SemanticAssetImage.path(
+            journeyLandmarkPath(biomeForChapter(chapterFor(id.level))),
+            size: MediaQuery.sizeOf(context).height < 680 ? 68 : 108,
+          ),
+          _AttemptStarsRow(
+            stars: model.attemptStars,
+            previousBest: model.previousAttemptBestStars,
+            isFirstClear: model.firstCampaignClear,
+            palette: palette,
+          ),
+        ],
       );
     }
 
     final earnedBreakdown = [
-      if (milestoneCoins > 0) '+$milestoneCoins milestone coins',
+      if (milestoneCoins > 0) 'Includes $milestoneCoins milestone coins',
       if (bonusCoins > 0) 'Includes $bonusCoins wheel bonus coins',
     ];
     final showMystery =
@@ -913,7 +943,11 @@ class _CompletionState extends State<_Completion> {
         if (showProgress) ...[
           MysteryDiscoveryCard(model: model, palette: palette),
           const SizedBox(height: GameTokens.spaceXs),
-          CompletionBonus(model, key: ValueKey(id.level)),
+          CompletionBonus(
+            model,
+            onRewardFlowFinished: _revealCompletionBonus,
+            key: ValueKey(id.level),
+          ),
         ],
         if (recent.isNotEmpty) ...[
           const SizedBox(height: GameTokens.spaceXs),
@@ -1011,7 +1045,7 @@ class _CompletionState extends State<_Completion> {
 
 /// The campaign stat card whose first value counts up when a credited ad
 /// bonus raises the earned total. It never animates ahead of the credit.
-class _AnimatedStatCard extends StatelessWidget {
+class _AnimatedStatCard extends StatefulWidget {
   const _AnimatedStatCard({
     required this.items,
     required this.coinTotal,
@@ -1023,19 +1057,47 @@ class _AnimatedStatCard extends StatelessWidget {
   final bool animate;
 
   @override
+  State<_AnimatedStatCard> createState() => _AnimatedStatCardState();
+}
+
+class _AnimatedStatCardState extends State<_AnimatedStatCard> {
+  late int _fromCoinTotal = widget.coinTotal;
+  var _rewardDelta = 0;
+  var _rewardAnimationId = 0;
+
+  @override
+  void didUpdateWidget(covariant _AnimatedStatCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.coinTotal == oldWidget.coinTotal) return;
+    _fromCoinTotal = oldWidget.coinTotal;
+    _rewardDelta = widget.coinTotal - oldWidget.coinTotal;
+    if (_rewardDelta > 0) {
+      _rewardAnimationId++;
+    } else {
+      _rewardDelta = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<int>(
-      tween: IntTween(begin: coinTotal, end: coinTotal),
-      duration: animate ? const Duration(milliseconds: 600) : Duration.zero,
+      key: ValueKey('completion-coins-$_rewardAnimationId'),
+      tween: IntTween(begin: _fromCoinTotal, end: widget.coinTotal),
+      duration: widget.animate
+          ? const Duration(milliseconds: 1600)
+          : Duration.zero,
       curve: Curves.easeOutCubic,
       builder: (context, shown, _) => StatGroupCard(
         items: [
-          for (final (index, item) in items.indexed)
+          for (final (index, item) in widget.items.indexed)
             index == 0 && item.asset == SemanticAsset.coin
                 ? StatItem(
                     value: '+$shown',
                     label: shown == 1 ? 'coin earned' : 'coins earned',
                     asset: item.asset,
+                    highlight: _rewardDelta > 0,
+                    rewardDelta: _rewardDelta,
+                    rewardAnimationId: _rewardAnimationId,
                   )
                 : item,
         ],
@@ -1145,7 +1207,8 @@ class _DailyCelebration extends StatelessWidget {
                   Expanded(
                     child: WeeklyCalendarCell(
                       weekday: _weekdays[day.date.weekday - 1],
-                      dayNumber: day.date.day,
+                      date: day.date,
+                      isToday: day.date == week.last.date,
                       state: switch (day.kind) {
                         StreakDayKind.played => WeeklyCellState.done,
                         StreakDayKind.protected => WeeklyCellState.frozen,

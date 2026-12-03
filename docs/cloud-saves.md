@@ -19,9 +19,9 @@ The cloud envelope uses canonical JSON with optional gzip compression:
 | `payloadDigest` | SHA-256 of the whole payload. Detects corruption or tampering. |
 | `payload` | Coins, hints, purchases and entitlement flags, research, boosts, chapter chests, discoveries, streak, achievements, results, daily and Time Attack records, tutorials, preferences, and the unfinished route. |
 
-Canonical JSON (sorted keys) keeps digests stable across devices. Envelopes of at least 64 KiB are gzip-compressed. The transport limit remains 2 MiB, and the decoder allows at most 64 MiB after expansion. The bound protects mobile memory. A save beyond either limit cannot sync to the single Play Games slot but remains local.
+Canonical JSON (sorted keys) keeps digests stable across devices. Envelopes of at least 64 KiB are gzip-compressed. The transport limit is 2 MiB, and the decoder allows at most 32 MiB after expansion. The bound protects mobile memory. A save beyond either limit cannot sync to the single Play Games slot but remains local.
 
-Excluded: Play Games and Play Billing tokens, account identifiers (only a hash of the player ID is kept, and only to detect an account switch), device identifiers, and any secrets. Purchase tokens are not stored. The grant record is a hash of the token, so a purchase cannot be credited twice.
+Excluded: Play Games and Play Billing tokens, account identifiers, device identifiers, and any secrets. The device keeps a hash of the current Play Games account in its local sync base solely to detect an account switch; it is not uploaded. Purchase tokens are not stored. The grant record is a hash of the token, so a purchase cannot be credited twice.
 
 ### Economy and progress
 

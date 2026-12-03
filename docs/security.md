@@ -1,6 +1,6 @@
 # Security
 
-Pathwise has no server. Everything runs on the device, with Google Play Games Services (saved games), Google Play Billing and AdMob as the only remote parties. Read this with [cloud saves](cloud-saves.md), which describes the sync rules and connectivity handling.
+Pathwise has no server. Everything runs on the device, with Google Play Games Services (saved games), Google Play Billing, AdMob and the public hosts for signed campaign packs as its remote services. Read this with [cloud saves](cloud-saves.md), which describes the sync rules and connectivity handling.
 
 ## What is protected
 

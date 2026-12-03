@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/ad_service.dart';
 import 'package:pathwise/logic/billing_service.dart';
 import 'package:pathwise/logic/connectivity_service.dart';
 import 'package:pathwise/model/app_model.dart';
+import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/views/connection_view.dart';
 import 'package:pathwise/views/journey_rewards.dart';
 import 'package:pathwise/views/puzzle_view.dart';
@@ -16,6 +19,8 @@ class _Ads extends AdService {
   bool earn = false;
   int presentations = 0;
   int requests = 0;
+  Completer<void>? rewardCallbackFinished;
+  Completer<void>? allowWatchVideoToFinish;
 
   @override
   Future<void> prepare({required bool Function() canPresent}) async {
@@ -37,12 +42,115 @@ class _Ads extends AdService {
   }) async {
     if (!available || canPresent?.call() == false) return false;
     presentations++;
-    if (earn) await reward('sdk-earned');
+    if (earn) {
+      await reward('sdk-earned');
+      rewardCallbackFinished?.complete();
+    }
+    await allowWatchVideoToFinish?.future;
     return true;
   }
 }
 
 void main() {
+  testWidgets('credited completion ad animates total and bonus coins', (
+    tester,
+  ) async {
+    final model = journeyModel(MemoryStorage(), {});
+    final rewardCallbackFinished = Completer<void>();
+    final allowWatchVideoToFinish = Completer<void>();
+    final ads = _Ads()
+      ..earn = true
+      ..rewardCallbackFinished = rewardCallbackFinished
+      ..allowWatchVideoToFinish = allowWatchVideoToFinish;
+    final billing = BillingService(persist: (_) async => true);
+    await clear(model, 1);
+    final baseCoins = model.lastReward;
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppModel>.value(value: model),
+          ChangeNotifierProvider<AdService>.value(value: ads),
+          ChangeNotifierProvider<BillingService>.value(value: billing),
+        ],
+        child: const MaterialApp(home: PuzzleView()),
+      ),
+    );
+    await tester.pump();
+    final stats = find.byType(StatGroupCard).first;
+    expect(
+      find.descendant(of: stats, matching: find.text('+$baseCoins')),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 875));
+    await tester.ensureVisible(find.text('Stop'));
+    await tester.tap(find.text('Stop'));
+    await tester.pump();
+    final watch = find.text('Watch ad');
+    await tester.ensureVisible(watch);
+    await tester.tap(watch);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final bonusCoins = model.completionBonusCoins;
+    expect(bonusCoins, greaterThan(0));
+    final totalCoins = baseCoins + bonusCoins;
+    expect(rewardCallbackFinished.isCompleted, isTrue);
+    expect(
+      find.descendant(of: stats, matching: find.text('+$baseCoins')),
+      findsOneWidget,
+      reason: 'The result waits while the ad flow is still open',
+    );
+    expect(
+      find.descendant(of: stats, matching: find.text('+$bonusCoins')),
+      findsNothing,
+    );
+
+    allowWatchVideoToFinish.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    final animatedCoinValue = find.descendant(
+      of: find.byType(StatGroupCard).first,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            (widget.style?.fontSize ?? 0) > 13 &&
+            RegExp(r'^\+\d+$').hasMatch(widget.data ?? ''),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    final intermediate = int.parse(
+      tester.widget<Text>(animatedCoinValue).data!.substring(1),
+    );
+    expect(intermediate, greaterThan(baseCoins));
+    expect(intermediate, lessThan(totalCoins));
+    final bonusLabel = find.descendant(
+      of: find.byType(StatGroupCard).first,
+      matching: find.text('+$bonusCoins'),
+    );
+    expect(bonusLabel, findsOneWidget);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.ancestor(of: bonusLabel, matching: find.byType(Opacity)).first,
+          )
+          .opacity,
+      greaterThan(.8),
+    );
+    expect(tester.getRect(bonusLabel).overlaps(tester.getRect(stats)), isTrue);
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(
+      find.descendant(
+        of: find.byType(StatGroupCard).first,
+        matching: find.text('+$totalCoins'),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    model.dispose();
+    ads.dispose();
+    billing.dispose();
+  });
+
   testWidgets('no preloaded video still starts and stops the pointer', (
     tester,
   ) async {
@@ -152,11 +260,8 @@ void main() {
       final initial = tester.getCenter(pointer);
       await tester.pump(const Duration(milliseconds: 875));
       expect(tester.getCenter(pointer).dx, greaterThan(initial.dx));
-      final next = tester.widget<FilledButton>(
-        find.ancestor(
-          of: find.text('Next level'),
-          matching: find.byType(FilledButton),
-        ),
+      final next = tester.widget<GameButton>(
+        find.widgetWithText(GameButton, 'Next level'),
       );
       expect(next.onPressed, isNotNull);
       await tester.ensureVisible(find.text('Stop'));

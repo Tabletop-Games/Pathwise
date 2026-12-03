@@ -7,6 +7,31 @@ import '../support/fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'policy links open the HTTPS page without sharing player data',
+    () async {
+      const service = ShareDestinationService();
+      const channel = MethodChannel('com.shenmareparas.pathwise/share');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      expect(await service.openWebPage(Uri.parse('file:///private')), isFalse);
+      expect(
+        await service.openWebPage(Uri.parse('https://user@example.test')),
+        isFalse,
+      );
+      expect(calls, isEmpty);
+      final policy = Uri.https('example.test', '/privacy');
+      expect(await service.openWebPage(policy), isTrue);
+      expect(calls.single.method, 'web');
+      expect(calls.single.arguments, {'content': policy.toString()});
+    },
+  );
   final daily = ShareResult.daily(
     '2026-11-23',
     time: const Duration(seconds: 102),

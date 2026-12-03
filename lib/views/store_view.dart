@@ -45,6 +45,9 @@ class _StoreViewState extends State<StoreView> {
   bool _watching = false;
   bool _preparingVideo = false;
   bool _videoFailed = false;
+  int _rewardAnimationId = 0;
+  int _rewardAnimationFrom = 0;
+  int _rewardAnimationAmount = 0;
   late final List<ScrollController> _tabScrolls = List.generate(
     4,
     (_) => ScrollController(),
@@ -122,6 +125,11 @@ class _StoreViewState extends State<StoreView> {
                       trailing: BalanceChip(
                         coins: model.coinBalance,
                         onTap: () => _selectCategory(2),
+                        rewardAnimationFrom: _rewardAnimationFrom,
+                        rewardAmount: _rewardAnimationAmount,
+                        rewardAnimationId: _rewardAnimationId == 0
+                            ? null
+                            : _rewardAnimationId,
                       ),
                     ),
                     Padding(
@@ -534,7 +542,6 @@ class _StoreViewState extends State<StoreView> {
   /// granted only from the earned callback and saved before it counts.
   Future<void> _requestVideo(AppModel model, AdService ads) async {
     if (_watching) return;
-    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _watching = true;
       _preparingVideo = !ads.videoReady;
@@ -555,19 +562,18 @@ class _StoreViewState extends State<StoreView> {
         setState(() => _preparingVideo = false);
       }
       final shown = await ads.watchVideo((id) async {
+        final before = model.coinBalance;
         final milestone = model.nextCoinVideoEarnsMilestone;
+        final reward =
+            economy.rewardedAdCoins +
+            (milestone ? economy.coinAdMilestoneBonus : 0);
         final saved = await model.grantAdBonus(id);
-        if (saved && messenger.mounted) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                milestone
-                    ? '+${_coinsText(economy.rewardedAdCoins + economy.coinAdMilestoneBonus)}'
-                    : '+${_coinsText(economy.rewardedAdCoins)}',
-              ),
-              duration: const Duration(seconds: 2),
-            ),
-          );
+        if (saved && mounted) {
+          setState(() {
+            _rewardAnimationFrom = before;
+            _rewardAnimationAmount = reward;
+            _rewardAnimationId++;
+          });
         }
         return saved;
       }, canPresent: () => _canPresentVideo() && model.canEarnAdBonus);

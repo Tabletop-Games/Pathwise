@@ -174,6 +174,22 @@ void main() {
       expect(find.text('Achievements'), findsOneWidget);
       expect(find.text('Check for updates'), findsOneWidget);
       expect(find.text('Ad privacy'), findsNothing);
+      const configuredPolicy = String.fromEnvironment(
+        'PATHWISE_PRIVACY_POLICY_URL',
+      );
+      final uri = Uri.tryParse(configuredPolicy);
+      if (uri != null &&
+          uri.scheme == 'https' &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty) {
+        final policy = find.text('Privacy policy');
+        await tester.ensureVisible(policy);
+        await tester.tap(policy);
+        await tester.pumpAndSettle();
+        expect(find.text('Couldn’t open the privacy policy.'), findsOneWidget);
+      } else {
+        expect(find.text('Privacy policy'), findsNothing);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       await model.flush();
       model.dispose();

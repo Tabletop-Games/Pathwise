@@ -8,7 +8,7 @@ On first launch, follow the highlighted tiles on the real Level 1 board; replay 
 
 Play a campaign of up to a million certified levels through a Journey of illustrated chapters (the first 10,000 ship with the app and later levels download in the background), a three-board Daily Challenge, and 1-, 3- or 5-minute Time Attack. Faster solves earn up to three stars. Earn coins, buy permanent Research and timed Boosts, collect path tips and themes in the Store, spin the Fortune Wheel and catch supply crates.
 
-Pathwise is local-first. Everything except ads, Google Play Billing and Play Games works offline, and progress syncs through Google Play Games Saved Games when you are signed in and online.
+Pathwise is local-first. Installed campaign levels, Daily Challenge, Time Attack and coin purchases work offline. New campaign packs, ads, Google Play Billing and Play Games need a connection. When you are signed in and online, progress syncs through Google Play Games Saved Games.
 
 Documentation: [gameplay](docs/gameplay.md) · [economy](docs/economy.md) · [design system](docs/design-system.md) · [architecture](docs/architecture.md) · [cloud saves](docs/cloud-saves.md) · [monetization](docs/monetization.md) · [security](docs/security.md) · [Play Games](docs/play-games.md) · [sharing](docs/social-sharing.md) · [puzzle engine](docs/puzzle-engine.md) · [catalogue production](docs/catalogue-production.md) · [catalogue format](docs/catalogue-format.md) · [catalogue publishing](docs/catalogue-publishing.md) · [development](docs/development.md) · [release](docs/release.md) · [Play Console setup](docs/play-console-setup.md) · [changelog](CHANGELOG.md)
 

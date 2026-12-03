@@ -7,6 +7,8 @@ import 'package:pathwise/model/product_catalog.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('capabilities', () {
     test('each product grants its own combination', () {
       expect(effectiveCapabilities([themePassProduct]), {Capability.allThemes});

@@ -187,7 +187,7 @@ void main() {
         }
         // Mechanic demonstrated, but puzzle is incomplete: Continue must stay disabled.
         expect(find.text('Well done!'), findsNothing);
-        expect(find.textContaining('Now complete the puzzle.'), findsOneWidget);
+        expect(find.textContaining('Finish the puzzle.'), findsOneWidget);
         await tester.ensureVisible(find.text('Continue'));
         await tester.tap(find.text('Continue'));
         await tester.pump();

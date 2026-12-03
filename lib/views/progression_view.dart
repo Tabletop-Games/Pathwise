@@ -105,9 +105,7 @@ String _formatEffect(Research item, int value) => switch (item) {
   Research.savings || Research.procurement => '-$value% boost price',
 };
 
-/// Vector stand-in for research art that is still a placeholder.
-/// A distinct stopgap glyph per research item, drawn until each item has its
-/// own illustration (every research asset is a placeholder for now).
+/// Vector fallback icon per research item if asset loading fails.
 IconData _researchIcon(Research item) => switch (item) {
   Research.magnet => Icons.paid_outlined,
   Research.golden => Icons.route_outlined,
@@ -870,7 +868,7 @@ class _ProgressionViewState extends State<ProgressionView> {
                       ? 'Activate ${boost.title}'
                       : 'Activate ${boost.title}. Another boost is active',
                   onPressed: !model.storageError && canActivate
-                      ? () => model.activateBoost(boost)
+                      ? () => _activateBoost(model, boost)
                       : null,
                 ),
               _boostPurchaseAction(model, boost, price),
@@ -927,6 +925,15 @@ class _ProgressionViewState extends State<ProgressionView> {
 
   /// Keeps a second tap from buying the boost while the first is saving.
   var _boostBuyLocked = false;
+
+  Future<void> _activateBoost(AppModel model, Boost boost) async {
+    if (!await model.activateBoost(boost) || !mounted) return;
+    // The active card is inserted above the inventory. Bring it into view so
+    // the player sees the activation and countdown immediately.
+    if (_boostsScroll.hasClients) {
+      _boostsScroll.jumpTo(0);
+    }
+  }
 
   Future<void> _buyBoost(AppModel model, Boost boost, int price) async {
     if (_boostBuyLocked) return;

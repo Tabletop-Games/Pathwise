@@ -50,6 +50,16 @@ String biomeAssetPath(BiomeKind biome) => switch (biome) {
   BiomeKind.desert => 'assets/art/biomes/desert.webp',
 };
 
+BiomeKind biomeForChapter(int chapter) =>
+    BiomeKind.values[chapter % BiomeKind.values.length];
+
+String journeyLandmarkPath(BiomeKind biome) => switch (biome) {
+  BiomeKind.ocean => 'assets/art/journey/iso_ocean_cove.png',
+  BiomeKind.forest => 'assets/art/journey/iso_forest_grove.png',
+  BiomeKind.winter => 'assets/art/journey/iso_winter_glacier.png',
+  BiomeKind.desert => 'assets/art/journey/iso_desert_mesa.png',
+};
+
 String journeyTerrainPath(BiomeKind biome) => switch (biome) {
   BiomeKind.ocean => 'assets/art/journey/ocean_terrain.webp',
   BiomeKind.forest => 'assets/art/journey/forest_terrain.webp',
@@ -85,20 +95,16 @@ String boostAssetPath(Boost boost) => switch (boost) {
   Boost.quadrupleTen => 'assets/art/ui/boost_4x.webp',
 };
 
-/// The single transparent 1x1 image shared by every semantic asset that does
-/// not have dedicated artwork yet. It renders nothing and can never be broken.
-const transparentPlaceholderPath = 'assets/placeholders/transparent.png';
-
 /// Stable semantic IDs for illustrations. Screens ask for the meaning
 /// ("streak flame", "freeze", "research: coin magnet"), never for a file, so
-/// new artwork replaces a [path] here without touching any screen. An ID whose
-/// path is [transparentPlaceholderPath] has no dedicated art yet; show it with
-/// `SemanticAssetImage` and a `fallback` so the slot is never blank or broken.
+/// artwork is registered here without touching any screen. Every ID maps to a
+/// finished bundled illustration; failed loads use `SemanticAssetImage`'s
+/// optional fallback.
 enum SemanticAsset {
   // Streaks and daily play. The flame is the streak; momentum is a distinct
   // reward and must not reuse it.
   streakFlame('assets/art/ui/flame.webp'),
-  momentum(transparentPlaceholderPath),
+  momentum('assets/art/ui/momentum.webp'),
   freeze('assets/art/ui/freeze.webp'),
   dailyChallenge('assets/art/ui/daily.webp'),
   timeAttack('assets/art/ui/timer.webp'),
@@ -118,43 +124,40 @@ enum SemanticAsset {
   achievementResearch('assets/art/ui/research.webp'),
 
   // Native achievement groups and tiers (see
-  // [semanticAssetForNativeAchievement]). No dedicated art yet.
-  achievementCampaign(transparentPlaceholderPath),
-  achievementCampaignMastery(transparentPlaceholderPath),
-  achievementStarTier1(transparentPlaceholderPath),
-  achievementStarTier2(transparentPlaceholderPath),
-  achievementStarTier3(transparentPlaceholderPath),
-  achievementHintFree(transparentPlaceholderPath),
-  achievementPrecision(transparentPlaceholderPath),
-  achievementDaily(transparentPlaceholderPath),
-  achievementDailyDevotion(transparentPlaceholderPath),
-  achievementDailyLegacy(transparentPlaceholderPath),
-  achievementTimeAttackFirst(transparentPlaceholderPath),
-  achievementTimeAttackTier1(transparentPlaceholderPath),
-  achievementTimeAttackTier2(transparentPlaceholderPath),
-  achievementTimeAttackTier3(transparentPlaceholderPath),
-  achievementThemes(transparentPlaceholderPath),
-  achievementPathTips(transparentPlaceholderPath),
-  achievementCrates(transparentPlaceholderPath),
+  // [semanticAssetForNativeAchievement]). Each badge has a distinct motif.
+  achievementCampaign('assets/art/ui/achievement_campaign.webp'),
+  achievementCampaignMastery('assets/art/ui/achievement_campaign_mastery.webp'),
+  achievementStarTier1('assets/art/ui/achievement_star_1.webp'),
+  achievementStarTier2('assets/art/ui/achievement_star_2.webp'),
+  achievementStarTier3('assets/art/ui/achievement_star_3.webp'),
+  achievementHintFree('assets/art/ui/achievement_hint_free.webp'),
+  achievementPrecision('assets/art/ui/achievement_precision.webp'),
+  achievementDaily('assets/art/ui/achievement_daily.webp'),
+  achievementDailyDevotion('assets/art/ui/achievement_daily_devotion.webp'),
+  achievementDailyLegacy('assets/art/ui/achievement_daily_legacy.webp'),
+  achievementTimeAttackFirst('assets/art/ui/achievement_attack_first.webp'),
+  achievementTimeAttackTier1('assets/art/ui/achievement_attack_1.webp'),
+  achievementTimeAttackTier2('assets/art/ui/achievement_attack_2.webp'),
+  achievementTimeAttackTier3('assets/art/ui/achievement_attack_3.webp'),
+  achievementThemes('assets/art/ui/achievement_themes.webp'),
+  achievementPathTips('assets/art/ui/achievement_path_tips.webp'),
+  achievementCrates('assets/art/ui/achievement_crates.webp'),
 
-  // One ID per research item (see [semanticAssetForResearch]). Every item is
-  // its own concept and none may borrow another feature's artwork (a coin
-  // pile is not a magnet, a stopwatch is not boost efficiency), so all stay on
-  // the placeholder until dedicated art exists; the screen draws a distinct
-  // vector icon meanwhile.
-  researchMagnet(transparentPlaceholderPath),
-  researchGolden(transparentPlaceholderPath),
-  researchFortune(transparentPlaceholderPath),
-  researchMastery(transparentPlaceholderPath),
-  researchHunter(transparentPlaceholderPath),
-  researchCollector(transparentPlaceholderPath),
-  researchEfficiency(transparentPlaceholderPath),
-  researchSavings(transparentPlaceholderPath),
-  researchMomentum(transparentPlaceholderPath),
-  researchSpecialist(transparentPlaceholderPath),
-  researchTuning(transparentPlaceholderPath),
-  researchProcurement(transparentPlaceholderPath),
-  researchScout(transparentPlaceholderPath),
+  // One ID and distinct illustration per research item (see
+  // [semanticAssetForResearch]).
+  researchMagnet('assets/art/ui/research_magnet.webp'),
+  researchGolden('assets/art/ui/research_golden.webp'),
+  researchFortune('assets/art/ui/research_fortune.webp'),
+  researchMastery('assets/art/ui/research_mastery.webp'),
+  researchHunter('assets/art/ui/research_hunter.webp'),
+  researchCollector('assets/art/ui/research_collector.webp'),
+  researchEfficiency('assets/art/ui/research_efficiency.webp'),
+  researchSavings('assets/art/ui/research_savings.webp'),
+  researchMomentum('assets/art/ui/research_momentum.webp'),
+  researchSpecialist('assets/art/ui/research_specialist.webp'),
+  researchTuning('assets/art/ui/research_tuning.webp'),
+  researchProcurement('assets/art/ui/research_procurement.webp'),
+  researchScout('assets/art/ui/research_scout.webp'),
 
   // One ID per boost (see [semanticAssetForBoost]).
   boostQuickCharge('assets/art/ui/boost_2x_fast.webp'),
@@ -162,7 +165,7 @@ enum SemanticAsset {
   boostPowerSurge('assets/art/ui/boost_3x.webp'),
   boostRoyalRush('assets/art/ui/boost_4x.webp'),
   boostGeneric('assets/art/ui/boost.webp'),
-  boostsNavigation(transparentPlaceholderPath),
+  boostsNavigation('assets/art/ui/boosts_nav.webp'),
 
   // Store. One ID per coin pack, in ascending size.
   coinPackStarter('assets/art/resources/coin_stack_1.webp'),
@@ -173,16 +176,15 @@ enum SemanticAsset {
   premium('assets/art/ui/premium.webp'),
   themesForever('assets/art/ui/themes_forever.webp'),
   removeAds('assets/art/ui/remove_ads.webp'),
-  pathTipsForever(transparentPlaceholderPath),
-  completeCosmetics(transparentPlaceholderPath),
+  pathTipsForever('assets/art/ui/path_tips_forever.webp'),
+  completeCosmetics('assets/art/ui/complete_cosmetics.webp'),
   store('assets/art/ui/store.webp'),
 
-  // Board mechanic emblems (see [semanticAssetForMechanic]). No dedicated art
-  // yet: pair with a vector fallback.
-  mechanicWalls(transparentPlaceholderPath),
-  mechanicIce(transparentPlaceholderPath),
-  mechanicGate(transparentPlaceholderPath),
-  mechanicPortal(transparentPlaceholderPath),
+  // Board mechanic emblems (see [semanticAssetForMechanic]).
+  mechanicWalls('assets/art/ui/mechanic_walls.webp'),
+  mechanicIce('assets/art/ui/mechanic_ice.webp'),
+  mechanicGate('assets/art/ui/mechanic_gate.webp'),
+  mechanicPortal('assets/art/ui/mechanic_portal.webp'),
 
   // Misc.
   lock('assets/art/ui/lock.webp'),
@@ -191,9 +193,6 @@ enum SemanticAsset {
   const SemanticAsset(this.path);
 
   final String path;
-
-  /// True when the ID has no dedicated artwork and renders as nothing.
-  bool get isPlaceholder => path == transparentPlaceholderPath;
 }
 
 SemanticAsset semanticAssetForResearch(Research research) => switch (research) {

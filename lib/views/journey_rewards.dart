@@ -16,8 +16,9 @@ import 'components/puzzle_board.dart';
 import 'components/tip_art.dart';
 
 class CompletionBonus extends StatefulWidget {
-  const CompletionBonus(this.model, {super.key});
+  const CompletionBonus(this.model, {this.onRewardFlowFinished, super.key});
   final AppModel model;
+  final VoidCallback? onRewardFlowFinished;
 
   @override
   State<CompletionBonus> createState() => _CompletionBonusState();
@@ -73,6 +74,7 @@ class _CompletionBonusState extends State<CompletionBonus>
 
   Future<void> _claim(AdService ads) async {
     final model = widget.model;
+    final bonusBefore = model.completionBonusCoins;
     if (model.selectedMultiplier == null) {
       model.selectCompletionMultiplier(accessibleMultiplier);
     }
@@ -98,6 +100,9 @@ class _CompletionBonusState extends State<CompletionBonus>
       }
     } finally {
       if (mounted) {
+        if (model.completionBonusCoins > bonusBefore) {
+          widget.onRewardFlowFinished?.call();
+        }
         setState(() {
           _busy = false;
           _message = shown

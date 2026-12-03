@@ -25,6 +25,21 @@ class _LevelOneDemo extends StatefulWidget {
 }
 
 class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
+  bool _saving = false;
+  bool _saved = false;
+
+  Future<void> _saveSolve() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final saved = await context.read<AppModel>().completeLevelOneFromDemo();
+    if (mounted) {
+      setState(() {
+        _saving = false;
+        _saved = saved;
+      });
+    }
+  }
+
   static final _board = levelOneBoard;
   GameController _game = GameController(_board);
 
@@ -58,7 +73,7 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
             (route.length > 1 && cell == route[route.length - 2])) &&
         _game.step(cell) != RouteEdit.none) {
       if (_game.complete) {
-        context.read<AppModel>().completeLevelOneFromDemo();
+        _saveSolve();
       }
       setState(() {});
     }
@@ -77,7 +92,11 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
     final theme = context.select((AppModel model) => model.theme);
     final palette = BoardPalette.palettes[theme]!;
     final started = _game.length > 1;
-    final instruction = complete
+    final instruction = complete && !_saved
+        ? (_saving
+              ? 'Saving your progress…'
+              : 'Your progress couldn’t be saved.')
+        : complete
         ? 'Every tile covered!'
         : started
         ? 'Keep dragging to the outlined tile.'
@@ -119,7 +138,9 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                         header: true,
                         child: Text(
                           complete
-                              ? 'Level 1 solved!'
+                              ? (_saved
+                                    ? 'Level 1 solved!'
+                                    : 'Every tile covered')
                               : 'Draw one continuous route',
                           textAlign: TextAlign.center,
                           style: GameText.title(palette),
@@ -151,7 +172,10 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (complete) ...[
+                if (complete && !_saved) ...[
+                  if (!_saving)
+                    GameButton(label: 'Try again', onPressed: _saveSolve),
+                ] else if (complete) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

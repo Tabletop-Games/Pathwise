@@ -336,8 +336,11 @@ class _PathwiseStartupState extends State<PathwiseStartup> {
                         ? GameStatePanel.error(
                             title: 'Pathwise couldn’t open',
                             message: 'Try opening the game again.',
-                            onAction: () =>
-                                setState(() => _startup = widget.initialize()),
+                            onAction: () {
+                              setState(() {
+                                _startup = widget.initialize();
+                              });
+                            },
                           )
                         : Center(
                             child: SizedBox.square(

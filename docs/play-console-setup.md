@@ -7,7 +7,7 @@ This guide covers the configuration that Pathwise needs in Google Play Console, 
 
 The owner does not need to share their password. Everything below is done by inviting or switching to accounts with the permissions listed.
 
-> **Verification note.** Google's documentation site could not be read while this guide was written, so the console menu names below follow the documented concepts and may differ slightly. Check each step against the live console before relying on it. Items marked **Manual** cannot be completed from the repository.
+Console locations can change. Verify publisher declarations in [Prepare your app for review](https://support.google.com/googleplay/android-developer/answer/9859455) and use Google's [billing test procedure](https://developer.android.com/google/play/billing/test) for license testers.
 
 ## 1. What the owner must allow (minimum)
 
@@ -73,7 +73,7 @@ The OAuth client that Play Games sign-in uses is created automatically for the P
 2. The five coin packs are consumable. The five permanent products are one-time, non-consumable products. Use `pathwise_premium_all_access` for Premium and keep retired development products out of the active lineup.
 3. Activate each product and set prices. The app shows the price returned by Play. Do not put prices in the code.
 4. Monetization setup → copy the **licensing public key** into `PATHWISE_PLAY_BILLING_PUBLIC_KEY`. The app uses it to verify purchase signatures on the device.
-5. License testers: Settings → License testing → add the tester accounts. License testers buy with no real charge, and only they can test purchases before release.
+5. License testers: Settings → License testing → add the tester accounts. Select a Google test payment method and confirm the purchase dialog identifies the transaction as a test. Regular internal testers can incur real charges.
 
 Refunds: Google reports refunds and revocations to the app when it starts (the app asks Google which permanent products are owned). Refunds of coin packs are not reconstructed from Google Play, because consumed purchases disappear from its history. See [cloud saves](cloud-saves.md#guarantees-and-their-limits).
 
@@ -82,7 +82,7 @@ Refunds: Google reports refunds and revocations to the app when it starts (the a
 1. Play Console → Test and release → Testing → Internal testing → create a release.
 2. Upload the signed bundle from `docs/release.md`.
 3. Testers → add a list with the Google accounts for sign-in and billing, and share the opt-in link.
-4. Install from Play on each test device (debug installs are not from Play and cannot use Play Games or Play Billing).
+4. Install the internal-track build from Play on each test device using a license-tester account.
 
 ## 7. AdMob (developer)
 
@@ -114,6 +114,8 @@ flutter build appbundle --release \
   --dart-define=PATHWISE_PLAY_BILLING_PUBLIC_KEY=<LICENSE_KEY>
 ```
 
+For the store listing, publish the Pathwise privacy policy at a publicly accessible HTTPS URL and set the identical URL in the external build configuration under `PATHWISE_PRIVACY_POLICY_URL`. Open **Settings → About & support → Privacy policy** in the configured build and verify the page.
+
 ## 9. Verification checklist
 
 Automated tests cover the logic (`flutter test`). These steps need the real console and devices:
@@ -132,7 +134,7 @@ Record any failure with the Play Console page and the device model; do not paste
 ## 10. Remaining manual steps (not automatable in this repository)
 
 - Create and configure the Play Games Services project, enable Saved Games, and add testers (section 3).
-- Create the eight products and the licensing key (section 5).
+- Create the five permanent products and five coin packs and obtain the licensing public key (section 5).
 - Create the internal testing release and tester lists (section 6).
 - Confirm the AdMob settings (section 7).
 - Run the verification checklist on real devices (section 9).

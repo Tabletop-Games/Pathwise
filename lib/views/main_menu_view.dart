@@ -116,8 +116,6 @@ Future<void> _prepareJourney(BuildContext context) async {
 
 Future<void> _openJourney(BuildContext context) async {
   if (ModalRoute.isCurrentOf(context) != true) return;
-  await _prepareJourney(context);
-  if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
   await Navigator.of(
     context,
   ).push<void>(MaterialPageRoute(builder: (_) => const CampaignJourneyView()));

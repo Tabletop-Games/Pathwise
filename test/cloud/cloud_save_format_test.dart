@@ -145,6 +145,11 @@ void main() {
         throwsA(isA<CorruptSave>()),
       );
       expect(
+        () => CloudEnvelope.decode([0x1f, 0x8b, 0x08, 0x00, 0xff]),
+        throwsA(isA<CorruptSave>()),
+        reason: 'malformed compressed cloud data is reported as damaged',
+      );
+      expect(
         () => CloudEnvelope.decode(List.filled(cloudSaveMaxBytes + 1, 32)),
         throwsA(isA<CorruptSave>()),
       );

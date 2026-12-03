@@ -33,7 +33,6 @@ flutter:
     - assets/art/ui/
     - assets/art/biomes/
     - assets/art/journey/
-    - assets/placeholders/
     - assets/audio/
     - assets/catalogue/
   fonts:

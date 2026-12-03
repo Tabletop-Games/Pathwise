@@ -94,9 +94,9 @@ class GameArt extends StatelessWidget {
 
 /// Shows a [SemanticAsset] (or any bundled raster path, such as
 /// `tipAssetPath(tip)`) at a fixed square size. It never shows Flutter's
-/// broken-image glyph: a missing or undecodable file, and any placeholder ID,
-/// renders [fallback] (or nothing). Decorative by default; pass
-/// [semanticLabel] when the image carries meaning on its own.
+/// broken-image glyph: a missing or undecodable file renders [fallback] (or
+/// nothing). Decorative by default; pass [semanticLabel] when the image carries
+/// meaning on its own.
 class SemanticAssetImage extends StatelessWidget {
   const SemanticAssetImage(
     SemanticAsset asset, {
@@ -123,14 +123,12 @@ class SemanticAssetImage extends StatelessWidget {
   final double size;
   final String? semanticLabel;
 
-  /// Shown instead of the image when the asset is a placeholder or fails to
-  /// load. Give it the same footprint as [size] (for example an `Icon`).
+  /// Shown instead of the image when it fails to load. Give it the same
+  /// footprint as [size] (for example an `Icon`).
   final Widget? fallback;
   final BoxFit fit;
 
   String get _path => path ?? _asset!.path;
-
-  bool get _isPlaceholder => _path == transparentPlaceholderPath;
 
   @override
   Widget build(BuildContext context) {
@@ -138,27 +136,22 @@ class SemanticAssetImage extends StatelessWidget {
       dimension: size,
       child: Center(child: fallback),
     );
-    final Widget body;
-    if (_isPlaceholder) {
-      body = empty;
-    } else {
-      final decodePx = (size * MediaQuery.devicePixelRatioOf(context))
-          .round()
-          .clamp(24, 512);
-      body = SizedBox.square(
-        dimension: size,
-        child: Image.asset(
-          _path,
-          width: size,
-          height: size,
-          cacheWidth: decodePx,
-          cacheHeight: decodePx,
-          fit: fit,
-          gaplessPlayback: true,
-          errorBuilder: (_, _, _) => empty,
-        ),
-      );
-    }
+    final decodePx = (size * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(24, 512);
+    final body = SizedBox.square(
+      dimension: size,
+      child: Image.asset(
+        _path,
+        width: size,
+        height: size,
+        cacheWidth: decodePx,
+        cacheHeight: decodePx,
+        fit: fit,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => empty,
+      ),
+    );
     if (semanticLabel == null) return ExcludeSemantics(child: body);
     return Semantics(image: true, label: semanticLabel, child: body);
   }

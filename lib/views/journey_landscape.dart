@@ -1,8 +1,5 @@
 part of 'campaign_journey_view.dart';
 
-BiomeKind _biomeForChapter(int chapter) =>
-    BiomeKind.values[chapter % BiomeKind.values.length];
-
 enum _ChapterTemplate {
   shorelineCove,
   forestClearing,
@@ -345,7 +342,7 @@ class _JourneyWorldPainter extends CustomPainter {
         size.width,
         bottomY + overlap,
       );
-      final sceneBiome = _biomeForChapter(chapter);
+      final sceneBiome = biomeForChapter(chapter);
       final colors = _biomeColors(sceneBiome);
 
       canvas.save();
@@ -451,7 +448,7 @@ class _JourneyWorldPainter extends CustomPainter {
 
     for (var ch = firstChapter; ch <= lastChapter; ch++) {
       final template = _templateForChapter(ch);
-      final biome = _biomeForChapter(ch);
+      final biome = biomeForChapter(ch);
       final colors = _biomeColors(biome);
       for (final span in _crossingSpans(template)) {
         final gStart = ch * _slotsPerChapter + span.startSlot;
@@ -608,7 +605,7 @@ class _JourneyWorldPainter extends CustomPainter {
     );
 
     final centerChapter = ((minSlot + maxSlot) ~/ 2) ~/ _slotsPerChapter;
-    final biome = _biomeForChapter(centerChapter);
+    final biome = biomeForChapter(centerChapter);
     final (active, resting, skirt) = switch (biome) {
       BiomeKind.ocean => (
         const Color(0xffe9d4a6),
@@ -928,7 +925,7 @@ class _JourneyWorldPainter extends CustomPainter {
       if (position == 0 || position > chapterSize) continue;
 
       final template = _templateForChapter(chapter);
-      final biome = _biomeForChapter(chapter);
+      final biome = biomeForChapter(chapter);
       final spans = _crossingSpans(template);
       final nearCrossing = spans.any(
         (span) =>
@@ -944,12 +941,7 @@ class _JourneyWorldPainter extends CustomPainter {
 
       // Large multi-level biome landmarks (unclipped across rows).
       if (position == 5 || position == 17 || position == 22) {
-        final landmarkPath = switch (biome) {
-          BiomeKind.ocean => 'assets/art/journey/iso_ocean_cove.png',
-          BiomeKind.forest => 'assets/art/journey/iso_forest_grove.png',
-          BiomeKind.winter => 'assets/art/journey/iso_winter_glacier.png',
-          BiomeKind.desert => 'assets/art/journey/iso_desert_mesa.png',
-        };
+        final landmarkPath = journeyLandmarkPath(biome);
         drawSprite(landmarkPath, Offset(sideX, centerY), 132);
         continue;
       }

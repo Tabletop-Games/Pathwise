@@ -77,10 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Store'), findsOneWidget);
     expect(find.text('Transaction history'), findsNothing);
-    expect(
-      find.text('Purchases are unavailable on this build.'),
-      findsOneWidget,
-    );
+    expect(find.text('Purchases aren’t available right now.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
   });
@@ -432,7 +429,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('Rank 1 / '), findsOneWidget);
         expect(find.text('Current: +1 coin'), findsOneWidget);
-        expect(find.text('Next: +2 coins'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('research-magnet')),
+            matching: find.text('Next: +2 coins'),
+          ),
+          findsOneWidget,
+        );
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         await tester.pageBack();
@@ -654,7 +657,10 @@ void main() {
       try {
         await tester.pump();
         expect(find.bySemanticsLabel('Level 37, current'), findsOneWidget);
-        expect(find.bySemanticsLabel('Level 38, locked'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Level 38, locked. Clear Level 37 to unlock'),
+          findsOneWidget,
+        );
         expect(
           find.bySemanticsLabel('Level 36, completed, 3 of 3 stars'),
           findsOneWidget,
@@ -734,6 +740,18 @@ void main() {
     final chapterChoice = find.byKey(
       const ValueKey('journey-chapter-choice-$chapter'),
     );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('journey-chapter-choice-4000')),
+      140,
+      scrollable: find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      ),
+    );
     expect(
       tester
           .widget<Semantics>(
@@ -745,10 +763,14 @@ void main() {
     );
     await tester.scrollUntilVisible(
       chapterChoice.hitTestable(),
-      140,
+      -140,
       scrollable: find.descendant(
         of: find.byType(BottomSheet),
-        matching: find.byType(Scrollable),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
       ),
     );
     await tester.tap(chapterChoice.hitTestable());
@@ -763,7 +785,8 @@ void main() {
     expect(find.textContaining('Enter a level from 1 to '), findsOneWidget);
     await tester.enterText(find.byType(TextField), '1000');
     await tester.pump();
-    await tester.tap(go);
+    await tester.ensureVisible(go);
+    await tester.tap(go.hitTestable());
     await tester.pumpAndSettle();
     expect(_journeyLevel(1000), findsOneWidget);
 
@@ -778,7 +801,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '$level');
       await tester.pump();
-      await tester.tap(go);
+      await tester.ensureVisible(go);
+      await tester.tap(go.hitTestable());
       await tester.pumpAndSettle();
       expect(_journeyLevel(level), findsOneWidget);
     }
@@ -1038,7 +1062,7 @@ void main() {
       expect(calendarDay('2026-11-24, Upcoming'), findsNothing);
       expect(find.text('1-day streak'), findsOneWidget);
       expect(find.text('Streak started!'), findsOneWidget);
-      expect(find.textContaining('Best ·'), findsOneWidget);
+      expect(find.text('Personal best'), findsOneWidget);
       expect(find.text('Daily · +10 coins'), findsOneWidget);
       await tester.tap(find.text('Replay'));
       await tester.pumpAndSettle();
@@ -1092,8 +1116,9 @@ void main() {
       await tester.ensureVisible(find.text('Time Attack'));
       await tester.tap(find.text('Time Attack'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('1 min'));
-      await tester.tap(find.text('Play'));
+      await tester.tap(find.text('1 minute'));
+      await tester.pump();
+      await tester.tap(find.text('Start 1-minute challenge'));
       await tester.pumpAndSettle();
       expect(find.text('1:00'), findsOneWidget);
       expect(find.text('Score '), findsOneWidget);

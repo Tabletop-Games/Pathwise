@@ -14,7 +14,7 @@ import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';
 
-/// Mechanic emblem with a vector fallback while the art is a placeholder.
+/// Mechanic emblem with a vector fallback if asset loading fails.
 class MechanicEmblem extends StatelessWidget {
   const MechanicEmblem(this.mechanic, {this.size = 32, super.key});
   final MechanicTutorial mechanic;

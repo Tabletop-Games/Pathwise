@@ -67,6 +67,44 @@ void main() {
     model.dispose();
   });
 
+  testWidgets('saved ad reward counts up and floats the credited amount', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            actions: [
+              BalanceChip(
+                coins: 20,
+                rewardAnimationFrom: 5,
+                rewardAmount: 15,
+                rewardAnimationId: 1,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('+15'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 450));
+    final balanceText = find.descendant(
+      of: find.byType(BalanceChip),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Text && RegExp(r'^\d+$').hasMatch(widget.data ?? ''),
+      ),
+    );
+    final visibleBalance = int.parse(tester.widget<Text>(balanceText).data!);
+    expect(visibleBalance, greaterThan(5));
+    expect(visibleBalance, lessThan(20));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('20'), findsOneWidget);
+    expect(find.text('+15'), findsOneWidget);
+  });
+
   testWidgets('theme and tip directories share collection progress in footer', (
     tester,
   ) async {

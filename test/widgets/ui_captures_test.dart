@@ -105,12 +105,22 @@ AppModel _model(PathwiseTheme theme, {int discoveryClears = 0}) => AppModel(
 Future<void> _snap(WidgetTester tester, GlobalKey key, String name) async {
   final dir = _captureDir;
   if (dir == null) return;
+  // Wait for the exact providers in the mounted screen, including ResizeImage.
+  // Image decoding runs outside the widget test's simulated clock.
+  final images = find.byType(Image).evaluate().toList();
+  await tester.runAsync(
+    () => Future.wait([
+      for (final element in images)
+        precacheImage((element.widget as Image).image, element),
+    ]),
+  );
+  await tester.pump();
   final boundary =
       key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
     final image = await boundary.toImage();
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('$dir/$name.webp')
+    File('$dir/$name.png')
       ..createSync(recursive: true)
       ..writeAsBytesSync(data!.buffer.asUint8List());
     image.dispose();
@@ -330,7 +340,7 @@ Future<void> _screens(
     await reducedModel.open(const PuzzleId.level(1));
     complete(reducedModel);
     await shot('multiplier-reduced-motion');
-    expect(find.textContaining('3× bonus'), findsOneWidget);
+    expect(find.textContaining('3× your coins'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await reducedModel.flush();
     reducedModel.dispose();
@@ -390,9 +400,9 @@ Future<void> _screens(
     }
 
     await jump('23');
-    expect(find.text('Treasure ready'), findsOneWidget);
+    expect(find.text('Treasure ready · tap to open'), findsOneWidget);
     await shot('journey-ready-chest');
-    await tester.tap(find.text('Treasure ready'));
+    await tester.tap(find.text('Treasure ready · tap to open'));
     await shot('chapter-treasure');
     await tester.tap(find.text('Claim treasure'));
     await tester.pump(const Duration(milliseconds: 350));
@@ -403,7 +413,7 @@ Future<void> _screens(
     await shot('journey-claimed-chest');
     await jump('48');
     await shot('journey-locked-chest');
-    expect(find.text('0 / 25 puzzles'), findsOneWidget);
+    expect(find.text('Locked · 0 / 25 cleared'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
   }

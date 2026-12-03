@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../model/app_themes.dart';
+import '../model/game_state.dart' show dayKey;
 import 'art/game_assets.dart';
 import 'game_art.dart';
 import 'game_ui.dart';
@@ -456,6 +458,8 @@ class StatItem {
     this.asset,
     this.icon,
     this.highlight = false,
+    this.rewardDelta = 0,
+    this.rewardAnimationId = 0,
   });
 
   final String value;
@@ -465,6 +469,8 @@ class StatItem {
 
   /// Marks a new best or other notable value with the route colour.
   final bool highlight;
+  final int rewardDelta;
+  final int rewardAnimationId;
 }
 
 /// One compact horizontal card holding two to four related values separated
@@ -534,15 +540,24 @@ class _StatGroupItem extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  item.value,
-                  maxLines: 1,
-                  style: GameText.numeric(
-                    GameText.heading(p).copyWith(
-                      color: item.highlight ? p.route : p.ink,
-                      fontWeight: FontWeight.w800,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.value,
+                      maxLines: 1,
+                      style: GameText.numeric(
+                        GameText.heading(p).copyWith(
+                          color: item.highlight ? p.route : p.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (item.rewardDelta > 0) ...[
+                      const SizedBox(width: GameTokens.space2xs),
+                      _AnimatedRewardDelta(item: item, palette: p),
+                    ],
+                  ],
                 ),
               ),
               Text(
@@ -557,6 +572,61 @@ class _StatGroupItem extends StatelessWidget {
       ],
     );
   }
+}
+
+class _AnimatedRewardDelta extends StatelessWidget {
+  const _AnimatedRewardDelta({required this.item, required this.palette});
+
+  final StatItem item;
+  final BoardPalette palette;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    key: ValueKey('stat-reward-${item.rewardAnimationId}'),
+    tween: Tween(begin: 0, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 1600),
+    curve: Curves.linear,
+    builder: (context, progress, child) => Opacity(
+      opacity: MediaQuery.disableAnimationsOf(context)
+          ? 1
+          : (1 - ((progress - .8) / .2).clamp(0, 1)),
+      child: Transform.translate(
+        offset: Offset(0, -8 * progress),
+        child: Transform.scale(
+          scale: .78 + .22 * Curves.easeOutBack.transform(progress),
+          child: child,
+        ),
+      ),
+    ),
+    child: Semantics(
+      liveRegion: true,
+      label: '+${item.rewardDelta} bonus coins',
+      child: ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.route,
+            borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: GameTokens.spaceXs,
+              vertical: 2,
+            ),
+            child: Text(
+              '+${item.rewardDelta}',
+              style: GameText.numeric(
+                GameText.caption(
+                  palette,
+                ).copyWith(color: palette.onRoute, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -922,13 +992,15 @@ class WeeklyCalendarCell extends StatelessWidget {
   const WeeklyCalendarCell({
     required this.weekday,
     required this.state,
-    this.dayNumber,
+    required this.date,
+    required this.isToday,
     super.key,
   });
 
   final String weekday;
   final WeeklyCellState state;
-  final int? dayNumber;
+  final DateTime date;
+  final bool isToday;
 
   @override
   Widget build(BuildContext context) {
@@ -942,19 +1014,19 @@ class WeeklyCalendarCell extends StatelessWidget {
       WeeklyCellState.upcoming => (Colors.transparent, p.mutedInk, p.cardEdge),
     };
     final status = switch (state) {
-      WeeklyCellState.done => 'played',
+      WeeklyCellState.done => 'Completed',
       WeeklyCellState.frozen => 'saved by a freeze',
       WeeklyCellState.recovered => 'recovered, does not add a streak day',
-      WeeklyCellState.today => 'today',
-      WeeklyCellState.missed => 'missed',
-      WeeklyCellState.upcoming => 'upcoming',
+      WeeklyCellState.today => 'No completion recorded',
+      WeeklyCellState.missed => 'No completion recorded',
+      WeeklyCellState.upcoming => 'Upcoming',
     };
     final Widget mark = switch (state) {
       WeeklyCellState.done => Stack(
         alignment: Alignment.center,
         children: [
           Text(
-            dayNumber == null ? '' : '$dayNumber',
+            '${date.day}',
             style: GameText.numeric(
               TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
             ),
@@ -976,14 +1048,14 @@ class WeeklyCalendarCell extends StatelessWidget {
         color: ink,
       ),
       _ => Text(
-        dayNumber == null ? '' : '$dayNumber',
+        '${date.day}',
         style: GameText.numeric(
           TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
         ),
       ),
     };
     return Semantics(
-      label: '$weekday, $status',
+      label: '${dayKey(date)}, ${isToday ? 'today, ' : ''}$status',
       excludeSemantics: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,

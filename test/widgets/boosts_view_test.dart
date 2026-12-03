@@ -169,6 +169,10 @@ void main() {
       expect(_active(Boost.doubleTen), findsNothing);
 
       await _tapVisible(tester, _action(quickCharge, 'Activate'));
+      expect(
+        model.progression.remaining(Boost.doubleTen, model.progressionTime),
+        greaterThan(0),
+      );
       expect(_active(Boost.doubleTen), findsOneWidget);
       expect(
         find.descendant(
@@ -231,7 +235,7 @@ void main() {
       await _openBoosts(tester, model, ads);
       final quick = _listing(Boost.doubleTen);
       final power = _listing(Boost.tripleFifteen);
-      await tester.scrollUntilVisible(power.hitTestable(), 140);
+      await tester.scrollUntilVisible(power, 140);
       expect(
         find.descendant(
           of: power,
@@ -265,10 +269,7 @@ void main() {
       for (var video = 0; video < 4; video++) {
         await _tapVisible(tester, watch(quick));
       }
-      await tester.scrollUntilVisible(
-        _listing(Boost.doubleTen).hitTestable(),
-        -140,
-      );
+      await tester.scrollUntilVisible(_listing(Boost.doubleTen), -140);
       expect(
         find.descendant(
           of: _listing(Boost.doubleTen),

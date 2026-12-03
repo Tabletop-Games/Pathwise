@@ -45,7 +45,6 @@ const progressKeys = <String>{
   'preferences',
   'economyActivity',
   'lastAutomaticAd',
-  'billingProfile',
   'progressionBoot',
   'attack',
 };
@@ -160,7 +159,9 @@ final class CloudEnvelope {
       } else {
         decoded = jsonDecode(utf8.decode(bytes));
       }
-    } on FormatException {
+    } on CorruptSave {
+      rethrow;
+    } on Object {
       throw const CorruptSave('not JSON');
     }
     if (decoded is! Map ||

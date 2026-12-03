@@ -216,11 +216,6 @@ class AppModel extends ChangeNotifier
     final savedTip = PathTip.fromId(snapshot['equippedTip']);
     if (savedTip != null && ownsTip(savedTip)) _equippedTip = savedTip;
     if (!ownsTheme(_prefs.theme)) _prefs.theme = PathwiseTheme.field;
-    final savedSecret = snapshot['billingProfile'];
-    if (savedSecret is String &&
-        RegExp(r'^[a-f0-9]{64}$').hasMatch(savedSecret)) {
-      _billingProfile = savedSecret;
-    }
     final savedTime = snapshot['playMilliseconds'];
     _playMilliseconds = savedTime is int && savedTime >= 0
         ? savedTime
@@ -609,6 +604,7 @@ class AppModel extends ChangeNotifier
   }
 
   Future<bool> claimVerifiedCrate(Crate crate, String receipt) async {
+    if (_campaignWrite case final pending?) await pending;
     if (!onlineReady) return false;
     final walletSnap = _wallet.snapshot();
     if (_disposed ||
@@ -960,7 +956,6 @@ class AppModel extends ChangeNotifier
   Set<String> get ownedProducts => Set.unmodifiable(_permanent);
   bool get adFree => capabilities.contains(Capability.removeBannerAndExitAds);
   bool get premium => _permanent.contains(premiumProduct);
-  String? _billingProfile;
   int _highestUnlocked = 1;
   int _levelsSolved = 0;
   int _longestStreak = 0;
@@ -1296,6 +1291,134 @@ class AppModel extends ChangeNotifier
   bool loading = false;
   String? loadError;
   bool storageError = false;
+  bool _completionSaved = true;
+  bool _completionSaving = false;
+
+  /// Completion rewards and navigation are available only after the complete
+  /// result snapshot has reached local storage.
+  bool get completionSaved => _completionSaved;
+
+  bool get completionSaving => _completionSaving;
+
+  Future<bool>? _completionWrite;
+  Future<bool>? _campaignWrite;
+
+  Future<bool> _persistCampaign(void Function() rollback) {
+    final write = _writeSnapshot().then((saved) {
+      if (!saved) rollback();
+      _campaignWrite = null;
+      return saved;
+    });
+    _campaignWrite = write;
+    return write;
+  }
+
+  Future<bool> retryCompletionSave() {
+    if (_disposed || !complete || _completionSaved || _completionSaving) {
+      return Future.value(false);
+    }
+    if (activeId?.mode == PlayMode.levels) {
+      _edited();
+      return _completionWrite!;
+    }
+    return _saveCompletion();
+  }
+
+  Future<bool> _saveCompletion({void Function()? rollback}) async {
+    final request = _request;
+    _completionSaved = false;
+    _completionSaving = true;
+    final pending = rollback == null ? flush() : _persistCampaign(rollback);
+    notifyListeners();
+    final saved = await pending;
+    if (_disposed || request != _request) return saved;
+    _completionSaving = false;
+    _completionSaved = saved;
+    if (activeId?.mode == PlayMode.daily && activeId?.checkpoint == null) {
+      dailyRewardsSaved = saved;
+    }
+    if (saved) feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
+    notifyListeners();
+    return saved;
+  }
+
+  /// Capture just the affected level and completion counters. A large
+  /// campaign never copies its entire results history to settle one clear.
+  void Function() _campaignRollback(PuzzleId id) {
+    final wallet = _wallet.snapshot();
+    final result = _results[id.key];
+    final stars = _levelStars[id.key];
+    final attempt = _attempts[id.key];
+    final chapter = chapterFor(id.level);
+    final hadChest = _chapterChests.contains(chapter);
+    final beforeHighestUnlocked = _highestUnlocked;
+    final beforeLevelsSolved = _levelsSolved;
+    final beforeCampaignStars = _campaignStars;
+    final beforeZeroStarClears = _zeroStarClears;
+    final beforeOneStarClears = _oneStarClears;
+    final beforeTwoStarClears = _twoStarClears;
+    final beforeThreeStarClears = _threeStarClears;
+    final beforeJourneyClears = _journeyClears;
+    final beforePrecision = _achievements.precision;
+    final beforeUpcomingDiscoveryItem = _upcomingDiscoveryItem;
+    final beforeLatestDiscovery = latestDiscovery;
+    final beforeLatestDiscoveryClaimed = latestDiscoveryClaimed;
+    final beforeDiscoveryStartPercent = discoveryStartPercent;
+    final beforeChapterCompletedThisVisit = chapterCompletedThisVisit;
+    final beforeFirstCampaignClear = firstCampaignClear;
+    final beforeNewBest = newBest;
+    final beforeCompletedThisVisit = completedThisVisit;
+    final beforeLastReward = lastReward;
+    final beforeCompletionCoins = completionCoins;
+    final beforeEarnedStarCoins = earnedStarCoins;
+    final beforeAttemptStars = attemptStars;
+    final beforePreviousAttemptBestStars = previousAttemptBestStars;
+    final beforeAchievementRevision = achievementRevision;
+    final beforeRecentAchievements = recentAchievements;
+    final activity = List.of(_prefs.notifications.activityTimestamps);
+    return () {
+      _wallet.restore(wallet);
+      if (result == null) {
+        _results.remove(id.key);
+      } else {
+        _results[id.key] = result;
+      }
+      if (stars == null) {
+        _levelStars.remove(id.key);
+      } else {
+        _levelStars[id.key] = stars;
+      }
+      if (attempt != null) _attempts[id.key] = attempt;
+      if (!hadChest) _chapterChests.remove(chapter);
+      _highestUnlocked = beforeHighestUnlocked;
+      _levelsSolved = beforeLevelsSolved;
+      _campaignStars = beforeCampaignStars;
+      _zeroStarClears = beforeZeroStarClears;
+      _oneStarClears = beforeOneStarClears;
+      _twoStarClears = beforeTwoStarClears;
+      _threeStarClears = beforeThreeStarClears;
+      _journeyClears = beforeJourneyClears;
+      _achievements.precision = beforePrecision;
+      _upcomingDiscoveryItem = beforeUpcomingDiscoveryItem;
+      latestDiscovery = beforeLatestDiscovery;
+      latestDiscoveryClaimed = beforeLatestDiscoveryClaimed;
+      discoveryStartPercent = beforeDiscoveryStartPercent;
+      chapterCompletedThisVisit = beforeChapterCompletedThisVisit;
+      firstCampaignClear = beforeFirstCampaignClear;
+      newBest = beforeNewBest;
+      completedThisVisit = beforeCompletedThisVisit;
+      lastReward = beforeLastReward;
+      completionCoins = beforeCompletionCoins;
+      earnedStarCoins = beforeEarnedStarCoins;
+      attemptStars = beforeAttemptStars;
+      previousAttemptBestStars = beforePreviousAttemptBestStars;
+      achievementRevision = beforeAchievementRevision;
+      recentAchievements = beforeRecentAchievements;
+      _prefs.notifications.activityTimestamps
+        ..clear()
+        ..addAll(activity);
+    };
+  }
 
   static Map<String, dynamic> _map(Object? value) =>
       value is Map<String, dynamic> ? value : {};
@@ -1777,16 +1900,6 @@ class AppModel extends ChangeNotifier
     return true;
   }
 
-  Future<String?> billingProfile() async {
-    if (_disposed) return null;
-    final random = Random.secure();
-    _billingProfile ??= List.generate(
-      32,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
-    return await flush() ? _billingProfile : null;
-  }
-
   /// Applies a verified Google Play product by ID through
   /// [applyVerifiedPurchase]. The only place that maps a product to its grant.
   Future<bool> applyVerifiedProduct(String grant, String product) =>
@@ -1809,6 +1922,7 @@ class AppModel extends ChangeNotifier
     bool pathTips = false,
     bool cosmetics = false,
   }) async {
+    if (_campaignWrite case final pending?) await pending;
     if (_disposed ||
         storageError ||
         (coins <= 0 &&
@@ -1994,6 +2108,8 @@ class AppModel extends ChangeNotifier
     _watch.reset();
     _accountedMilliseconds = 0;
     lastReward = 0;
+    _completionSaved = true;
+    _completionSaving = false;
     completionCoins = 0;
     attemptStars = 0;
     previousAttemptBestStars = 0;
@@ -2266,11 +2382,12 @@ class AppModel extends ChangeNotifier
           ),
         );
         _attempts.remove(id.key);
-        feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
-        unawaited(flush());
-        notifyListeners();
+        unawaited(_saveCompletion());
         return;
       }
+      final rollback = id.mode == PlayMode.levels
+          ? _campaignRollback(id)
+          : null;
       final previousAchievements = achievementCounters;
       final recoveringMissedDay =
           id.mode == PlayMode.daily &&
@@ -2436,18 +2553,8 @@ class AppModel extends ChangeNotifier
       if (!recoveringMissedDay) _celebrateAchievements(previousAchievements);
       _attempts.remove(id.key);
       _prefs.notifications.recordActivity(_wallClock().millisecondsSinceEpoch);
-      feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
-      final saved = flush();
-      if (id.mode == PlayMode.daily) {
-        unawaited(
-          saved.then((ok) {
-            if (_disposed || activeId != id || dailyRunMilliseconds != time)
-              return;
-            dailyRewardsSaved = ok;
-            notifyListeners();
-          }),
-        );
-      }
+      _completionWrite = _saveCompletion(rollback: rollback);
+      return;
     } else if (!fromHint) {
       _emitMoveFeedback(
         edit: edit,
@@ -2501,9 +2608,13 @@ class AppModel extends ChangeNotifier
     }
   }
 
-  Future<void> completeLevelOneFromDemo() async {
+  Future<bool> completeLevelOneFromDemo() async {
     final id = const PuzzleId.level(1);
-    if (result(id) != null) return;
+    if (_campaignWrite case final pending?) {
+      if (!await pending) return false;
+    }
+    if (result(id) != null) return true;
+    final rollback = _campaignRollback(id);
     final previousAchievements = achievementCounters;
     final coinsBefore = coinBalance;
     _results[id.key] = (milliseconds: 15000, hints: 0, unassisted: true);
@@ -2530,9 +2641,13 @@ class AppModel extends ChangeNotifier
     lastReward = coinBalance - coinsBefore;
     _celebrateAchievements(previousAchievements);
     _attempts.remove(id.key);
-    feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
-    notifyListeners();
-    await flush();
+    final saved = await _persistCampaign(rollback);
+    if (!_disposed) {
+      if (saved)
+        feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
+      notifyListeners();
+    }
+    return saved;
   }
 
   void close() {
@@ -2657,6 +2772,15 @@ class AppModel extends ChangeNotifier
   }
 
   Future<bool> flush() {
+    // Lifecycle or cloud checkpoints must take their snapshot after any
+    // failed campaign transaction has rolled back.
+    if (_campaignWrite case final pending?) {
+      return pending.then((_) => flush());
+    }
+    return _writeSnapshot();
+  }
+
+  Future<bool> _writeSnapshot() {
     _unsavedCrateTime = 0;
     _playMilliseconds += max(
       0,
@@ -2770,7 +2894,6 @@ class AppModel extends ChangeNotifier
     'ownedThemes': [for (final theme in _owned) theme.name],
     'ownedTips': [for (final tip in _ownedTips) tip.name],
     'equippedTip': _equippedTip.name,
-    'billingProfile': _billingProfile,
     'playMilliseconds': _playMilliseconds,
     'highestUnlocked': _highestUnlocked,
     'attempts': _attempts,

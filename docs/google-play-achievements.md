@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Android bridge uses Play Games Services v2 with optional sign-in, native achievement and leaderboard views, and 80 achievements, with incremental progress where supported. Eligibility is recorded in the local save and synchronized when Play Games is available. Native leaderboards open as read-only views when configured. There is no score submission or ranking.
+The Android bridge uses Play Games Services v2 with optional sign-in, native achievement and leaderboard views, and 80 achievements, with incremental progress where supported. Eligibility is recorded in the local save and synchronized when Play Games is available. Players can submit eligible Time Attack scores to the configured [leaderboards](play-games.md).
 
 ## Publisher configuration
 
@@ -18,7 +18,7 @@ jq --arg ids "$(jq -c . /secure/pathwise-achievement-ids.json)" \
   mv /secure/pathwise-production.next.json /secure/pathwise-production.json
 ```
 
-4. In **Play Games Services → Setup and management → Testers**, add the Google accounts or enable the app's internal test track. Use the corresponding tester account in Play Games on a Play-certified phone. Install the matching signed build. The Android credential suffices for basic achievements. Online account linking uses the separate server OAuth configuration described in [setup.md](development.md).
+4. In **Play Games Services → Setup and management → Testers**, add the Google accounts or enable the app's internal test track. Use the corresponding tester account in Play Games on a Play-certified phone. Install the matching signed build. The Android credential suffices for basic achievements.
 5. Open **Settings → Google Play Achievements → Open Google Play Achievements**. Complete sign-in if prompted. With a fresh save and test account, solve Level 1 and confirm First Steps in Google's native activity. Complete more fresh boards and confirm Getting Started tracks their number. Complete an unplayed board offline, restart offline, verify the local or pending status, reconnect, and verify the remote step count increases exactly once. Verify an unfinished Hidden achievement does not expose its description. Switch the game's account in Play Games settings, return to Pathwise, and verify status for the previous account disappears. On a second device using the same test account, confirm the unlock appears without adding coins. The catalog lists the eligibility to exercise each definition.
 6. Publish the Play Games Services configuration after internal testing. Publishing this configuration and rolling out the Android listing are separate Play Console actions.
 

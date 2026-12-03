@@ -44,7 +44,7 @@ void main() {
   );
 
   testWidgets(
-    'Journey AppBar title is tappable and Upgrades has no nested tabs',
+    'Journey exposes level navigation and Upgrades has no nested tabs',
     (tester) async {
       final model = AppModel(storage: MemoryStorage(), snapshot: {});
       final ads = AdService();
@@ -64,7 +64,11 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.bySemanticsLabel('Journey, jump to level 1'), findsOneWidget);
+      await tester.tap(find.byTooltip('Jump to level number'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
 
       await tester.pumpWidget(
         MultiProvider(
@@ -77,11 +81,14 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(GameSegmented<dynamic>), findsNothing);
+      expect(
+        find.byWidgetPredicate((widget) => widget is GameSegmented),
+        findsOneWidget,
+      );
       expect(find.text('Research'), findsOneWidget);
       expect(find.text('Boosts'), findsOneWidget);
       // All 3 research branches appear as scrolling sections without nested tabs.
-      expect(find.text('Research Lab'), findsOneWidget);
+      expect(find.text('Coin earnings'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       model.dispose();

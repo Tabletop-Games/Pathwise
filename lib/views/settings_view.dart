@@ -26,6 +26,9 @@ import 'share_view.dart';
 
 /// Shown in Settings. Keep in step with `pubspec.yaml`.
 const _appVersion = '1.0.0';
+final _privacyPolicy = Uri.tryParse(
+  const String.fromEnvironment('PATHWISE_PRIVACY_POLICY_URL'),
+);
 
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
@@ -151,6 +154,28 @@ class SettingsView extends StatelessWidget {
                     ),
                   ]),
                   section('About & support', [
+                    if (_privacyPolicy case final uri?
+                        when uri.scheme == 'https' &&
+                            uri.host.isNotEmpty &&
+                            uri.userInfo.isEmpty)
+                      ListTile(
+                        leading: const Icon(Icons.policy_outlined),
+                        title: const Text('Privacy policy'),
+                        trailing: const Icon(Icons.open_in_new),
+                        onTap: () async {
+                          final opened = await const ShareDestinationService()
+                              .openWebPage(uri);
+                          if (!opened && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Couldn’t open the privacy policy.',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
                     if (ads.canManagePrivacy)
                       ListTile(
                         leading: const Icon(Icons.privacy_tip_outlined),

@@ -73,7 +73,8 @@ class StreakView extends StatelessWidget {
                             Expanded(
                               child: WeeklyCalendarCell(
                                 weekday: _weekdays[day.date.weekday - 1],
-                                dayNumber: day.date.day,
+                                date: day.date,
+                                isToday: day.date == week.last.date,
                                 state: switch (day.kind) {
                                   StreakDayKind.played => WeeklyCellState.done,
                                   StreakDayKind.protected =>
