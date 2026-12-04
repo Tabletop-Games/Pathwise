@@ -175,7 +175,7 @@ class GameButton extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
           )
         else if (variant == GameButtonVariant.rewarded)
-          const SemanticAssetImage(SemanticAsset.videoReward, size: 22)
+          Icon(Icons.ondemand_video_rounded, size: 22, color: ink)
         else if (icon != null)
           Icon(icon, size: 20, color: ink),
         if (label.isNotEmpty &&
@@ -657,11 +657,7 @@ class AchievementBanner extends StatelessWidget {
       padding: const EdgeInsets.all(GameTokens.spaceSm),
       child: Row(
         children: [
-          SemanticAssetImage(
-            asset,
-            size: 44,
-            fallback: Icon(Icons.emoji_events_rounded, color: p.route),
-          ),
+          SemanticAssetImage(asset, size: 44),
           const SizedBox(width: GameTokens.spaceSm),
           Expanded(
             child: Column(
@@ -1206,15 +1202,7 @@ class GameStatePanel extends StatelessWidget {
       _PanelKind.empty =>
         asset == null
             ? Icon(Icons.inbox_rounded, size: 48, color: p.mutedInk)
-            : SemanticAssetImage(
-                asset!,
-                size: 72,
-                fallback: Icon(
-                  Icons.inbox_rounded,
-                  size: 48,
-                  color: p.mutedInk,
-                ),
-              ),
+            : SemanticAssetImage(asset!, size: 72),
     };
     return Center(
       child: Padding(

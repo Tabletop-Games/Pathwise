@@ -778,16 +778,6 @@ class _AchievementRow extends StatelessWidget {
     final claimable = ready && !claimed;
     final justClaimed = ready && claimed;
     final asset = semanticAssetForNativeAchievement(item);
-    final mastery = switch (asset) {
-      SemanticAsset.achievementCampaignMastery ||
-      SemanticAsset.achievementStarTier2 ||
-      SemanticAsset.achievementStarTier3 ||
-      SemanticAsset.achievementDailyDevotion ||
-      SemanticAsset.achievementDailyLegacy ||
-      SemanticAsset.achievementTimeAttackTier2 ||
-      SemanticAsset.achievementTimeAttackTier3 => true,
-      _ => false,
-    };
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : _swap;
@@ -847,50 +837,7 @@ class _AchievementRow extends StatelessWidget {
               children: [
                 Opacity(
                   opacity: earned ? 1 : .6,
-                  child: SemanticAssetImage(
-                    asset,
-                    size: 44,
-                    fallback: Icon(
-                      mastery
-                          ? switch (item.metric) {
-                              AchievementMetric.solves =>
-                                Icons.landscape_rounded,
-                              AchievementMetric.daily =>
-                                asset == SemanticAsset.achievementDailyLegacy
-                                    ? Icons.workspace_premium_rounded
-                                    : Icons.calendar_month_rounded,
-                              AchievementMetric.attackScore =>
-                                Icons.speed_rounded,
-                              _ =>
-                                asset == SemanticAsset.achievementStarTier3
-                                    ? Icons.auto_awesome_rounded
-                                    : Icons.stars_rounded,
-                            }
-                          : switch (item.metric) {
-                              AchievementMetric.solves =>
-                                Icons.explore_outlined,
-                              AchievementMetric.threeStar => Icons.star_rounded,
-                              AchievementMetric.hintFree =>
-                                Icons.lightbulb_outline,
-                              AchievementMetric.precision =>
-                                Icons.gps_fixed_rounded,
-                              AchievementMetric.daily =>
-                                Icons.event_available_rounded,
-                              AchievementMetric.attackFinished ||
-                              AchievementMetric.attackScore =>
-                                Icons.timer_outlined,
-                              AchievementMetric.research =>
-                                Icons.science_outlined,
-                              AchievementMetric.themes =>
-                                Icons.palette_outlined,
-                              AchievementMetric.tips => Icons.route_outlined,
-                              AchievementMetric.crates =>
-                                Icons.inventory_2_outlined,
-                            },
-                      size: 28,
-                      color: p.route,
-                    ),
-                  ),
+                  child: SemanticAssetImage(asset, size: 44),
                 ),
                 const SizedBox(width: GameTokens.spaceSm),
                 Expanded(

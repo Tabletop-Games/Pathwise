@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../cloud/cloud_save_format.dart';
 import '../cloud/cloud_sync_service.dart';
-import '../ui/art/control_art.dart';
+import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
@@ -83,7 +83,7 @@ class CloudSaveSection extends StatelessWidget {
       };
       return ListTile(
         key: const ValueKey('cloud-save-entry'),
-        leading: const PathIcon(ControlGlyph.cloud),
+        leading: const Icon(Icons.cloud_outlined),
         title: const Text('Cloud save'),
         subtitle: Text(status),
         trailing: const Icon(Icons.chevron_right),
@@ -97,7 +97,7 @@ class CloudSaveSection extends StatelessWidget {
         key: const ValueKey('cloud-save-status'),
         leading: IconTheme(
           data: IconThemeData(color: p.route),
-          child: const PathIcon(ControlGlyph.cloud),
+          child: const Icon(Icons.cloud_outlined),
         ),
         subtitle: Text(
           cloud.signedIn
@@ -353,19 +353,25 @@ class _ConflictDialogState extends State<_ConflictDialog> {
             runSpacing: 6,
             children: [
               InfoChip(
-                icon: GameArt(ArtKind.coin, size: 16),
+                icon: SemanticAssetImage(SemanticAsset.coin, size: 16),
                 label: '${summary.coins}',
               ),
               InfoChip(
-                icon: GameArt(ArtKind.hint, size: 16),
+                icon: SemanticAssetImage(SemanticAsset.hint, size: 16),
                 label: '${summary.hints}',
               ),
               InfoChip(
-                icon: GameArt(ArtKind.levels, size: 16),
+                icon: SemanticAssetImage(
+                  SemanticAsset.journeyCompass,
+                  size: 16,
+                ),
                 label: '${summary.levelsSolved} solved',
               ),
               InfoChip(
-                icon: GameArt(ArtKind.trophy, size: 16),
+                icon: SemanticAssetImage(
+                  SemanticAsset.achievementTrophy,
+                  size: 16,
+                ),
                 label: 'Level ${summary.highestLevel}',
               ),
             ],

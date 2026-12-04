@@ -484,23 +484,7 @@ class _WheelHubMedallion extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.all(7.5),
-              child: SemanticAssetImage(
-                SemanticAsset.fortuneWheel,
-                size: 36,
-                fallback: Center(
-                  child: Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        center: const Alignment(-0.3, -0.3),
-                        colors: [brassLight, palette.accent],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              child: SemanticAssetImage(SemanticAsset.fortuneWheel, size: 36),
             ),
           ],
         ),

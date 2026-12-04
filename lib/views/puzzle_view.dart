@@ -19,7 +19,6 @@ import '../model/game_state.dart';
 import '../model/journey.dart';
 import '../model/play_streak.dart';
 import '../model/user_preferences.dart';
-import '../ui/art/control_art.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
@@ -301,14 +300,14 @@ class PuzzleView extends StatelessWidget {
                                 runSpacing: GameTokens.space2xs,
                                 children: [
                                   _ControlButton(
-                                    icon: ControlGlyph.undo,
+                                    icon: Icons.undo_rounded,
                                     label: 'Undo',
                                     onPressed: model.canUndo
                                         ? model.undo
                                         : null,
                                   ),
                                   _ControlButton(
-                                    icon: ControlGlyph.clear,
+                                    icon: Icons.refresh_rounded,
                                     label: 'Clear',
                                     onPressed: model.canClear
                                         ? model.clear
@@ -541,7 +540,7 @@ Future<void> _confirmPuzzleRestart(BuildContext context, AppModel model) async {
   final accepted = await showGameDialog<bool>(
     context,
     builder: (dialog) => GameDialog(
-      art: GameArt(ArtKind.levels, size: 56),
+      art: SemanticAssetImage(SemanticAsset.journeyCompass, size: 56),
       title: 'Restart puzzle?',
       body: 'This clears your route. Your hint balance stays the same.',
       actions: [
@@ -570,7 +569,7 @@ Future<void> _confirmAttackAction(
   final accepted = await showGameDialog<bool>(
     context,
     builder: (dialog) => GameDialog(
-      art: GameArt(ArtKind.timer, size: 56),
+      art: SemanticAssetImage(SemanticAsset.timeAttack, size: 56),
       title: restart ? 'Restart Time Attack?' : 'Stop Time Attack?',
       body: 'This run’s score and rewards will be discarded.',
       actions: [
@@ -1310,11 +1309,7 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
             ? ads.message ?? 'No hint was added. You can try again.'
             : null;
         return GameDialog(
-          art: const SemanticAssetImage(
-            SemanticAsset.hint,
-            size: 64,
-            fallback: Icon(Icons.lightbulb_outline_rounded, size: 48),
-          ),
+          art: const SemanticAssetImage(SemanticAsset.hint, size: 64),
           title: 'Get a hint',
           body:
               'You have ${model.hintsRemaining} '
@@ -1432,7 +1427,7 @@ class _HintAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = !model.complete && !model.storageError;
     return _ControlButton(
-      icon: ControlGlyph.hint,
+      icon: Icons.lightbulb_outline_rounded,
       label: 'Hint · ${model.hintsRemaining} left',
       onPressed: enabled
           ? () {
@@ -1459,7 +1454,7 @@ class _ControlButton extends StatelessWidget {
     this.primary = false,
   });
 
-  final ControlGlyph icon;
+  final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final bool primary;
@@ -1518,7 +1513,7 @@ class _ControlButton extends StatelessWidget {
                 children: [
                   IconTheme(
                     data: IconThemeData(color: ink),
-                    child: PathIcon(icon, size: 18),
+                    child: Icon(icon, size: 18),
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -1838,11 +1833,7 @@ class _AttackResults extends StatelessWidget {
           hero: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SemanticAssetImage(
-                SemanticAsset.timeAttack,
-                size: 64,
-                fallback: Icon(Icons.timer_outlined, size: 64),
-              ),
+              const SemanticAssetImage(SemanticAsset.timeAttack, size: 64),
               const SizedBox(height: GameTokens.spaceXs),
               Semantics(
                 label: 'Score ${results.score}',

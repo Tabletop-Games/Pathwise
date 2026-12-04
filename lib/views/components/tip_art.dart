@@ -39,15 +39,13 @@ void paintPathTip(
   Offset center,
   double radius,
   PathTip tip,
-  BoardPalette palette, {
-  bool concealed = false,
-  bool catalogue = false,
-}) {
+  BoardPalette palette,
+) {
   final highContrast = _isHighContrast(palette);
   final spec = tipSpecFor(tip);
   final drawRadius = radius * spec.scale;
 
-  if (highContrast && !concealed && !catalogue) {
+  if (highContrast) {
     canvas.drawCircle(
       center,
       drawRadius * 1.04,
@@ -75,14 +73,7 @@ void paintPathTip(
     );
     final dst = Rect.fromCircle(center: center, radius: drawRadius);
     final paint = Paint()..filterQuality = FilterQuality.high;
-    if (concealed) {
-      paint.colorFilter = ColorFilter.mode(
-        Color.lerp(palette.tile, palette.ink, .28)!,
-        BlendMode.srcIn,
-      );
-    }
     canvas.drawImageRect(raster, src, dst, paint);
-    return;
   }
 }
 
@@ -111,14 +102,6 @@ class TipArtwork extends StatelessWidget {
       gaplessPlayback: true,
       color: concealed ? shadowColor : null,
       colorBlendMode: concealed ? BlendMode.srcIn : null,
-      errorBuilder: (_, _, _) => CustomPaint(
-        painter: _TipPlaceholderPainter(
-          tip: tip,
-          palette: palette,
-          concealed: concealed,
-          showContrastRing: showContrastRing,
-        ),
-      ),
     );
     final Widget badge = !highContrast || concealed
         ? img
@@ -135,38 +118,4 @@ class TipArtwork extends StatelessWidget {
       child: badge,
     );
   }
-}
-
-class _TipPlaceholderPainter extends CustomPainter {
-  const _TipPlaceholderPainter({
-    required this.tip,
-    required this.palette,
-    required this.concealed,
-    required this.showContrastRing,
-  });
-
-  final PathTip tip;
-  final BoardPalette palette;
-  final bool concealed;
-  final bool showContrastRing;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    paintPathTip(
-      canvas,
-      size.center(Offset.zero),
-      size.shortestSide * .38,
-      tip,
-      palette,
-      concealed: concealed,
-      catalogue: !showContrastRing,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TipPlaceholderPainter old) =>
-      old.tip != tip ||
-      old.palette != palette ||
-      old.concealed != concealed ||
-      old.showContrastRing != showContrastRing;
 }

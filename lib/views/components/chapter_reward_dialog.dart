@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../model/app_model.dart';
 import '../../model/app_themes.dart';
 import '../../model/journey.dart';
+import '../../ui/art/game_assets.dart';
 import '../../ui/game_art.dart';
 import '../../ui/game_components.dart';
 import '../../ui/game_ui.dart';
@@ -71,8 +72,8 @@ class _ChapterRewardDialogState extends State<_ChapterRewardDialog> {
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : const Duration(milliseconds: 220),
-          child: GameArt(
-            _opened ? ArtKind.treasureOpen : ArtKind.treasure,
+          child: SemanticAssetImage(
+            _opened ? SemanticAsset.treasureOpen : SemanticAsset.treasureClosed,
             key: ValueKey(_opened),
             size: 74,
           ),
@@ -91,12 +92,12 @@ class _ChapterRewardDialogState extends State<_ChapterRewardDialog> {
         children: [
           _RewardChip(
             palette: palette,
-            art: ArtKind.coin,
+            art: SemanticAsset.coin,
             label: '$chapterRewardCoins coins',
           ),
           _RewardChip(
             palette: palette,
-            art: ArtKind.hint,
+            art: SemanticAsset.hint,
             label: '$chapterRewardHints hint',
           ),
         ],
@@ -135,7 +136,7 @@ class _RewardChip extends StatelessWidget {
   });
 
   final BoardPalette palette;
-  final ArtKind art;
+  final SemanticAsset art;
   final String label;
 
   @override
@@ -149,7 +150,7 @@ class _RewardChip extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GameArt(art, size: 18),
+        SemanticAssetImage(art, size: 18),
         const SizedBox(width: 6),
         Text(
           label,

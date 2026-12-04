@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/art/game_assets.dart';
 import '../../ui/game_art.dart';
 import '../../ui/game_ui.dart';
 import '../store_view.dart';
@@ -21,7 +22,7 @@ Future<void> showInsufficientCoins(
     builder: (dialog) {
       final p = dialog.palette;
       return GameDialog(
-        art: GameArt(ArtKind.coinStack2, size: 64),
+        art: SemanticAssetImage(SemanticAsset.coinPackBronze, size: 64),
         title: itemName,
         child: Semantics(
           label:

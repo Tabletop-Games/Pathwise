@@ -13,7 +13,6 @@ import '../model/journey.dart';
 import '../model/native_achievements.dart';
 import '../model/progression.dart';
 import '../model/user_preferences.dart';
-import '../ui/art/control_art.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
@@ -325,7 +324,7 @@ class _MainMenuViewState extends State<MainMenuView>
                       context,
                       MaterialPageRoute(builder: (_) => const StatisticsView()),
                     ),
-                    icon: const PathIcon(ControlGlyph.statistics),
+                    icon: const Icon(Icons.bar_chart_rounded),
                   ),
                   IconButton(
                     tooltip: 'Settings',
@@ -333,7 +332,7 @@ class _MainMenuViewState extends State<MainMenuView>
                       context,
                       MaterialPageRoute(builder: (_) => const SettingsView()),
                     ),
-                    icon: const PathIcon(ControlGlyph.settings),
+                    icon: const Icon(Icons.settings_rounded),
                   ),
                 ],
               ),
@@ -395,7 +394,7 @@ class _MainMenuViewState extends State<MainMenuView>
                     children: [
                       _CounterChip(
                         key: const ValueKey('streak-chip'),
-                        art: ArtKind.flame,
+                        art: SemanticAsset.streakFlame,
                         muted: recoveryDay != null,
                         palette: palette,
                         value: '${model.streak.count}',
@@ -409,7 +408,7 @@ class _MainMenuViewState extends State<MainMenuView>
                       const SizedBox(width: 8),
                       _CounterChip(
                         key: const ValueKey('hint-chip'),
-                        art: ArtKind.hint,
+                        art: SemanticAsset.hint,
                         palette: palette,
                         value: '${model.hintsRemaining}',
                         label:
@@ -504,9 +503,8 @@ class _MainMenuViewState extends State<MainMenuView>
                         palette: palette,
                         title: 'Journey',
                         subtitle: '${model.levelsSolved} solved',
-                        icon: _UiArtIcon(
-                          assetPath: 'assets/art/ui/compass.webp',
-                          fallback: GameArt(ArtKind.levels, size: 32),
+                        icon: const SemanticAssetImage(
+                          SemanticAsset.journeyCompass,
                           size: 32,
                         ),
                         onTap: () => _openJourney(context),
@@ -519,7 +517,10 @@ class _MainMenuViewState extends State<MainMenuView>
                             : availableAchievements == 1
                             ? '1 reward ready'
                             : '$availableAchievements rewards ready',
-                        icon: const GameArt(ArtKind.trophy, size: 34),
+                        icon: const SemanticAssetImage(
+                          SemanticAsset.achievementTrophy,
+                          size: 34,
+                        ),
                         onTap: () => Navigator.push<void>(
                           context,
                           MaterialPageRoute(
@@ -550,7 +551,10 @@ class _MainMenuViewState extends State<MainMenuView>
                         subtitle: researched > 0
                             ? '$researched ${researched == 1 ? 'upgrade' : 'upgrades'} unlocked'
                             : 'Permanent upgrades',
-                        icon: GameArt(ArtKind.research, size: 30),
+                        icon: SemanticAssetImage(
+                          SemanticAsset.achievementResearch,
+                          size: 30,
+                        ),
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
                             builder: (_) => const ProgressionView(),
@@ -569,7 +573,6 @@ class _MainMenuViewState extends State<MainMenuView>
                         icon: const SemanticAssetImage(
                           SemanticAsset.boostsNavigation,
                           size: 30,
-                          fallback: Icon(Icons.bolt_rounded, size: 28),
                         ),
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
@@ -748,7 +751,7 @@ class _PendingTreasureBanner extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     child: Row(
       children: [
-        GameArt(ArtKind.treasure, size: 32),
+        SemanticAssetImage(SemanticAsset.treasureClosed, size: 32),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -857,31 +860,6 @@ class _ActivityTile extends StatelessWidget {
   );
 }
 
-class _UiArtIcon extends StatelessWidget {
-  const _UiArtIcon({
-    required this.assetPath,
-    required this.fallback,
-    this.size = 32,
-  });
-
-  final String assetPath;
-  final Widget fallback;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: Image.asset(
-      assetPath,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) => fallback,
-    ),
-  );
-}
-
 /// Compact icon-and-number counter in the header row.
 class _CounterChip extends StatelessWidget {
   const _CounterChip({
@@ -894,7 +872,7 @@ class _CounterChip extends StatelessWidget {
     super.key,
   });
 
-  final ArtKind art;
+  final SemanticAsset art;
   final bool muted;
   final BoardPalette palette;
   final String value, label;
@@ -948,10 +926,10 @@ class _CounterChip extends StatelessWidget {
                       1,
                       0,
                     ]),
-                    child: GameArt(art, size: 20),
+                    child: SemanticAssetImage(art, size: 20),
                   )
                 else
-                  GameArt(art, size: 20),
+                  SemanticAssetImage(art, size: 20),
                 const SizedBox(width: 6),
                 Text(
                   value,
@@ -993,7 +971,7 @@ class _StreakRecoveryCard extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     child: Row(
       children: [
-        const GameArt(ArtKind.flame, size: 44),
+        const SemanticAssetImage(SemanticAsset.streakFlame, size: 44),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -1161,7 +1139,7 @@ class _TimeAttackCard extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
     child: Row(
       children: [
-        GameArt(ArtKind.timer, size: 36),
+        SemanticAssetImage(SemanticAsset.timeAttack, size: 36),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -1208,7 +1186,7 @@ class _StoreCard extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     child: Row(
       children: [
-        GameArt(ArtKind.store, size: 34),
+        SemanticAssetImage(SemanticAsset.store, size: 34),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -1310,11 +1288,7 @@ class _WheelCardState extends State<_WheelCard> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SemanticAssetImage(
-              SemanticAsset.fortuneWheel,
-              fallback: Icon(Icons.local_activity_outlined, size: 24),
-              size: 30,
-            ),
+            const SemanticAssetImage(SemanticAsset.fortuneWheel, size: 30),
             const SizedBox(width: 8),
             Flexible(
               child: Column(
@@ -1386,7 +1360,6 @@ class _AttackSetup extends StatelessWidget {
                               const SemanticAssetImage(
                                 SemanticAsset.timeAttack,
                                 size: 48,
-                                fallback: Icon(Icons.timer_outlined, size: 48),
                               ),
                               const SizedBox(width: GameTokens.spaceSm),
                               Expanded(
@@ -1454,10 +1427,6 @@ class _AttackSetup extends StatelessWidget {
                                   const SemanticAssetImage(
                                     SemanticAsset.achievementTrophy,
                                     size: 22,
-                                    fallback: Icon(
-                                      Icons.emoji_events_outlined,
-                                      size: 22,
-                                    ),
                                   ),
                                   const SizedBox(width: GameTokens.space2xs),
                                   Text(

@@ -11,7 +11,6 @@ import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/game_state.dart';
 import '../model/user_preferences.dart';
-import '../ui/art/control_art.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
@@ -85,7 +84,7 @@ class SettingsView extends StatelessWidget {
                 children: [
                   section('Audio & feedback', [
                     SwitchListTile(
-                      secondary: const PathIcon(ControlGlyph.sound),
+                      secondary: const Icon(Icons.volume_up_rounded),
                       title: const Text('Sound effects'),
                       value: model.soundEnabled,
                       onChanged: model.setSoundEnabled,
@@ -116,7 +115,7 @@ class SettingsView extends StatelessWidget {
                         ),
                       ),
                     SwitchListTile(
-                      secondary: const PathIcon(ControlGlyph.haptics),
+                      secondary: const Icon(Icons.vibration_rounded),
                       title: const Text('Haptic feedback'),
                       value: model.haptics,
                       onChanged: model.setHaptics,
@@ -311,7 +310,7 @@ class StatisticsView extends StatelessWidget {
                   ),
                   const SizedBox(height: GameTokens.gap),
                   _StatsSection(
-                    art: ArtKind.levels,
+                    art: SemanticAsset.journeyCompass,
                     title: 'Campaign',
                     palette: palette,
                     rows: [
@@ -331,7 +330,7 @@ class StatisticsView extends StatelessWidget {
                   ),
                   const SizedBox(height: GameTokens.gap),
                   _StatsSection(
-                    art: ArtKind.calendar,
+                    art: SemanticAsset.dailyChallenge,
                     title: 'Daily Challenge',
                     palette: palette,
                     rows: [
@@ -348,7 +347,7 @@ class StatisticsView extends StatelessWidget {
                   ),
                   const SizedBox(height: GameTokens.gap),
                   _StatsSection(
-                    art: ArtKind.timer,
+                    art: SemanticAsset.timeAttack,
                     title: 'Time Attack',
                     palette: palette,
                     rows: [
@@ -382,7 +381,7 @@ class StatisticsView extends StatelessWidget {
                   ),
                   const SizedBox(height: GameTokens.gap),
                   _StatsSection(
-                    art: ArtKind.brush,
+                    art: SemanticAsset.themesForever,
                     title: 'Collection',
                     palette: palette,
                     rows: [
@@ -456,7 +455,10 @@ class _ChapterSummary extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      GameArt(ArtKind.levels, size: 28),
+                      SemanticAssetImage(
+                        SemanticAsset.journeyCompass,
+                        size: 28,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -503,7 +505,7 @@ class _StatsSection extends StatelessWidget {
     this.footer,
   });
 
-  final ArtKind art;
+  final SemanticAsset art;
   final String title;
   final BoardPalette palette;
   final List<(String, String)> rows;
@@ -638,11 +640,7 @@ class _AchievementsSummaryCard extends StatelessWidget {
           .push<void>(MaterialPageRoute(builder: (_) => const PlayGamesView())),
       child: Row(
         children: [
-          const SemanticAssetImage(
-            SemanticAsset.achievementTrophy,
-            size: 40,
-            fallback: Icon(Icons.emoji_events_rounded),
-          ),
+          const SemanticAssetImage(SemanticAsset.achievementTrophy, size: 40),
           const SizedBox(width: GameTokens.spaceSm),
           Expanded(
             child: Column(
@@ -672,14 +670,14 @@ class _SectionTitle extends StatelessWidget {
     required this.palette,
   });
 
-  final ArtKind art;
+  final SemanticAsset art;
   final String title;
   final BoardPalette palette;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      GameArt(art, size: 22),
+      SemanticAssetImage(art, size: 22),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
