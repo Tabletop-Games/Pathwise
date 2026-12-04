@@ -674,7 +674,7 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
                 child: ConnectionGate(connectivity: connectivity, child: child),
               ),
         home: MainMenuView(
-          offerDailySpin: widget.clock != null,
+          offerPendingFortune: widget.clock != null,
           offerLevelOneDemo: widget.offerLevelOneDemo,
         ),
       ),

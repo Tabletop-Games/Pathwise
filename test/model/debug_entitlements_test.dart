@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/entitlements.dart';
+import 'package:pathwise/model/user_preferences.dart';
 
 import '../support/fixtures.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'debug capabilities persist separately from the player snapshot',
     () async {
@@ -20,6 +22,8 @@ void main() {
       expect(model.capabilities, Capability.values.toSet());
       expect(persisted, model.capabilities);
       expect(model.ownedProducts, isEmpty);
+      model.setTheme(PathwiseTheme.forestMint);
+      expect(model.theme, PathwiseTheme.forestMint);
       final restored = AppModel(
         snapshot: model.snapshotMap(),
         storage: MemoryStorage(),
@@ -30,6 +34,7 @@ void main() {
       expect(await restored.setDebugPremium(persisted), isFalse);
       expect(await model.setDebugPremium({}), isTrue);
       expect(persisted, isEmpty);
+      expect(model.theme, PathwiseTheme.field);
     },
   );
 }

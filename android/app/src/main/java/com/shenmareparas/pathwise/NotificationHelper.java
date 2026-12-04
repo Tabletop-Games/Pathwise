@@ -17,6 +17,7 @@ import org.json.JSONObject;
 import java.util.Calendar;
 import java.util.Iterator;
 import java.util.TimeZone;
+import java.util.UUID;
 
 final class NotificationHelper {
     static final String EXTRA_CATEGORY = "pathwise_notification_category";
@@ -29,7 +30,11 @@ final class NotificationHelper {
     static final String CHANNEL_STREAK = "pathwise_streak";
     static final String CHANNEL_INVITES = "pathwise_invites";
 
+    static final String ACTION_TAP = "com.shenmareparas.pathwise.NOTIFICATION_TAP";
+    static final String EXTRA_TAP_TOKEN = "tapToken";
     static final String EXTRA_TRIGGER_AT = "triggerAt";
+
+    private static final String TAP_PREFS = "pathwise_notification_taps";
 
     private static final String PREFS = "pathwise_scheduled_notifications";
 
@@ -204,10 +209,15 @@ final class NotificationHelper {
     ) {
         if (!canPostNotifications(context)) return;
         ensureChannels(context);
+        String token = UUID.randomUUID().toString();
+        context.getSharedPreferences(TAP_PREFS, Context.MODE_PRIVATE)
+                .edit().putString(String.valueOf(id), token).apply();
         Intent tapIntent = new Intent(context, MainActivity.class)
-                .setAction("com.shenmareparas.pathwise.NOTIFICATION_TAP")
+                .setAction(ACTION_TAP)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(EXTRA_CATEGORY, category);
+                .putExtra(EXTRA_CATEGORY, category)
+                .putExtra(EXTRA_ID, id)
+                .putExtra(EXTRA_TAP_TOKEN, token);
         PendingIntent tapPending = PendingIntent.getActivity(
                 context,
                 id,
@@ -228,6 +238,16 @@ final class NotificationHelper {
         if (manager != null) {
             manager.notify(id, builder.build());
         }
+    }
+
+    // Android may recreate the launcher task with its original notification
+    // intent. A locally issued token allows each notification to route once.
+    static boolean consumeTap(Context context, int id, String token) {
+        SharedPreferences taps = context.getSharedPreferences(TAP_PREFS, Context.MODE_PRIVATE);
+        String key = String.valueOf(id);
+        if (!token.equals(taps.getString(key, null))) return false;
+        taps.edit().remove(key).apply();
+        return true;
     }
 
     static boolean consumeScheduled(Context context, int id, long expectedTrigger) {

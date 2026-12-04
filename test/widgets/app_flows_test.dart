@@ -81,7 +81,9 @@ void main() {
     model.dispose();
   });
 
-  testWidgets('launch offers an unspent spin once per session', (tester) async {
+  testWidgets('Home advertises free spins and resumes pending prizes', (
+    tester,
+  ) async {
     await tester.runAsync(
       () => rootBundle.loadString('assets/data/fortune-prizes.json'),
     );
@@ -105,17 +107,20 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final player = model({});
     await launch(player);
-    expect(find.byType(FortuneView), findsOneWidget);
-    expect(player.coinBalance, 50);
-    await tester.pageBack();
-    await tester.pump(const Duration(milliseconds: 400));
-    player.setHaptics(false);
-    await tester.pump(const Duration(seconds: 2));
+    expect(player.fortuneWait, 0);
     expect(find.byType(FortuneView), findsNothing);
+    expect(find.text('Free spin'), findsOneWidget);
+    expect(player.coinBalance, 50);
     await tester.pumpWidget(const SizedBox());
     player.dispose();
 
-    final restarted = model({});
+    final restarted = model({
+      'fortune': {
+        'boot': 1,
+        'at': 500,
+        'pending': {'id': 'wheel/free/1/500', 'prize': 'sprout', 'coins': 8},
+      },
+    });
     await launch(restarted);
     expect(find.byType(FortuneView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

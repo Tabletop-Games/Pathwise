@@ -123,13 +123,13 @@ Future<void> _openJourney(BuildContext context) async {
 
 class MainMenuView extends StatefulWidget {
   const MainMenuView({
-    this.offerDailySpin = false,
+    this.offerPendingFortune = false,
     this.offerLevelOneDemo = false,
     super.key,
   });
 
   final bool offerLevelOneDemo;
-  final bool offerDailySpin;
+  final bool offerPendingFortune;
 
   @override
   State<MainMenuView> createState() => _MainMenuViewState();
@@ -187,7 +187,7 @@ class _MainMenuViewState extends State<MainMenuView>
   Future<void> _checkLaunch() async {
     if (!mounted ||
         _launchChecked ||
-        (!widget.offerDailySpin && !widget.offerLevelOneDemo) ||
+        (!widget.offerPendingFortune && !widget.offerLevelOneDemo) ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
       return;
     _launchChecked = true;
@@ -206,8 +206,7 @@ class _MainMenuViewState extends State<MainMenuView>
       }
       return;
     }
-    if (widget.offerDailySpin &&
-        (model.fortuneWait == 0 || model.pendingFortune != null)) {
+    if (widget.offerPendingFortune && model.pendingFortune != null) {
       _openWheel();
     }
   }

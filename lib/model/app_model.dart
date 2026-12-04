@@ -1506,7 +1506,8 @@ class AppModel extends ChangeNotifier
           case final result?)
         result,
   ];
-  PathwiseTheme get theme => _prefs.theme;
+  PathwiseTheme get theme =>
+      ownsTheme(_prefs.theme) ? _prefs.theme : PathwiseTheme.field;
   bool get haptics => _prefs.haptics;
   bool get soundEnabled => _prefs.soundEnabled;
   double get soundVolume => _prefs.soundVolume;
