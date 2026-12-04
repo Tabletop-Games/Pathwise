@@ -27,7 +27,7 @@ Achievements, Research and Boosts establish the illustration standard. Their exi
 
 The home screen places the Fortune Wheel beside streak and hint controls, then groups campaign, Daily Challenge and Time Attack before progress shortcuts and other destinations.
 
-Journey prepares scenery for the current and neighbouring chapters while Home is visible, and warms the platform image cache in the background. Opening the map immediately displays its route and level controls while illustrations finish loading. Scenery is fetched as the player scrolls; the finite set of Journey textures is retained for subsequent visits. Journey is continuously browsable and automatically positions the current campaign level; the map keeps chapter landmarks and treasures visible without a chapter picker or manual jump controls. The current tile leaves its number unobstructed.
+Journey prepares scenery for the current and neighbouring chapters while Home is visible, and warms the platform image cache in the background. Returning from campaign results preloads the current chapter before the transition. A level launched from Home replaces its results with Journey directly. A level launched from Journey reveals the existing map. The laid-out scroll position reflects the newly unlocked level on its first visible frame. Scenery is fetched as the player scrolls; the finite set of Journey textures is retained for subsequent visits. Journey is continuously browsable and automatically positions the current campaign level; the map keeps chapter landmarks and treasures visible without a chapter picker or manual jump controls. The current tile leaves its number unobstructed.
 
 ## Tokens
 
