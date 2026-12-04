@@ -100,3 +100,8 @@ Python tools use only the standard library; run them with `python3`, or `uv run`
 ## Working agreements
 
 Instructions for coding agents are in [`AGENTS.md`](../AGENTS.md). The short version: keep the repository in step with the code, delete what a change makes obsolete, commit as Aman Sanoj, and use a pull request.
+
+The Developer dashboard can simulate each premium capability independently. Debug overrides live in device preferences and do not enter the purchase ledger or the cloud save. Resetting them leaves Google Play ownership intact.
+
+Android supplies the startup splash until Flutter has resolved the saved theme and initialized the application. Notification reminders use Android's inexact alarms and the monochrome launcher symbol. The game reconciles reminders on state changes and resume. Android controls permission and delivery timing.
+An available free spin is advertised on Home. An interrupted spin with a saved pending prize can still resume automatically.

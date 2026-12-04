@@ -646,8 +646,8 @@ class _StoreViewState extends State<StoreView> {
     final owned = model.ownedProducts;
     final buyable = billing.enabled && !billing.buying && !model.storageError;
     _Offer offer(String id) => _Offer(
-      status: productStatus(id, owned),
-      note: overlapNote(id, owned),
+      status: productStatus(id, owned, overrides: model.debugPremium),
+      note: overlapNote(id, owned, overrides: model.debugPremium),
       pending: billing.isPending(id),
       details: billing.products
           .where((product) => product.id == id)

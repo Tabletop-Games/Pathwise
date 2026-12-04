@@ -862,6 +862,18 @@ class _NotificationSettingsSection extends StatelessWidget {
               model.updateNotificationPreferences((p) => p.streakReminder = v),
         ),
         SwitchListTile(
+          title: const Text('Reward reminders'),
+          value: prefs.rewardReminder,
+          onChanged: (v) =>
+              model.updateNotificationPreferences((p) => p.rewardReminder = v),
+        ),
+        SwitchListTile(
+          title: const Text('New campaign puzzles'),
+          value: prefs.contentReminder,
+          onChanged: (v) =>
+              model.updateNotificationPreferences((p) => p.contentReminder = v),
+        ),
+        SwitchListTile(
           title: const Text('Occasional puzzle reminders'),
           value: prefs.inviteReminder,
           onChanged: (v) =>

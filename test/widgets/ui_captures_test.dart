@@ -380,7 +380,7 @@ Future<void> _screens(
       snapshot: {
         'preferences': {'theme': theme.name},
         'ownedThemes': [theme.name],
-        'highestUnlocked': 100000,
+        'highestUnlocked': 26,
         'journey': {
           'chapterChests': [0],
         },
@@ -394,17 +394,7 @@ Future<void> _screens(
       _shell(key, model, ads, billing, const CampaignJourneyView()),
     );
     await tester.pumpAndSettle();
-    await shot('journey-high-level');
-    Future<void> jump(String level) async {
-      await tester.tap(find.byTooltip('Jump to level number'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), level);
-      await tester.pump();
-      await tester.tap(find.text('Jump to level').last);
-      await tester.pumpAndSettle();
-    }
-
-    await jump('23');
+    await shot('journey-current-chapter');
     expect(find.text('Treasure ready · tap to open'), findsOneWidget);
     await shot('journey-ready-chest');
     await tester.tap(find.text('Treasure ready · tap to open'));
@@ -416,9 +406,6 @@ Future<void> _screens(
     await tester.pumpAndSettle();
     expect(find.text('Treasure claimed'), findsOneWidget);
     await shot('journey-claimed-chest');
-    await jump('48');
-    await shot('journey-locked-chest');
-    expect(find.text('Locked · 0 / 25 cleared'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
   }

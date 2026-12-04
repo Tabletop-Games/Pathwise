@@ -64,11 +64,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.byTooltip('Jump to level number'));
-      await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      expect(find.byTooltip('Chapters'), findsNothing);
+      expect(find.byTooltip('Jump to level number'), findsNothing);
 
       await tester.pumpWidget(
         MultiProvider(

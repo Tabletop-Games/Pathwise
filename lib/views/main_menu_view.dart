@@ -18,6 +18,7 @@ import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../viewmodels/home_viewmodel.dart';
+import '../viewmodels/streak_viewmodel.dart';
 import '../viewmodels/time_attack_viewmodel.dart';
 import 'campaign_journey_view.dart';
 import 'cloud_save_section.dart';
@@ -122,13 +123,13 @@ Future<void> _openJourney(BuildContext context) async {
 
 class MainMenuView extends StatefulWidget {
   const MainMenuView({
-    this.offerDailySpin = false,
+    this.offerPendingFortune = false,
     this.offerLevelOneDemo = false,
     super.key,
   });
 
   final bool offerLevelOneDemo;
-  final bool offerDailySpin;
+  final bool offerPendingFortune;
 
   @override
   State<MainMenuView> createState() => _MainMenuViewState();
@@ -186,7 +187,7 @@ class _MainMenuViewState extends State<MainMenuView>
   Future<void> _checkLaunch() async {
     if (!mounted ||
         _launchChecked ||
-        (!widget.offerDailySpin && !widget.offerLevelOneDemo) ||
+        (!widget.offerPendingFortune && !widget.offerLevelOneDemo) ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
       return;
     _launchChecked = true;
@@ -205,8 +206,7 @@ class _MainMenuViewState extends State<MainMenuView>
       }
       return;
     }
-    if (widget.offerDailySpin &&
-        (model.fortuneWait == 0 || model.pendingFortune != null)) {
+    if (widget.offerPendingFortune && model.pendingFortune != null) {
       _openWheel();
     }
   }
@@ -261,6 +261,7 @@ class _MainMenuViewState extends State<MainMenuView>
     final daily = model.daily;
     final result = model.result(daily);
     final recoveryDay = model.dailyRecoveryDate;
+    final streakPresentation = StreakViewModel(model);
     final currentDaily = model.dailyCurrent(
       recoveryDay ?? daily.value as String,
     );
@@ -394,8 +395,8 @@ class _MainMenuViewState extends State<MainMenuView>
                     children: [
                       _CounterChip(
                         key: const ValueKey('streak-chip'),
-                        art: SemanticAsset.streakFlame,
-                        muted: recoveryDay != null,
+                        art: streakPresentation.flameAsset,
+                        muted: streakPresentation.flameMuted,
                         palette: palette,
                         value: '${model.streak.count}',
                         label: recoveryDay == null
@@ -971,7 +972,31 @@ class _StreakRecoveryCard extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     child: Row(
       children: [
-        const SemanticAssetImage(SemanticAsset.streakFlame, size: 44),
+        ColorFiltered(
+          colorFilter: const ColorFilter.matrix([
+            .2126,
+            .7152,
+            .0722,
+            0,
+            0,
+            .2126,
+            .7152,
+            .0722,
+            0,
+            0,
+            .2126,
+            .7152,
+            .0722,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+          ]),
+          child: const SemanticAssetImage(SemanticAsset.streakFlame, size: 44),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

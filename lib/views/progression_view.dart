@@ -417,7 +417,7 @@ class _ProgressionViewState extends State<ProgressionView> {
         ? const _StatusBadge('Max rank')
         : unlocked
         ? GameButton(
-            label: 'Upgrade',
+            label: '',
             compact: true,
             expand: false,
             variant: GameButtonVariant.purchase,
@@ -563,13 +563,10 @@ class _ProgressionViewState extends State<ProgressionView> {
             spacing: GameTokens.spaceSm,
             runSpacing: GameTokens.space2xs,
             children: [
-              Text(
-                'Current: $current',
-                style: GameText.numeric(GameText.caption(p)),
-              ),
+              Text(current, style: GameText.numeric(GameText.caption(p))),
               if (next != null)
                 Text(
-                  'Next: $next',
+                  '→ $next',
                   style: GameText.numeric(
                     GameText.caption(p).copyWith(color: p.route),
                   ),
@@ -741,10 +738,32 @@ class _ProgressionViewState extends State<ProgressionView> {
               value: total <= 0 ? 0 : (remaining / total).clamp(0.0, 1.0),
               height: 6,
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                key: ValueKey('boost-cancel-${boost.name}'),
+                tooltip: 'Stop ${boost.title}',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, color: p.mutedInk),
+                onPressed: () => _confirmStopBoost(model, boost),
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _confirmStopBoost(AppModel model, Boost boost) async {
+    final confirmed = await showStandardDialog(
+      context,
+      title: 'Stop ${boost.title}?',
+      body:
+          'Your active ${boost.multiplier}× boost will end immediately. Any remaining time will be lost.',
+      confirmLabel: 'Stop boost',
+      cancelLabel: 'Keep boost',
+    );
+    if (confirmed && mounted) await model.stopBoost(boost);
   }
 
   /// One management listing per boost type, with inventory and shop actions
@@ -786,7 +805,6 @@ class _ProgressionViewState extends State<ProgressionView> {
                         Expanded(
                           child: Text(boost.title, style: GameText.heading(p)),
                         ),
-                        if (active) const _StatusBadge('Active', filled: true),
                       ],
                     ),
                     Wrap(
@@ -798,7 +816,7 @@ class _ProgressionViewState extends State<ProgressionView> {
                           style: GameText.numeric(GameText.label(p)),
                         ),
                         Text(
-                          '$duration duration',
+                          duration,
                           style: GameText.numeric(GameText.caption(p)),
                         ),
                         Text(

@@ -131,8 +131,26 @@ final class Progression {
       item.prerequisite == null || rank(item.prerequisite!) >= 3;
   int get durationBonus =>
       effect(Research.efficiency) + effect(Research.tuning);
-  int remaining(Boost boost, int now) =>
-      max(0, (active[boost.name] ?? 0) - now);
+  int remaining(Boost boost, int now) {
+    final left = (active[boost.name] ?? 0) - now;
+    return left > 0 && left <= boostDurationMs(boost) ? left : 0;
+  }
+
+  /// Drops timestamps that cannot represent a currently running boost.
+  bool sanitizeActive(int now) {
+    var changed = false;
+    for (final boost in Boost.values) {
+      final end = active[boost.name];
+      if (end == null) continue;
+      final maxEnd = now + boostDurationMs(boost);
+      if (end <= now || end > maxEnd) {
+        active.remove(boost.name);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   bool canActivate(Boost boost, int now) =>
       (inventory[boost.name] ?? 0) > 0 &&
       !Boost.values.any((other) => remaining(other, now) > 0);

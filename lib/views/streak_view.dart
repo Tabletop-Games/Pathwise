@@ -256,15 +256,43 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = vm.presentationState;
+    final flame = vm.flameAsset;
     return Padding(
       padding: const EdgeInsets.only(top: GameTokens.spaceSm),
       child: Column(
         children: [
-          const SemanticAssetImage(SemanticAsset.streakFlame, size: 84),
+          ColorFiltered(
+            colorFilter: vm.flameMuted
+                ? const ColorFilter.matrix([
+                    .2126,
+                    .7152,
+                    .0722,
+                    0,
+                    0,
+                    .2126,
+                    .7152,
+                    .0722,
+                    0,
+                    0,
+                    .2126,
+                    .7152,
+                    .0722,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                  ])
+                : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+            child: SemanticAssetImage(flame, size: 84),
+          ),
           const SizedBox(height: GameTokens.spaceXs),
           Semantics(
             label:
-                'Current streak: ${vm.count} ${vm.count == 1 ? 'day' : 'days'}',
+                '${state == StreakPresentationState.recovering ? 'Streak to recover' : 'Current streak'}: ${vm.count} ${vm.count == 1 ? 'day' : 'days'}',
             excludeSemantics: true,
             child: Column(
               children: [
@@ -274,7 +302,14 @@ class _Hero extends StatelessWidget {
                     GameText.display(palette).copyWith(fontSize: 56, height: 1),
                   ),
                 ),
-                Text('Current streak', style: GameText.heading(palette)),
+                Text(
+                  state == StreakPresentationState.recovering
+                      ? 'Streak to recover'
+                      : state == StreakPresentationState.lost
+                      ? 'Current streak'
+                      : 'Current streak',
+                  style: GameText.heading(palette),
+                ),
               ],
             ),
           ),
