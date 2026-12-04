@@ -601,13 +601,13 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
     final Widget revealed = tip != null
         ? TipArtwork(tip: tip, palette: palette)
         : boost != null
-        ? Image.asset(boostAssetPath(boost), fit: BoxFit.contain)
+        ? SemanticAssetImage(semanticAssetForBoost(boost), size: size)
         : theme != null
         ? ClipRRect(
             borderRadius: themePreviewRadius,
             child: LevelOneBoardPreview(palette: BoardPalette.palettes[theme]!),
           )
-        : GameArt(ArtKind.coinStack3);
+        : SemanticAssetImage(SemanticAsset.coinPackSilver, size: size);
     final Widget silhouette = tip != null
         ? TipArtwork(tip: tip, palette: palette, concealed: true)
         : theme != null
@@ -802,7 +802,10 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
       child: tip != null
           ? TipArtwork(tip: tip, palette: palette)
           : boost != null
-          ? Image.asset(boostAssetPath(boost), fit: BoxFit.contain)
+          ? SemanticAssetImage(
+              semanticAssetForBoost(boost),
+              size: widget.reveal ? 112 : 52,
+            )
           : theme != null
           ? ClipRRect(
               borderRadius: BorderRadius.circular(widget.reveal ? 18 : 8),
@@ -810,7 +813,10 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                 palette: BoardPalette.palettes[theme]!,
               ),
             )
-          : GameArt(ArtKind.coinStack3),
+          : SemanticAssetImage(
+              SemanticAsset.coinPackSilver,
+              size: widget.reveal ? 112 : 52,
+            ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),

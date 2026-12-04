@@ -16,7 +16,7 @@ Pathwise is a pre-release, Android-only, local-first Flutter route-puzzle game b
 
 ## Design work
 
-Before any substantial UI, UX, theme, artwork, animation or screen work, load the canonical skill [.agents/skills/pathwise-design/SKILL.md](.agents/skills/pathwise-design/SKILL.md) and the references it names. Codex and Antigravity discover `.agents/skills/` directly. Kiro discovers it through the adapter in `.kiro/skills/pathwise-design/`. Do not copy the skill into other files.
+Before any substantial UI, UX, theme, artwork, animation or screen work, load the canonical skill [.agents/skills/pathwise-design/SKILL.md](.agents/skills/pathwise-design/SKILL.md) and the references it names. Codex and Antigravity discover `.agents/skills/` directly. Kiro discovers it through the adapter in `.kiro/skills/pathwise-design/`. Do not copy the skill into other files. Preserve the approved Achievements, Research and Boosts artwork and layouts. The artwork reference sets the edge, lighting and optical-size rules for the remaining illustrations.
 
 ## Architecture rules
 

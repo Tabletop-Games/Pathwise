@@ -7,11 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/cloud/cloud_save_provider.dart';
 import 'package:pathwise/cloud/cloud_sync_service.dart';
+import 'package:pathwise/logic/achievement_sync.dart';
 import 'package:pathwise/logic/ad_service.dart';
 import 'package:pathwise/logic/billing_service.dart';
 import 'package:pathwise/logic/connectivity_service.dart';
 import 'package:pathwise/logic/mechanic_tutorials.dart';
 import 'package:pathwise/logic/puzzle.dart';
+import 'package:pathwise/logic/puzzle_generator.dart';
 import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
@@ -19,9 +21,9 @@ import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/path_tips.dart';
 import 'package:pathwise/model/progression.dart';
 import 'package:pathwise/model/user_preferences.dart';
-import 'package:pathwise/ui/art/control_art.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_art.dart';
+import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/economy_navigation.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
@@ -30,6 +32,7 @@ import 'package:pathwise/views/connection_view.dart';
 import 'package:pathwise/views/fortune_view.dart';
 import 'package:pathwise/views/journey_rewards.dart';
 import 'package:pathwise/views/mechanic_tutorial_view.dart';
+import 'package:pathwise/views/play_games_view.dart';
 import 'package:pathwise/views/progression_view.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:pathwise/views/settings_view.dart';
@@ -139,6 +142,9 @@ Widget _shell(
   child: MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: model),
+      ChangeNotifierProvider(
+        create: (_) => AchievementSync(model, enabled: false),
+      ),
       ChangeNotifierProvider.value(value: ads),
       ChangeNotifierProvider.value(value: billing),
       if (cloud != null) ChangeNotifierProvider.value(value: cloud),
@@ -192,8 +198,7 @@ Future<void> _screens(
         'assets/art/resources/hint.webp',
       },
       if (only == null || only.contains('boosts')) ...{
-        for (final boost in Boost.values) boostAssetPath(boost),
-        'assets/art/ui/boost.webp',
+        for (final boost in Boost.values) semanticAssetForBoost(boost).path,
       },
     };
     await tester.pumpWidget(MaterialApp(home: SizedBox(key: key)));
@@ -431,13 +436,7 @@ Future<void> _screens(
   );
   await screen('streak', () => const StreakView());
   await screen('stats', () => const StatisticsView());
-  await screen(
-    'achievements',
-    () => const StatisticsView(),
-    after: () async {
-      await tester.scrollUntilVisible(find.text('Achievements'), 220);
-    },
-  );
+  await screen('achievements', () => const PlayGamesView());
   await screen('settings', () => const SettingsView());
   if (only == null) {
     final model = _model(theme);
@@ -553,6 +552,130 @@ void main() {
       }
       if (dir.path == dir.parent.path) break;
     }
+  });
+
+  testWidgets('round results, streak protection and cloud recovery render', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final ads = AdService();
+    final billing = BillingService(persist: (_) async => true);
+    addTearDown(ads.dispose);
+    addTearDown(billing.dispose);
+    final key = GlobalKey();
+    var tick = 100;
+    var date = DateTime.utc(2026, 11, 23);
+    late VerifiedPuzzle board;
+    final model = AppModel(
+      storage: MemoryStorage(),
+      snapshot: {
+        'archivedCoins': 500,
+        'mechanicTutorials': {
+          for (final mechanic in MechanicTutorial.values)
+            mechanic.id: 'completed',
+        },
+      },
+      today: () => date,
+      bootTime: () => (boot: 7, milliseconds: tick),
+      loader: (spec) async => board = generatePuzzle(spec),
+    )..setHaptics(false);
+    Future<void> mount(Widget view, {CloudSyncService? cloud}) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _shell(key, model, ads, billing, view, cloud: cloud),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> capture(String name, Finder evidence) async {
+      await tester.pumpAndSettle();
+      expect(evidence, findsWidgets, reason: name);
+      await _snap(tester, key, name);
+      expect(tester.takeException(), isNull, reason: name);
+    }
+
+    Future<void> solve() async {
+      final route = board.solution;
+      model.begin(route.first);
+      model.addElapsedForTest(const Duration(seconds: 14));
+      while (!model.complete && model.path.length < route.length) {
+        final previous = model.path.length;
+        model.step(route[previous]);
+        if (model.activeId?.mode == PlayMode.attack &&
+            model.attack!.clears.isNotEmpty)
+          break;
+        expect(model.path.length, greaterThan(previous));
+      }
+      model.end();
+      await model.flush();
+      await tester.pumpAndSettle();
+    }
+
+    await model.open(model.dailyCurrent(model.todayKey));
+    await mount(const PuzzleView());
+    await capture('daily-gameplay', find.byType(PuzzleBoard));
+    for (var i = 1; i <= 3; i++) {
+      await solve();
+      if (i < 3) {
+        if (i == 1)
+          await capture('daily-checkpoint', find.text('Checkpoint complete'));
+        await tester.tap(find.text('Next checkpoint'));
+        await tester.pumpAndSettle();
+      }
+    }
+    await capture('daily-completion', find.text('Daily Challenge complete!'));
+    model.close();
+    await mount(const StreakView());
+    await capture('active-streak', find.text('Current streak'));
+    expect(await model.buyFreeze(), isTrue);
+    date = date.add(const Duration(days: 2));
+    model.refreshDate();
+    expect(model.streak.days['2026-11-24'], 'protected');
+    await capture('frozen-streak', find.byType(WeeklyCalendarCell));
+
+    await mount(const PlayGamesView());
+    await capture('claimable-achievement', find.text('Claim'));
+
+    model.selectAttackMinutes(1);
+    expect(await model.openAttack(), isTrue);
+    await mount(const PuzzleView());
+    await capture('time-attack-gameplay', find.text('Score '));
+    tick += 14000;
+    await solve();
+    tick += 60000;
+    model.refreshAttackClock();
+    await capture('time-attack-results', find.text('New personal best!'));
+
+    final store = MemoryKeyValueStore();
+    final cloud = CloudSyncService(
+      provider: FakeCloudSaves(store: store, key: 'recovery'),
+      store: store,
+      prefix: 'recovery',
+      snapshot: model.snapshotMap,
+      apply: (_) async => true,
+      isOnline: () => true,
+      isDeviceSaveReadable: () => false,
+      now: () => date,
+    );
+    await cloud.signIn();
+    await mount(const SettingsView(), cloud: cloud);
+    final entry = find.byKey(const ValueKey('cloud-save-entry'));
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
+    await capture(
+      'cloud-recovery',
+      find.textContaining('restore a cloud save'),
+    );
+    await tester.tap(find.byKey(const ValueKey('cloud-restore')));
+    await capture(
+      'cloud-restore-confirmation',
+      find.text('Restore from cloud?'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    cloud.dispose();
+    await model.flush();
+    model.dispose();
   });
 
   for (final MapEntry(key: label, value: theme) in _themes.entries) {
@@ -701,7 +824,7 @@ void main() {
       final key = GlobalKey();
       final rows = (entries.length / columns).ceil();
       await tester.binding.setSurfaceSize(
-        Size(columns * width + 32, rows * (height + 39) + 32),
+        Size(columns * width + 32, rows * (height + 52) + 32),
       );
       await tester.pumpWidget(
         RepaintBoundary(
@@ -714,7 +837,7 @@ void main() {
                 padding: const EdgeInsets.all(16),
                 child: GridView.count(
                   crossAxisCount: columns,
-                  mainAxisExtent: height + 39,
+                  mainAxisExtent: height + 52,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
                     for (final (label, art) in entries)
@@ -746,17 +869,27 @@ void main() {
 
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await sheet('controls', [
-      for (final glyph in ControlGlyph.values)
-        (glyph.name, PathIcon(glyph, size: 24)),
+      for (final (label, icon) in const [
+        ('Undo', Icons.undo_rounded),
+        ('Clear', Icons.refresh_rounded),
+        ('Hint', Icons.lightbulb_outline_rounded),
+        ('Play', Icons.play_arrow_rounded),
+        ('Watch ad', Icons.ondemand_video_rounded),
+        ('Equipped', Icons.check_rounded),
+        ('Share', Icons.share_rounded),
+        ('Settings', Icons.settings_rounded),
+      ])
+        (label, Icon(icon, size: 24)),
     ]);
     await sheet('resources', [
-      for (final kind in ArtKind.values) (kind.name, GameArt(kind, size: 54)),
+      for (final kind in SemanticAsset.values)
+        (kind.name, SemanticAssetImage(kind, size: 54)),
     ], columns: 5);
     await sheet('boost-art', [
       for (final boost in Boost.values)
         (
           '${boost.multiplier}× · ${boost.minutes} min',
-          Image.asset(boostAssetPath(boost), width: 62, height: 62),
+          SemanticAssetImage(semanticAssetForBoost(boost), size: 62),
         ),
     ], columns: 4);
     await sheet(
@@ -794,12 +927,12 @@ void main() {
       'reward-illustrations',
       [
         for (final kind in [
-          ArtKind.coinStack3,
-          ArtKind.gift,
-          ArtKind.crate,
-          ArtKind.crown,
+          SemanticAsset.coinPackSilver,
+          SemanticAsset.mysteryDiscovery,
+          SemanticAsset.supplyCrate,
+          SemanticAsset.premium,
         ])
-          (kind.name, GameArt(kind, size: 96)),
+          (kind.name, SemanticAssetImage(kind, size: 96)),
       ],
       columns: 4,
       height: 106,

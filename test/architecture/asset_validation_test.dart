@@ -32,10 +32,16 @@ void main() {
   });
 
   test('every semantic artwork entry has its own bundled illustration', () {
+    final source = _libSource();
     final paths = <String>{};
     final missing = <String>[];
     final duplicates = <String>[];
     for (final asset in SemanticAsset.values) {
+      expect(
+        source,
+        matches(RegExp('SemanticAsset\\.${asset.name}\\b')),
+        reason: 'unused semantic illustration: ${asset.name}',
+      );
       expect(asset.path, startsWith('assets/art/'));
       if (!File(asset.path).existsSync())
         missing.add('${asset.name}: ${asset.path}');

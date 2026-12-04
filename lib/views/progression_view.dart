@@ -105,23 +105,6 @@ String _formatEffect(Research item, int value) => switch (item) {
   Research.savings || Research.procurement => '-$value% boost price',
 };
 
-/// Vector fallback icon per research item if asset loading fails.
-IconData _researchIcon(Research item) => switch (item) {
-  Research.magnet => Icons.paid_outlined,
-  Research.golden => Icons.route_outlined,
-  Research.fortune => Icons.event_available_outlined,
-  Research.mastery => Icons.military_tech_outlined,
-  Research.hunter => Icons.inventory_2_outlined,
-  Research.collector => Icons.back_hand_outlined,
-  Research.efficiency => Icons.hourglass_bottom_rounded,
-  Research.savings => Icons.savings_outlined,
-  Research.momentum => Icons.trending_up_rounded,
-  Research.specialist => Icons.calendar_month_outlined,
-  Research.tuning => Icons.tune_rounded,
-  Research.procurement => Icons.receipt_long_outlined,
-  Research.scout => Icons.local_shipping_outlined,
-};
-
 /// True when text is scaled enough that side-by-side layouts no longer fit.
 bool _largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(14) / 14 > 1.2;
@@ -450,11 +433,7 @@ class _ProgressionViewState extends State<ProgressionView> {
         .copyWith(color: unlocked ? p.ink : p.mutedInk);
     final art = SizedBox.square(
       dimension: 44,
-      child: SemanticAssetImage(
-        semanticAssetForResearch(item),
-        size: 44,
-        fallback: Icon(_researchIcon(item), size: 32, color: p.mutedInk),
-      ),
+      child: SemanticAssetImage(semanticAssetForResearch(item), size: 44),
     );
     final largeText = _largeText(context);
     return Padding(
@@ -683,11 +662,6 @@ class _ProgressionViewState extends State<ProgressionView> {
           child: SemanticAssetImage(
             semanticAssetForBoost(boost),
             size: size - 12,
-            fallback: Icon(
-              Icons.bolt_rounded,
-              size: size - 16,
-              color: p.accent,
-            ),
           ),
         ),
       ),

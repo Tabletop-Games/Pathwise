@@ -10,6 +10,7 @@ import '../logic/sound_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/user_preferences.dart';
+import 'art/game_assets.dart';
 import 'game_art.dart';
 
 /// Triggers coordinated UI feedback when [AppModel] is in scope.
@@ -253,7 +254,8 @@ class CoinMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => GameArt(ArtKind.coin, size: size);
+  Widget build(BuildContext context) =>
+      SemanticAssetImage(SemanticAsset.coin, size: size);
 }
 
 /// Price shown as coin icon and number. The currency is never spelled out.
@@ -573,7 +575,7 @@ class ProgressPips extends StatelessWidget {
           for (var i = 0; i < total; i++) ...[
             if (i > 0) const SizedBox(width: 6),
             if (finalReward && i == total - 1)
-              GameArt(ArtKind.gift, size: 26)
+              SemanticAssetImage(SemanticAsset.mysteryDiscovery, size: 26)
             else
               AnimatedContainer(
                 duration: MediaQuery.disableAnimationsOf(context)
@@ -644,7 +646,7 @@ class RewardAmount extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GameArt(ArtKind.coin, size: size),
+          SemanticAssetImage(SemanticAsset.coin, size: size),
           const SizedBox(width: 8),
           Text(
             '${plus ? '+' : ''}$amount',

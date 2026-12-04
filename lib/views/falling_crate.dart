@@ -120,7 +120,6 @@ class _FallingCrateState extends State<FallingCrate>
               icon: const SemanticAssetImage(
                 SemanticAsset.supplyCrate,
                 size: _size,
-                fallback: Icon(Icons.inventory_2_rounded),
               ),
               constraints: const BoxConstraints.tightFor(
                 width: _size,
@@ -188,11 +187,7 @@ class _CrateRewardState extends State<_CrateReward> {
         curve: Curves.easeOut,
         builder: (context, scale, child) =>
             Transform.scale(scale: scale, child: child),
-        child: const SemanticAssetImage(
-          SemanticAsset.supplyCrate,
-          size: 84,
-          fallback: Icon(Icons.inventory_2_rounded, size: 56),
-        ),
+        child: const SemanticAssetImage(SemanticAsset.supplyCrate, size: 84),
       ),
       title: 'Supply crate',
       body: 'Finish the video to earn the coins in this crate.',

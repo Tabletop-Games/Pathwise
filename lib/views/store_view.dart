@@ -455,11 +455,7 @@ class _StoreViewState extends State<StoreView> {
         ),
       ],
     );
-    const art = SemanticAssetImage(
-      SemanticAsset.coin,
-      size: 48,
-      fallback: CoinMark(size: 40),
-    );
+    const art = SemanticAssetImage(SemanticAsset.coin, size: 48);
     return _accentHighlightCard(
       palette: palette,
       highlight: true,
@@ -1223,11 +1219,7 @@ class _PackTile extends StatelessWidget {
     final p = context.palette;
     final details = product;
     final buyable = details != null && enabled;
-    final art = SemanticAssetImage(
-      asset,
-      size: 48,
-      fallback: CoinMark(size: 40),
-    );
+    final art = SemanticAssetImage(asset, size: 48);
     final amount = FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
@@ -1347,7 +1339,6 @@ typedef _ProductInfo = ({
   String title,
   String description,
   SemanticAsset asset,
-  IconData icon,
 });
 
 const _productInfos = <String, _ProductInfo>{
@@ -1355,32 +1346,27 @@ const _productInfos = <String, _ProductInfo>{
     title: 'Premium',
     description: 'All current and future themes and path tips, with banner and exit ads removed.',
     asset: SemanticAsset.premium,
-    icon: Icons.workspace_premium_rounded,
   ),
   cosmeticsProduct: (
     title: 'Complete Cosmetics',
     description: 'All current and future themes and path tips.',
     asset: SemanticAsset.completeCosmetics,
-    icon: Icons.auto_awesome_outlined,
   ),
   removeAdsProduct: (
     title: 'Remove Ads',
     description:
         'No banner or exit ads. Optional reward videos remain available.',
     asset: SemanticAsset.removeAds,
-    icon: Icons.block_rounded,
   ),
   themePassProduct: (
     title: 'Themes Forever',
     description: 'Every current and future theme.',
     asset: SemanticAsset.themesForever,
-    icon: Icons.palette_outlined,
   ),
   pathTipsProduct: (
     title: 'Path Tips Forever',
     description: 'Every current and future path tip.',
     asset: SemanticAsset.pathTipsForever,
-    icon: Icons.route_outlined,
   ),
 };
 
@@ -1483,11 +1469,7 @@ class _StateBadge extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (settled) ...[
-            SemanticAssetImage(
-              SemanticAsset.check,
-              size: 16,
-              fallback: Icon(Icons.check_rounded, size: 16, color: p.route),
-            ),
+            Icon(Icons.check_rounded, size: 16, color: p.route),
             const SizedBox(width: 4),
           ],
           Flexible(
@@ -1568,11 +1550,6 @@ class _PremiumHero extends StatelessWidget {
                     child: SemanticAssetImage(
                       info.asset,
                       size: featured ? 64 : 36,
-                      fallback: Icon(
-                        info.icon,
-                        size: featured ? 48 : 28,
-                        color: p.route,
-                      ),
                     ),
                   ),
                 ),
@@ -1687,11 +1664,7 @@ class _ProductRow extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.all(GameTokens.space2xs),
-                child: SemanticAssetImage(
-                  info.asset,
-                  size: 36,
-                  fallback: Icon(info.icon, size: 26, color: p.route),
-                ),
+                child: SemanticAssetImage(info.asset, size: 36),
               ),
             ),
             const SizedBox(width: GameTokens.spaceSm),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -6,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/game_controller.dart';
 import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/model/app_themes.dart';
+import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/user_preferences.dart';
+import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 
 class _Controls implements BoardControls, RejectionControls {
@@ -57,6 +60,25 @@ class _Controls implements BoardControls, RejectionControls {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    final cache = GameAssetCache.instance;
+    final loaded = Completer<void>();
+    final path = tipAssetPath(PathTip.classic);
+    void check() {
+      if (!loaded.isCompleted && cache.imageFor(path) != null)
+        loaded.complete();
+    }
+
+    cache.addListener(check);
+    try {
+      check();
+      await loaded.future.timeout(const Duration(seconds: 10));
+    } finally {
+      cache.removeListener(check);
+    }
+  });
+
   testWidgets(
     'invalid drag paints a temporary path without mutating the route',
     (tester) async {
@@ -102,7 +124,9 @@ void main() {
           format: ui.ImageByteFormat.rawRgba,
         ))!;
         final offset = (50 * picture.width + 125) * 4;
-        expect(bytes.getUint8(offset + 3), 0);
+        expect(bytes.getUint8(offset + 3), greaterThan(200));
+        // The tip stops before the checkpoint number.
+        expect(bytes.getUint8((50 * picture.width + 150) * 4 + 3), 0);
         picture.dispose();
       });
       await gesture.moveTo(topLeft + const Offset(160, 50));
@@ -424,7 +448,7 @@ void main() {
       expect(controls.path, [0, 3], reason: 'the route has not changed');
       final tip = await pixel(50, 185);
       expect(tip[3], greaterThan(0), reason: 'something is painted at the tip');
-      expect(tip[0], greaterThan(200));
+      expect(tip[1], greaterThan(tip[0] + 30));
       expect(
         (await pixel(64, 155))[3],
         0,
@@ -548,7 +572,8 @@ void main() {
       ))!;
       final tip = (150 * image.width + 122) * 4;
       final original = (150 * image.width + 50) * 4;
-      expect(bytes.getUint8(tip), greaterThan(200));
+      expect(bytes.getUint8(tip + 3), greaterThan(200));
+      expect(bytes.getUint8(tip + 1), greaterThan(bytes.getUint8(tip) + 30));
       expect(
         bytes.getUint8(original),
         closeTo((palette.route.r * 255).round(), 1),

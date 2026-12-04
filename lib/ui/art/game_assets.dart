@@ -88,23 +88,13 @@ const journeyPropPaths = <String>[
 
 String tipAssetPath(PathTip tip) => 'assets/art/tips/${tip.name}.webp';
 
-String boostAssetPath(Boost boost) => switch (boost) {
-  Boost.doubleTen => 'assets/art/ui/boost_2x_fast.webp',
-  Boost.doubleSixty => 'assets/art/ui/boost_2x_long.webp',
-  Boost.tripleFifteen => 'assets/art/ui/boost_3x.webp',
-  Boost.quadrupleTen => 'assets/art/ui/boost_4x.webp',
-};
-
 /// Stable semantic IDs for illustrations. Screens ask for the meaning
 /// ("streak flame", "freeze", "research: coin magnet"), never for a file, so
 /// artwork is registered here without touching any screen. Every ID maps to a
-/// finished bundled illustration; failed loads use `SemanticAssetImage`'s
-/// optional fallback.
+/// finished bundled illustration.
 enum SemanticAsset {
-  // Streaks and daily play. The flame is the streak; momentum is a distinct
-  // reward and must not reuse it.
+  // Streaks and daily play.
   streakFlame('assets/art/ui/flame.webp'),
-  momentum('assets/art/ui/momentum.webp'),
   freeze('assets/art/ui/freeze.webp'),
   dailyChallenge('assets/art/ui/daily.webp'),
   timeAttack('assets/art/ui/timer.webp'),
@@ -116,7 +106,6 @@ enum SemanticAsset {
   treasureOpen('assets/art/resources/chest_open.webp'),
   hint('assets/art/resources/hint.webp'),
   coin('assets/art/resources/coin.webp'),
-  videoReward('assets/art/ui/video_reward.webp'),
   mysteryDiscovery('assets/art/ui/gift.webp'),
 
   // Generic achievement emblem, used for notifications that name no category.
@@ -164,7 +153,6 @@ enum SemanticAsset {
   boostEndurance('assets/art/ui/boost_2x_long.webp'),
   boostPowerSurge('assets/art/ui/boost_3x.webp'),
   boostRoyalRush('assets/art/ui/boost_4x.webp'),
-  boostGeneric('assets/art/ui/boost.webp'),
   boostsNavigation('assets/art/ui/boosts_nav.webp'),
 
   // Store. One ID per coin pack, in ascending size.
@@ -186,9 +174,7 @@ enum SemanticAsset {
   mechanicGate('assets/art/ui/mechanic_gate.webp'),
   mechanicPortal('assets/art/ui/mechanic_portal.webp'),
 
-  // Misc.
-  lock('assets/art/ui/lock.webp'),
-  check('assets/art/ui/check.webp');
+  journeyCompass('assets/art/ui/compass.webp');
 
   const SemanticAsset(this.path);
 

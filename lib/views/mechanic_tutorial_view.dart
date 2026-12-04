@@ -14,7 +14,7 @@ import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';
 
-/// Mechanic emblem with a vector fallback if asset loading fails.
+/// The illustrated emblem for a mechanic taught on the practice board.
 class MechanicEmblem extends StatelessWidget {
   const MechanicEmblem(this.mechanic, {this.size = 32, super.key});
   final MechanicTutorial mechanic;
@@ -22,17 +22,7 @@ class MechanicEmblem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = switch (mechanic) {
-      MechanicTutorial.walls => Icons.view_week_rounded,
-      MechanicTutorial.ice => Icons.ac_unit_rounded,
-      MechanicTutorial.gate => Icons.vpn_key_rounded,
-      MechanicTutorial.portal => Icons.radio_button_checked_rounded,
-    };
-    return SemanticAssetImage(
-      semanticAssetForMechanic(mechanic),
-      size: size,
-      fallback: Icon(icon, size: size * .8, color: context.palette.route),
-    );
+    return SemanticAssetImage(semanticAssetForMechanic(mechanic), size: size);
   }
 }
 

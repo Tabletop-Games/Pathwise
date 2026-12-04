@@ -166,7 +166,10 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                   constraints: const BoxConstraints(maxWidth: 550),
                   child: ListTile(
                     minTileHeight: 56,
-                    leading: GameArt(ArtKind.treasure, size: 34),
+                    leading: SemanticAssetImage(
+                      SemanticAsset.treasureClosed,
+                      size: 34,
+                    ),
                     title: Text(
                       treasureCount == 1
                           ? 'Chapter treasure ready'
@@ -927,8 +930,10 @@ class _ChestStop extends StatelessWidget {
           context,
           builder: (dialogContext) => GameDialog(
             title: '${chapterName(chapter)} treasure',
-            art: GameArt(
-              claimed ? ArtKind.treasureOpen : ArtKind.treasure,
+            art: SemanticAssetImage(
+              claimed
+                  ? SemanticAsset.treasureOpen
+                  : SemanticAsset.treasureClosed,
               size: 56,
             ),
             body: claimed
@@ -996,8 +1001,10 @@ class _ChestStop extends StatelessWidget {
                           ),
                           Positioned(
                             top: 0,
-                            child: GameArt(
-                              claimed ? ArtKind.treasureOpen : ArtKind.treasure,
+                            child: SemanticAssetImage(
+                              claimed
+                                  ? SemanticAsset.treasureOpen
+                                  : SemanticAsset.treasureClosed,
                               size: 30,
                             ),
                           ),
@@ -1092,7 +1099,10 @@ Future<void> showChapterTreasures(BuildContext context) async {
                     ),
                     child: Row(
                       children: [
-                        GameArt(ArtKind.treasure, size: 38),
+                        SemanticAssetImage(
+                          SemanticAsset.treasureClosed,
+                          size: 38,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
