@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../logic/game_controller.dart';
 import '../logic/level_one.dart';
 import '../logic/mechanic_tutorials.dart';
+import '../logic/puzzle.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../ui/game_components.dart';
@@ -24,7 +25,8 @@ class _LevelOneDemo extends StatefulWidget {
   State<_LevelOneDemo> createState() => _LevelOneDemoState();
 }
 
-class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
+class _LevelOneDemoState extends State<_LevelOneDemo>
+    implements BoardControls, RejectionControls {
   bool _saving = false;
   bool _saved = false;
 
@@ -59,7 +61,8 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
 
   @override
   bool begin(int cell) {
-    if ((!path.contains(cell) && !canStep(cell)) || !_game.begin(cell)) {
+    if (!path.contains(cell) && !canStep(cell)) return false;
+    if (!context.read<AppModel>().beginPracticeStroke(_game, cell)) {
       return false;
     }
     setState(() {});
@@ -71,13 +74,28 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
     final route = path;
     if ((canStep(cell) ||
             (route.length > 1 && cell == route[route.length - 2])) &&
-        _game.step(cell) != RouteEdit.none) {
+        context.read<AppModel>().stepPracticeStroke(_game, cell)) {
       if (_game.complete) {
         _saveSolve();
       }
       setState(() {});
     }
   }
+
+  @override
+  RejectedMove? rejectionFor(int cell) {
+    if (complete ||
+        cell == tip ||
+        (_game.length > 1 && cell == path[_game.length - 2]))
+      return null;
+    final issue = _game.rejectionFor(cell);
+    if (issue != null || canStep(cell)) return issue;
+    // A legal puzzle move can still leave the guided route.
+    return (reason: MoveRejection.checkpoint, from: tip, target: cell);
+  }
+
+  @override
+  void rejectHaptic() => context.read<AppModel>().rejectHaptic();
 
   @override
   void end() => _game.end();

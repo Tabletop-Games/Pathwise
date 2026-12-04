@@ -687,6 +687,7 @@ class ResultNavigation extends StatelessWidget {
   const ResultNavigation({
     required this.primary,
     this.secondary = const [],
+    this.centeredAction,
     super.key,
   });
 
@@ -694,6 +695,7 @@ class ResultNavigation extends StatelessWidget {
 
   /// Build these with `GameButton(compact: true, variant: secondary)`.
   final List<Widget> secondary;
+  final Widget? centeredAction;
 
   @override
   Widget build(BuildContext context) {
@@ -725,6 +727,10 @@ class ResultNavigation extends StatelessWidget {
                 ],
               ],
             ),
+        ],
+        if (centeredAction case final action?) ...[
+          const SizedBox(height: GameTokens.gap),
+          Center(child: action),
         ],
       ],
     );

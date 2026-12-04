@@ -2598,6 +2598,7 @@ class AppModel extends ChangeNotifier
       return;
     } else if (!fromHint) {
       _emitMoveFeedback(
+        game: _game!,
         edit: edit,
         connectedCheckpoint: connectedCheckpoint,
         addedCells: addedCells,
@@ -2610,6 +2611,7 @@ class AppModel extends ChangeNotifier
   }
 
   void _emitMoveFeedback({
+    required GameController game,
     required RouteEdit edit,
     required bool connectedCheckpoint,
     required List<int> addedCells,
@@ -2618,13 +2620,13 @@ class AppModel extends ChangeNotifier
       feedback(HapticEvent.retract, SoundEvent.retract);
       return;
     }
-    final puzzle = _game?.puzzle;
-    if (puzzle != null && addedCells.isNotEmpty) {
+    final puzzle = game.puzzle;
+    if (addedCells.isNotEmpty) {
       final portal = puzzle.portal;
       if (portal != null &&
           addedCells.any((cell) => puzzle.portalPartner(cell) != null) &&
-          _game!.path.contains(portal.$1) &&
-          _game!.path.contains(portal.$2)) {
+          game.path.contains(portal.$1) &&
+          game.path.contains(portal.$2)) {
         feedback(HapticEvent.portal, SoundEvent.portal);
         return;
       }
@@ -2642,11 +2644,39 @@ class AppModel extends ChangeNotifier
         return;
       }
     }
-    if (endedEarly || connectedCheckpoint) {
+    if (game.tip == puzzle.finish || connectedCheckpoint) {
       feedback(HapticEvent.checkpoint, SoundEvent.checkpoint);
     } else {
       feedback(HapticEvent.step, SoundEvent.step);
     }
+  }
+
+  /// Emits the same movement feedback as gameplay for an isolated practice
+  /// controller. One route edit can include several forced ice or portal cells.
+  bool beginPracticeStroke(GameController game, int cell) =>
+      _practiceEdit(game, () => game.begin(cell));
+
+  bool stepPracticeStroke(GameController game, int cell) =>
+      _practiceEdit(game, () => game.step(cell) != RouteEdit.none);
+
+  bool _practiceEdit(GameController game, bool Function() edit) {
+    final previousLength = game.length;
+    final previousCheckpoint = game.nextCheckpoint;
+    if (!edit()) return false;
+    if (game.complete) {
+      feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
+    } else if (game.length == previousLength) {
+      feedback(HapticEvent.button, SoundEvent.step);
+    } else {
+      final advanced = game.length > previousLength;
+      _emitMoveFeedback(
+        game: game,
+        edit: advanced ? RouteEdit.advance : RouteEdit.retract,
+        connectedCheckpoint: game.nextCheckpoint > previousCheckpoint,
+        addedCells: advanced ? game.path.sublist(previousLength) : const [],
+      );
+    }
+    return true;
   }
 
   Future<bool> completeLevelOneFromDemo() async {
@@ -2684,8 +2714,6 @@ class AppModel extends ChangeNotifier
     _attempts.remove(id.key);
     final saved = await _persistCampaign(rollback);
     if (!_disposed) {
-      if (saved)
-        feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
       notifyListeners();
     }
     return saved;
