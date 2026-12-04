@@ -18,10 +18,27 @@ import 'main_menu_view.dart';
 
 part 'journey_landscape.dart';
 
-/// A reverse, lazy route. Even distant level jumps require one offset
-/// calculation and build only the rows around the destination.
+/// A reverse, lazy route that builds only the rows around the viewport.
 class CampaignJourneyView extends StatefulWidget {
   const CampaignJourneyView({super.key});
+
+  static Future<void> prepare(BuildContext context) async {
+    final chapter = chapterFor(context.read<AppModel>().highestUnlocked);
+    await Future.wait([
+      GameAssetCache.instance.preloadJourneyChapter(chapter),
+      for (final path in const [
+        'assets/art/journey/iso_platform_completed.png',
+        'assets/art/journey/iso_platform_current.png',
+        'assets/art/journey/iso_platform_locked.png',
+      ])
+        precacheImage(ResizeImage(AssetImage(path), width: 256), context),
+      for (final path in const [
+        'assets/art/journey/prop_signpost.webp',
+        'assets/art/journey/iso_pedestal.png',
+      ])
+        precacheImage(AssetImage(path), context),
+    ]);
+  }
 
   @override
   State<CampaignJourneyView> createState() => _CampaignJourneyViewState();
@@ -161,29 +178,33 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                             _lastFocusedLevel != null &&
                             _lastFocusedLevel != highest;
                         _lastFocusedLevel = highest;
-                        final previousOffset = _scroll?.hasClients == true
-                            ? _scroll!.offset
-                            : null;
-                        _scroll ??= ScrollController(
-                          initialScrollOffset: _focusedOffset(
-                            _slotForLevel(
-                              math.min(highest, _maxLevelForExtent(_extent)),
-                            ),
-                            constraints.maxHeight,
-                          ),
-                        )..addListener(_prefetchScenery);
-                        if (refocus ||
-                            (previousOffset != null && oldExtent != _extent)) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!mounted) return;
-                            if (refocus) {
-                              _focusLevel(highest);
-                            } else if (_scroll!.hasClients) {
-                              _scroll!.jumpTo(
-                                previousOffset! * _extent / oldExtent,
-                              );
-                            }
-                          });
+                        final previous = _scroll;
+                        if (previous == null ||
+                            refocus ||
+                            oldExtent != _extent) {
+                          final anchor =
+                              !refocus && previous?.hasClients == true
+                              ? previous!.offset * _extent / oldExtent
+                              : _focusedOffset(
+                                  _slotForLevel(
+                                    math.min(
+                                      highest,
+                                      _maxLevelForExtent(_extent),
+                                    ),
+                                  ),
+                                  constraints.maxHeight,
+                                );
+                          _scroll = ScrollController(
+                            initialScrollOffset: anchor,
+                            keepScrollOffset: false,
+                          )..addListener(_prefetchScenery);
+                          _warmScenery(chapterFor(highest));
+                          if (previous != null) {
+                            previous.removeListener(_prefetchScenery);
+                            WidgetsBinding.instance.addPostFrameCallback(
+                              (_) => previous.dispose(),
+                            );
+                          }
                         }
                         return Stack(
                           children: [
@@ -201,6 +222,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                               ),
                             ),
                             ListView.builder(
+                              key: ObjectKey(_scroll),
                               padding: EdgeInsets.zero,
                               reverse: true,
                               itemExtent: _extent,

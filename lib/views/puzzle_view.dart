@@ -959,7 +959,9 @@ class _CompletionState extends State<_Completion> {
       label: 'Replay',
       icon: Icons.replay_rounded,
       compact: true,
-      variant: GameButtonVariant.secondary,
+      variant: isLevel
+          ? GameButtonVariant.tertiary
+          : GameButtonVariant.secondary,
       onPressed: () => id.mode == PlayMode.daily
           ? model.replayDaily(id.value as String)
           : model.open(id, replay: true),
@@ -973,7 +975,9 @@ class _CompletionState extends State<_Completion> {
       label: leaveLabel,
       icon: isLevel ? Icons.map_outlined : null,
       compact: true,
-      variant: GameButtonVariant.secondary,
+      variant: isLevel
+          ? GameButtonVariant.tertiary
+          : GameButtonVariant.secondary,
       semanticLabel: isLevel ? 'Return to Journey' : null,
       onPressed: returnAction,
     );
@@ -1023,18 +1027,20 @@ class _CompletionState extends State<_Completion> {
             ),
           replayAction,
           if (next != null) leaveAction,
-          if (isLevel && SharePromptPolicy.levelMilestone(id.level))
-            GameButton(
-              label: 'Share milestone',
-              icon: Icons.share_outlined,
-              compact: true,
-              variant: GameButtonVariant.secondary,
-              onPressed: () => const ShareDestinationService().open(
-                ShareResult.level(level: id.level, total: model.levelsSolved),
-                ShareDestination.android,
-              ),
-            ),
         ],
+        centeredAction: isLevel && SharePromptPolicy.levelMilestone(id.level)
+            ? GameButton(
+                label: 'Share milestone',
+                icon: Icons.share_outlined,
+                compact: true,
+                variant: GameButtonVariant.secondary,
+                onPressed: () => const ShareDestinationService().open(
+                  ShareResult.level(level: id.level, total: model.levelsSolved),
+                  ShareDestination.android,
+                ),
+                expand: false,
+              )
+            : null,
       ),
     );
   }

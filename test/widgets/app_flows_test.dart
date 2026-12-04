@@ -710,6 +710,62 @@ void main() {
       model.dispose();
     },
   );
+  testWidgets(
+    'results stay mounted until Journey is ready and reuse its route',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {'highestUnlocked': 3},
+        loader: (_) async => fixture(),
+      )..setHaptics(false);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+      );
+      await tester.runAsync(
+        () => CampaignJourneyView.prepare(
+          tester.element(find.byType(Scaffold).first),
+        ),
+      );
+
+      Future<void> solveAndReturn(int level) async {
+        final route = fixture().solution;
+        model.begin(route.first);
+        for (final cell in route.skip(1)) {
+          model.step(cell);
+        }
+        model.end();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(find.text('Level complete!'), findsOneWidget);
+        final journey = find.bySemanticsLabel('Return to Journey');
+        await tester.ensureVisible(journey);
+        await tester.tap(journey);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(model.activeId?.value, level);
+        await tester.pumpAndSettle();
+        expect(model.activeId, isNull);
+        expect(
+          find.bySemanticsLabel('Level ${level + 1}, current'),
+          findsOneWidget,
+        );
+      }
+
+      await tester.tap(find.text('Continue · Level 3'));
+      await tester.pumpAndSettle();
+      await solveAndReturn(3);
+      final map = tester.state(find.byType(CampaignJourneyView));
+      await tester.tap(_journeyLevel(4));
+      await tester.pumpAndSettle();
+      await solveAndReturn(4);
+      expect(tester.state(find.byType(CampaignJourneyView)), same(map));
+      await tester.pumpWidget(const SizedBox.shrink());
+      model.dispose();
+    },
+  );
+
   testWidgets('Journey keeps continuous exploration and recentering', (
     tester,
   ) async {

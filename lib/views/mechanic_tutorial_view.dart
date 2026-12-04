@@ -89,14 +89,15 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
   bool canStep(int cell) => game.canStep(cell);
   @override
   bool begin(int cell) {
-    final result = game.begin(cell);
+    final result = context.read<AppModel>().beginPracticeStroke(game, cell);
     if (result) setState(() {});
     return result;
   }
 
   @override
   void step(int cell) {
-    if (game.step(cell) != RouteEdit.none) setState(() {});
+    if (context.read<AppModel>().stepPracticeStroke(game, cell))
+      setState(() {});
   }
 
   @override
@@ -126,7 +127,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
   }
 
   @override
-  void rejectHaptic() => context.read<AppModel>().haptic.error();
+  void rejectHaptic() => context.read<AppModel>().rejectHaptic();
 
   Future<void> done(bool skipped) async {
     if (busy) return;

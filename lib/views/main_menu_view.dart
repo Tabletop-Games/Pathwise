@@ -59,59 +59,55 @@ Future<void> openPuzzle(
   } else {
     unawaited(vm.preparePuzzle(id, replay: replay));
   }
-  final returnToLevels = await Navigator.of(context).push<bool>(
-    MaterialPageRoute(
-      builder: (routeContext) =>
-          PuzzleView(onReturnToLevels: () => Navigator.pop(routeContext, true)),
+  final navigator = Navigator.of(context);
+  final origin = ModalRoute.of(context);
+  MaterialPageRoute<void>? journey;
+  var returning = false;
+  late final MaterialPageRoute<void> puzzle;
+  puzzle = MaterialPageRoute(
+    builder: (routeContext) => PuzzleView(
+      onReturnToLevels: () async {
+        if (returning) return;
+        returning = true;
+        try {
+          await CampaignJourneyView.prepare(routeContext);
+          if (!routeContext.mounted || !puzzle.isCurrent) return;
+          if (fromJourney) {
+            navigator.pop();
+          } else {
+            // Replacing the results keeps them in the transition until the
+            // map is ready to paint. A pop followed by a push exposes Home.
+            journey = MaterialPageRoute(
+              builder: (_) => const CampaignJourneyView(),
+            );
+            unawaited(navigator.pushReplacement<void, void>(journey!));
+          }
+        } finally {
+          returning = false;
+        }
+      },
     ),
   );
+  await navigator.push(puzzle);
+  // Clearing the active puzzle earlier makes the exiting route rebuild as an
+  // empty widget while Android can still see it.
+  await puzzle.completed;
   final finished = model.completedThisVisit;
+  bool canPresent() =>
+      context.mounted &&
+      !model.adFree &&
+      (journey ?? origin)?.isCurrent == true &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   await vm.handlePuzzleExit(
     completedBeforeExit: !timeAttack && finished,
-    canPresentAd:
-        context.mounted &&
-        ModalRoute.isCurrentOf(context) == true &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
-    stillPresent: () =>
-        context.mounted &&
-        !model.adFree &&
-        model.activeId == null &&
-        ModalRoute.isCurrentOf(context) == true &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+    canPresentAd: canPresent(),
+    stillPresent: () => canPresent() && model.activeId == null,
   );
-  if (!timeAttack && finished && !model.adFree && context.mounted) {
-    bool canPresent() =>
-        context.mounted &&
-        !model.adFree &&
-        model.activeId == null &&
-        ModalRoute.isCurrentOf(context) == true &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    if (canPresent()) unawaited(ads.prepare(canPresent: canPresent));
+  if (!timeAttack && finished && canPresent()) {
+    unawaited(
+      ads.prepare(canPresent: () => canPresent() && model.activeId == null),
+    );
   }
-  if (returnToLevels == true &&
-      !fromJourney &&
-      context.mounted &&
-      ModalRoute.isCurrentOf(context) == true) {
-    await _openJourney(context);
-  }
-}
-
-Future<void> _prepareJourney(BuildContext context) async {
-  final chapter = chapterFor(context.read<AppModel>().highestUnlocked);
-  await Future.wait([
-    GameAssetCache.instance.preloadJourneyChapter(chapter),
-    for (final path in const [
-      'assets/art/journey/iso_platform_completed.png',
-      'assets/art/journey/iso_platform_current.png',
-      'assets/art/journey/iso_platform_locked.png',
-    ])
-      precacheImage(ResizeImage(AssetImage(path), width: 256), context),
-    for (final path in const [
-      'assets/art/journey/prop_signpost.webp',
-      'assets/art/journey/iso_pedestal.png',
-    ])
-      precacheImage(AssetImage(path), context),
-  ]);
 }
 
 Future<void> _openJourney(BuildContext context) async {
@@ -147,7 +143,7 @@ class _MainMenuViewState extends State<MainMenuView>
       _checkLaunch();
       if (!mounted) return;
       final model = context.read<AppModel>();
-      unawaited(_prepareJourney(context));
+      unawaited(CampaignJourneyView.prepare(context));
       if (!model.adFree && model.onlineReady) {
         unawaited(
           context.read<AdService>().prepare(
