@@ -8,6 +8,7 @@ import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/journey.dart';
 import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/user_preferences.dart';
+import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/brand_mark.dart';
@@ -333,6 +334,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('wheel-video')), findsNothing);
+      expect(
+        GameAssetCache.instance.imageFor('assets/art/resources/coin.webp'),
+        isNotNull,
+        reason: 'The wheel painter must have its coin texture available',
+      );
       expect(find.text('Prize odds'), findsNothing);
       await tester.tap(find.text('Free spin'));
       await tester.pump();
@@ -344,9 +350,16 @@ void main() {
       expect(model.hintsRemaining, 3);
       expect(find.text('+${model.coinBalance - 50}'), findsOneWidget);
       expect(find.text('${model.coinBalance}'), findsOneWidget);
-      expect(find.text('Free spin'), findsNothing);
+      expect(find.text('Free spin'), findsOneWidget);
       expect(
-        find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')),
+        tester
+            .widget<GameButton>(find.byKey(const ValueKey('wheel-spin')))
+            .onPressed,
+        isNull,
+      );
+      expect(find.textContaining(RegExp(r'^\d+h \d+m$')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('wheel-cooldown-progress')),
         findsOneWidget,
       );
       final balance = model.coinBalance;
@@ -360,11 +373,8 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Free spin'), findsNothing);
-      expect(
-        find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')),
-        findsOneWidget,
-      );
+      expect(find.text('Free spin'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\d+h \d+m$')), findsOneWidget);
       expect(model.coinBalance, balance);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
