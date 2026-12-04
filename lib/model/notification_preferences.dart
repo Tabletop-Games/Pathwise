@@ -1,10 +1,12 @@
 /// Preferences and bounded activity timestamps for adaptive local notifications.
 class NotificationPreferences {
   NotificationPreferences({
-    this.enabled = false,
+    this.enabled = true,
     this.dailyReminder = true,
     this.streakReminder = true,
     this.inviteReminder = true,
+    this.rewardReminder = true,
+    this.contentReminder = true,
     this.adaptiveTiming = true,
     this.preferredMinutes = 19 * 60,
     this.quietStartMinutes = 22 * 60,
@@ -29,10 +31,12 @@ class NotificationPreferences {
     }
 
     return NotificationPreferences(
-      enabled: json['enabled'] == true,
+      enabled: json['enabled'] != false,
       dailyReminder: json['dailyReminder'] != false,
       streakReminder: json['streakReminder'] != false,
       inviteReminder: json['inviteReminder'] != false,
+      rewardReminder: json['rewardReminder'] != false,
+      contentReminder: json['contentReminder'] != false,
       adaptiveTiming: json['adaptiveTiming'] != false,
       preferredMinutes: clampMinutes(json['preferredMinutes'], 19 * 60),
       quietStartMinutes: clampMinutes(json['quietStartMinutes'], 22 * 60),
@@ -46,6 +50,8 @@ class NotificationPreferences {
   bool dailyReminder;
   bool streakReminder;
   bool inviteReminder;
+  bool rewardReminder;
+  bool contentReminder;
   bool adaptiveTiming;
   int preferredMinutes;
   int quietStartMinutes;
@@ -72,6 +78,8 @@ class NotificationPreferences {
     'dailyReminder': dailyReminder,
     'streakReminder': streakReminder,
     'inviteReminder': inviteReminder,
+    'rewardReminder': rewardReminder,
+    'contentReminder': contentReminder,
     'adaptiveTiming': adaptiveTiming,
     'preferredMinutes': preferredMinutes,
     'quietStartMinutes': quietStartMinutes,

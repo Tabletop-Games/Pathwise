@@ -710,15 +710,21 @@ class ResultNavigation extends StatelessWidget {
         primary,
         for (final line in lines) ...[
           const SizedBox(height: GameTokens.gap),
-          Row(
-            children: [
-              for (var i = 0; i < line.length; i++) ...[
-                if (i > 0) const SizedBox(width: GameTokens.gap),
-                Expanded(child: line[i]),
+          if (line.length == 1 && perLine == 2)
+            FractionallySizedBox(
+              widthFactor: .5,
+              alignment: Alignment.center,
+              child: line.single,
+            )
+          else
+            Row(
+              children: [
+                for (var i = 0; i < line.length; i++) ...[
+                  if (i > 0) const SizedBox(width: GameTokens.gap),
+                  Expanded(child: line[i]),
+                ],
               ],
-              if (line.length == 1 && perLine == 2) const Spacer(),
-            ],
-          ),
+            ),
         ],
       ],
     );
@@ -1017,38 +1023,37 @@ class WeeklyCalendarCell extends StatelessWidget {
       WeeklyCellState.missed => 'No completion recorded',
       WeeklyCellState.upcoming => 'Upcoming',
     };
+    final dateText = Text(
+      '${date.day}',
+      style: GameText.numeric(
+        TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
+      ),
+    );
+    // Keep the date and its status in a vertical layout. A corner badge made
+    // the check mark collide with two-digit dates on narrow calendar cells.
     final Widget mark = switch (state) {
-      WeeklyCellState.done => Stack(
-        alignment: Alignment.center,
+      WeeklyCellState.done => Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '${date.day}',
-            style: GameText.numeric(
-              TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
-            ),
-          ),
-          Positioned(
-            right: 1,
-            bottom: 1,
-            child: Icon(Icons.check_circle_rounded, size: 13, color: ink),
-          ),
+          dateText,
+          Icon(Icons.check_rounded, size: 13, color: ink),
         ],
       ),
-      WeeklyCellState.frozen => const SemanticAssetImage(
-        SemanticAsset.freeze,
-        size: 22,
+      WeeklyCellState.frozen => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          dateText,
+          SemanticAssetImage(SemanticAsset.freeze, size: 12),
+        ],
       ),
-      WeeklyCellState.recovered => Icon(
-        Icons.restore_rounded,
-        size: 20,
-        color: ink,
+      WeeklyCellState.recovered => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          dateText,
+          Icon(Icons.restore_rounded, size: 13, color: ink),
+        ],
       ),
-      _ => Text(
-        '${date.day}',
-        style: GameText.numeric(
-          TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
-        ),
-      ),
+      _ => dateText,
     };
     return Semantics(
       label: '${dayKey(date)}, ${isToday ? 'today, ' : ''}$status',

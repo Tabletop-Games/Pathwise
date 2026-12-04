@@ -21,14 +21,18 @@ import 'logic/notification_service.dart';
 import 'logic/play_games.dart';
 import 'model/app_model.dart';
 import 'model/app_themes.dart';
+import 'model/entitlements.dart';
 import 'model/game_state.dart';
+import 'model/progression.dart';
 import 'model/user_preferences.dart';
 import 'ui/art/game_assets.dart';
 import 'ui/game_components.dart';
+import 'views/campaign_journey_view.dart';
 import 'views/cloud_save_section.dart';
-import 'views/components/brand_mark.dart';
 import 'views/connection_view.dart';
+import 'views/fortune_view.dart';
 import 'views/main_menu_view.dart';
+import 'views/progression_view.dart';
 import 'views/streak_view.dart';
 
 void main() async {
@@ -73,7 +77,15 @@ void main() async {
   final theme = prefs is Map<String, dynamic>
       ? UserPreferences.fromJson(prefs).theme
       : PathwiseTheme.field;
+  const debugPremiumKey = 'pathwise.debug.premium.overrides';
+  Set<Capability> debugPremium = {};
   Future<AppModel> initialize() async {
+    if (kDebugMode) {
+      final names = (await keyValues.getString(debugPremiumKey))?.split(',');
+      debugPremium = Capability.values
+          .where((c) => names?.contains(c.name) ?? false)
+          .toSet();
+    }
     // The catalogue outlives AppModel so a cloud restore keeps installed packs.
     final catalogue = await CatalogueRuntime.open(
       isOnline: () => connectivity.online,
@@ -84,6 +96,16 @@ void main() async {
       snapshot: snapshot,
       bootTime: clock.read,
       debugTools: kDebugMode,
+      debugPremium: debugPremium,
+      saveDebugPremium: kDebugMode
+          ? (values) async {
+              await keyValues.setString(
+                debugPremiumKey,
+                values.map((c) => c.name).join(','),
+              );
+              debugPremium = values;
+            }
+          : null,
       debugLevelAccess: kDebugMode,
       connectivity: connectivity,
       catalogue: catalogue.catalogue,
@@ -104,11 +126,13 @@ void main() async {
     return model;
   }
 
+  WidgetsBinding.instance.deferFirstFrame();
   runApp(
     PathwiseStartup(
       theme: theme,
       clock: clock,
       initialize: initialize,
+      onReady: WidgetsBinding.instance.allowFirstFrame,
       session: session,
     ),
   );
@@ -271,6 +295,7 @@ class PathwiseStartup extends StatefulWidget {
     required this.initialize,
     this.clock,
     this.session,
+    this.onReady,
     super.key,
   });
 
@@ -281,6 +306,7 @@ class PathwiseStartup extends StatefulWidget {
   /// Present in the running app. Absent in widget tests, which only check the
   /// startup transition.
   final AppSession? session;
+  final VoidCallback? onReady;
 
   @override
   State<PathwiseStartup> createState() => _PathwiseStartupState();
@@ -288,13 +314,12 @@ class PathwiseStartup extends StatefulWidget {
 
 class _PathwiseStartupState extends State<PathwiseStartup> {
   late Future<AppModel> _startup;
+  bool _firstFrameReady = false;
 
   @override
   void initState() {
     super.initState();
-    _startup = WidgetsBinding.instance.endOfFrame.then(
-      (_) => widget.initialize(),
-    );
+    _startup = Future.sync(widget.initialize);
   }
 
   @override
@@ -304,56 +329,45 @@ class _PathwiseStartupState extends State<PathwiseStartup> {
       builder: (context, snapshot) {
         final palette = BoardPalette.palettes[widget.theme]!;
         final model = snapshot.data;
-        return AnimatedSwitcher(
-          duration: MediaQuery.maybeDisableAnimationsOf(context) == true
-              ? Duration.zero
-              : const Duration(milliseconds: 450),
-          child: model != null
-              ? widget.session != null
-                    ? PathwiseRoot(
-                        key: const ValueKey('pathwise-app'),
-                        session: widget.session!,
+        if (model == null && !snapshot.hasError) return const SizedBox.shrink();
+        if (!_firstFrameReady) {
+          _firstFrameReady = true;
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => widget.onReady?.call(),
+          );
+        }
+        return model != null
+            ? widget.session != null
+                  ? PathwiseRoot(
+                      key: const ValueKey('pathwise-app'),
+                      session: widget.session!,
+                      clock: widget.clock,
+                    )
+                  : ChangeNotifierProvider(
+                      key: const ValueKey('pathwise-app'),
+                      create: (_) => model,
+                      child: PathwiseApp(
                         clock: widget.clock,
-                      )
-                    : ChangeNotifierProvider(
-                        key: const ValueKey('pathwise-app'),
-                        create: (_) => model,
-                        child: PathwiseApp(
-                          clock: widget.clock,
-                          offerLevelOneDemo: true,
-                        ),
-                      )
-              : MaterialApp(
-                  key: const ValueKey('pathwise-loading'),
-                  title: 'Pathwise',
-                  debugShowCheckedModeBanner: false,
-                  scrollBehavior: const PathwiseScrollBehavior(),
-                  theme: palette.theme,
-                  home: Scaffold(
-                    key: const ValueKey('pathwise-splash'),
-                    backgroundColor: palette.canvas,
-                    body: snapshot.hasError
-                        ? GameStatePanel.error(
-                            title: 'Pathwise couldn’t open',
-                            message: 'Try opening the game again.',
-                            onAction: () {
-                              setState(() {
-                                _startup = widget.initialize();
-                              });
-                            },
-                          )
-                        : Center(
-                            child: SizedBox.square(
-                              dimension: 80,
-                              child: BrandMark(
-                                background: palette.route,
-                                ink: palette.onRoute,
-                              ),
-                            ),
-                          ),
+                        offerLevelOneDemo: true,
+                      ),
+                    )
+            : MaterialApp(
+                key: const ValueKey('pathwise-loading'),
+                title: 'Pathwise',
+                debugShowCheckedModeBanner: false,
+                scrollBehavior: const PathwiseScrollBehavior(),
+                theme: palette.theme,
+                home: Scaffold(
+                  backgroundColor: palette.canvas,
+                  body: GameStatePanel.error(
+                    title: 'Pathwise couldn’t open',
+                    message: 'Try opening the game again.',
+                    onAction: () => setState(() {
+                      _startup = widget.initialize();
+                    }),
                   ),
                 ),
-        );
+              );
       },
     );
   }
@@ -385,6 +399,8 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
   late final AchievementSync _achievements;
   late final NotificationService _notifications;
   Timer? _notificationSyncTimer;
+  bool _syncingNotifications = false;
+  bool _notificationSyncPending = false;
   final _navigator = GlobalKey<NavigatorState>();
   String? _lastDay;
 
@@ -459,7 +475,9 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
     if (!mounted) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool('notif_permission_prompted_v1') ?? false) return;
+      if (!_model.notificationPreferences.enabled ||
+          (prefs.getBool('notif_permission_prompted_v1') ?? false))
+        return;
       await prefs.setBool('notif_permission_prompted_v1', true);
       if (!mounted) return;
       final alreadyGranted = await _notifications.refreshPermission();
@@ -475,7 +493,73 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
 
   Future<void> _syncNotificationsNow() async {
     if (!mounted) return;
+    if (_syncingNotifications) {
+      _notificationSyncPending = true;
+      return;
+    }
+    _syncingNotifications = true;
+    try {
+      await _reconcileNotifications();
+    } finally {
+      _syncingNotifications = false;
+      if (mounted && _notificationSyncPending) {
+        _notificationSyncPending = false;
+        _scheduleNotificationSync();
+      }
+    }
+  }
+
+  Future<void> _reconcileNotifications() async {
+    final now = DateTime.now();
+    final wheelWait = _model.fortuneWait;
+    final boostClock = _model.progressionTime;
+    final boostRemaining = Boost.values
+        .map((boost) => _model.progression.remaining(boost, boostClock))
+        .where((remaining) => remaining > 0)
+        .firstOrNull;
+    final installedThrough = _model.installedCampaignThrough;
+    ({DateTime observed, int puzzles})? content;
+    if (installedThrough > 0) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        const levelKey = 'notifications_verified_catalogue_level';
+        const observedKey = 'notifications_verified_catalogue_observed';
+        const countKey = 'notifications_verified_catalogue_count';
+        final previous = prefs.getInt(levelKey) ?? installedThrough;
+        if (installedThrough > previous) {
+          await prefs.setInt(observedKey, now.millisecondsSinceEpoch);
+          await prefs.setInt(countKey, installedThrough - previous);
+        }
+        if (prefs.getInt(levelKey) != installedThrough) {
+          await prefs.setInt(levelKey, installedThrough);
+        }
+        final observed = prefs.getInt(observedKey);
+        final count = prefs.getInt(countKey);
+        if (observed != null && count != null) {
+          content = (
+            observed: DateTime.fromMillisecondsSinceEpoch(observed),
+            puzzles: count,
+          );
+        }
+      } catch (_) {
+        // The reminder is optional when local preferences are unavailable.
+      }
+    }
+    if (!mounted) return;
+    final yesterday = dayKey(DateTime(now.year, now.month, now.day - 1));
     await _notifications.syncSchedule(
+      content: content,
+      freezeUsed: _model.streak.days[yesterday] == 'protected',
+      streakMilestone:
+          _model.streakQualifiedToday &&
+          const {7, 14, 30, 50, 100, 365}.contains(_model.streak.count),
+      wheelReadyAt: wheelWait > 0
+          ? now.add(Duration(milliseconds: wheelWait))
+          : null,
+      boostEndsAt: boostRemaining == null
+          ? null
+          : now.add(Duration(milliseconds: boostRemaining)),
+      streakRecoverable: _model.dailyRecoveryDate != null,
       prefs: _model.notificationPreferences,
       dailySolvedToday: _model.dailySolvedToday,
       currentStreak: _model.streak.count,
@@ -501,6 +585,23 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
                 MaterialPageRoute(builder: (_) => const StreakView()),
               ) ??
               Future.value(),
+        );
+      case NotificationCategory.wheel:
+      case NotificationCategory.boost:
+        unawaited(
+          _navigator.currentState!.push<void>(
+            MaterialPageRoute(
+              builder: (_) => category == NotificationCategory.wheel
+                  ? const FortuneView()
+                  : const ProgressionView(boosts: true),
+            ),
+          ),
+        );
+      case NotificationCategory.content:
+        unawaited(
+          _navigator.currentState!.push<void>(
+            MaterialPageRoute(builder: (_) => const CampaignJourneyView()),
+          ),
         );
       case NotificationCategory.invite:
         unawaited(openPuzzle(ctx, PuzzleId.level(_model.highestUnlocked)));

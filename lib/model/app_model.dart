@@ -47,6 +47,8 @@ class AppModel extends ChangeNotifier
     CatalogueSync? catalogueSync,
     BootTime? Function()? bootTime,
     this.debugTools = false,
+    Set<Capability> debugPremium = const {},
+    this.saveDebugPremium,
     this.debugLevelAccess = false,
     this.connectivity,
     this.onPersisted,
@@ -61,6 +63,7 @@ class AppModel extends ChangeNotifier
        _prefs = UserPreferences.fromJson(_map(snapshot['preferences'])),
        _providedSound = sound,
        _providedHaptic = haptic {
+    if (developerMode) _debugPremium = Set.of(debugPremium);
     _levelOneDemoSeen = snapshot['levelOneDemoSeen'] is bool
         ? snapshot['levelOneDemoSeen'] as bool
         : snapshot.isNotEmpty;
@@ -129,6 +132,10 @@ class AppModel extends ChangeNotifier
     progression = Progression(_map(snapshot['progression']));
     if (snapshot['progressionBoot'] != _bootTime()?.boot) {
       progression.active.clear();
+    } else {
+      progression.sanitizeActive(
+        _bootTime()?.milliseconds ?? _wallClock().millisecondsSinceEpoch,
+      );
     }
     final savedHints = snapshot['hintBalance'];
     _hintBalance = savedHints is int
@@ -410,7 +417,7 @@ class AppModel extends ChangeNotifier
 
   late final Progression progression;
   int get progressionTime =>
-      _bootTime()?.milliseconds ?? _today().millisecondsSinceEpoch;
+      _bootTime()?.milliseconds ?? _wallClock().millisecondsSinceEpoch;
   Timer? _crateTimer;
   BootTime? _crateAnchor;
   int _unsavedCrateTime = 0;
@@ -552,6 +559,13 @@ class AppModel extends ChangeNotifier
     final now = progressionTime;
     if (!progression.canActivate(item, now)) return false;
     progression.activate(item, now);
+    return true;
+  });
+
+  /// Ends an active boost immediately. The consumed boost is not refunded.
+  Future<bool> stopBoost(Boost item) => _saveProgressionMutation(() {
+    if (progression.remaining(item, progressionTime) <= 0) return false;
+    progression.active.remove(item.name);
     return true;
   });
 
@@ -844,6 +858,8 @@ class AppModel extends ChangeNotifier
   LevelUnavailable? levelUnavailable;
 
   /// What the background level download is doing, or null with no downloads.
+  int get installedCampaignThrough => _catalogue?.installedThrough ?? 0;
+
   SyncStatus? get catalogueStatus => _catalogueSync?.status;
 
   /// Asks for the pack the player is waiting for. The level opens again by
@@ -952,7 +968,31 @@ class AppModel extends ChangeNotifier
   ];
 
   /// The single resolution of what the player's purchases allow.
-  Set<Capability> get capabilities => effectiveCapabilities(_permanent);
+  Set<Capability> _debugPremium = {};
+  final Future<void> Function(Set<Capability>)? saveDebugPremium;
+  Set<Capability> get debugPremium => Set.unmodifiable(_debugPremium);
+  bool _savingDebugPremium = false;
+
+  Future<bool> setDebugPremium(Set<Capability> value) async {
+    if (!developerMode || _savingDebugPremium) return false;
+    _savingDebugPremium = true;
+    try {
+      final next = Set<Capability>.unmodifiable(value);
+      await saveDebugPremium?.call(next);
+      _debugPremium = next;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _savingDebugPremium = false;
+    }
+  }
+
+  Set<Capability> get capabilities => {
+    ...effectiveCapabilities(_permanent),
+    if (developerMode) ..._debugPremium,
+  };
   Set<String> get ownedProducts => Set.unmodifiable(_permanent);
   bool get adFree => capabilities.contains(Capability.removeBannerAndExitAds);
   bool get premium => _permanent.contains(premiumProduct);

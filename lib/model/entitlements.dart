@@ -41,10 +41,14 @@ enum ProductStatus {
   available,
 }
 
-ProductStatus productStatus(String product, Set<String> owned) {
+ProductStatus productStatus(
+  String product,
+  Set<String> owned, {
+  Set<Capability> overrides = const {},
+}) {
   if (owned.contains(product)) return ProductStatus.owned;
   final needed = productCapabilities[product] ?? const <Capability>{};
-  final have = effectiveCapabilities(owned);
+  final have = {...effectiveCapabilities(owned), ...overrides};
   if (needed.isEmpty || !have.containsAll(needed)) {
     return ProductStatus.available;
   }
@@ -55,9 +59,13 @@ ProductStatus productStatus(String product, Set<String> owned) {
 
 /// A short overlap note for an [available] product, or null when nothing it
 /// grants is already owned. It states facts only and never a discount.
-String? overlapNote(String product, Set<String> owned) {
+String? overlapNote(
+  String product,
+  Set<String> owned, {
+  Set<Capability> overrides = const {},
+}) {
   final needed = productCapabilities[product] ?? const <Capability>{};
-  final have = effectiveCapabilities(owned);
+  final have = {...effectiveCapabilities(owned), ...overrides};
   final overlap = needed.intersection(have);
   if (overlap.isEmpty || overlap.length == needed.length) return null;
   final names = [

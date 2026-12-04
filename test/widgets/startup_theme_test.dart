@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
-import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/user_preferences.dart';
 
 import '../support/fixtures.dart';
@@ -44,17 +43,11 @@ void main() {
     await tester.pumpWidget(
       PathwiseStartup(theme: theme, initialize: () => startup.future),
     );
-    final splash = find.byKey(const ValueKey('pathwise-splash'));
-    expect(
-      tester.widget<Scaffold>(splash).backgroundColor,
-      BoardPalette.palettes[theme]!.canvas,
-    );
+    expect(find.byType(Scaffold), findsNothing);
     startup.complete(model);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 750));
     await tester.pumpAndSettle();
-    expect(splash, findsNothing);
     expect(find.byType(PathwiseApp), findsOneWidget);
+    expect(model.theme, theme);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

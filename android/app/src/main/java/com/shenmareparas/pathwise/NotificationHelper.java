@@ -14,7 +14,9 @@ import android.os.Build;
 import android.provider.Settings;
 import org.json.JSONException;
 import org.json.JSONObject;
+import java.util.Calendar;
 import java.util.Iterator;
+import java.util.TimeZone;
 
 final class NotificationHelper {
     static final String EXTRA_CATEGORY = "pathwise_notification_category";
@@ -27,6 +29,8 @@ final class NotificationHelper {
     static final String CHANNEL_STREAK = "pathwise_streak";
     static final String CHANNEL_INVITES = "pathwise_invites";
 
+    static final String EXTRA_TRIGGER_AT = "triggerAt";
+
     private static final String PREFS = "pathwise_scheduled_notifications";
 
     private NotificationHelper() {}
@@ -35,6 +39,12 @@ final class NotificationHelper {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
+        manager.createNotificationChannel(new NotificationChannel(
+                "pathwise_content", "New campaign puzzles", NotificationManager.IMPORTANCE_LOW
+        ));
+        manager.createNotificationChannel(new NotificationChannel(
+                "pathwise_rewards", "Rewards", NotificationManager.IMPORTANCE_LOW
+        ));
         manager.createNotificationChannel(new NotificationChannel(
                 CHANNEL_DAILY,
                 "Daily Challenge Reminders",
@@ -91,11 +101,11 @@ final class NotificationHelper {
         ensureChannels(context);
         long now = System.currentTimeMillis();
         if (triggerAtMillis <= now) {
-            triggerAtMillis = now + 5000L;
+            return;
         }
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         if (alarms == null) return;
-        PendingIntent pending = alarmIntent(context, id, channel, title, body, category);
+        PendingIntent pending = alarmIntent(context, id, channel, title, body, category, triggerAtMillis);
         alarms.cancel(pending);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending);
@@ -108,7 +118,7 @@ final class NotificationHelper {
     static void cancel(Context context, int id) {
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         if (alarms != null) {
-            alarms.cancel(alarmIntent(context, id, CHANNEL_DAILY, "", "", ""));
+            alarms.cancel(alarmIntent(context, id, CHANNEL_DAILY, "", "", "", 0));
         }
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager != null) {
@@ -134,7 +144,7 @@ final class NotificationHelper {
         }
     }
 
-    static void restoreScheduled(Context context) {
+    static void restoreScheduled(Context context, boolean afterBoot) {
         ensureChannels(context);
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
@@ -147,6 +157,24 @@ final class NotificationHelper {
                 JSONObject json = new JSONObject(raw);
                 int id = json.getInt("id");
                 long triggerAt = json.getLong("triggerAt");
+                String category = json.getString("category");
+                if (afterBoot && "boost".equals(category)) {
+                    prefs.edit().remove(key).apply();
+                    continue;
+                }
+                String savedZone = json.optString("zone");
+                TimeZone currentZone = TimeZone.getDefault();
+                if (!savedZone.isEmpty() && !savedZone.equals(currentZone.getID())
+                        && !"boost".equals(category) && !"wheel".equals(category)) {
+                    Calendar previous = Calendar.getInstance(TimeZone.getTimeZone(savedZone));
+                    previous.setTimeInMillis(triggerAt);
+                    Calendar local = Calendar.getInstance(currentZone);
+                    local.clear();
+                    local.set(previous.get(Calendar.YEAR), previous.get(Calendar.MONTH),
+                            previous.get(Calendar.DAY_OF_MONTH), previous.get(Calendar.HOUR_OF_DAY),
+                            previous.get(Calendar.MINUTE));
+                    triggerAt = local.getTimeInMillis();
+                }
                 if (triggerAt <= now) {
                     prefs.edit().remove(key).apply();
                     continue;
@@ -157,7 +185,7 @@ final class NotificationHelper {
                         json.getString("channel"),
                         json.getString("title"),
                         json.getString("body"),
-                        json.getString("category"),
+                        category,
                         triggerAt
                 );
             } catch (JSONException error) {
@@ -190,7 +218,7 @@ final class NotificationHelper {
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(context, channel)
                 : new Notification.Builder(context);
-        builder.setSmallIcon(R.drawable.ic_notification)
+        builder.setSmallIcon(R.drawable.pathwise_monochrome)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setAutoCancel(true)
@@ -202,11 +230,27 @@ final class NotificationHelper {
         }
     }
 
-    static void removePersisted(Context context, int id) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .remove(String.valueOf(id))
-                .apply();
+    static boolean consumeScheduled(Context context, int id, long expectedTrigger) {
+        SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String raw = preferences.getString(String.valueOf(id), null);
+        if (raw == null) return false;
+        try {
+            if (new JSONObject(raw).getLong("triggerAt") != expectedTrigger) return false;
+            preferences.edit().remove(String.valueOf(id)).apply();
+            // Inexact alarms can arrive late. Avoid presenting a stale reminder.
+            if (System.currentTimeMillis() - expectedTrigger > 30 * 60 * 1000L) return false;
+            if (id >= 2000) return true;
+            Calendar now = Calendar.getInstance();
+            int day = now.get(Calendar.YEAR) * 1000 + now.get(Calendar.DAY_OF_YEAR);
+            SharedPreferences cadence = context.getSharedPreferences(
+                    "pathwise_notification_cadence", Context.MODE_PRIVATE);
+            int count = cadence.getInt("day", -1) == day ? cadence.getInt("count", 0) : 0;
+            if (count >= 2) return false;
+            cadence.edit().putInt("day", day).putInt("count", count + 1).apply();
+            return true;
+        } catch (JSONException ignored) {
+            return false;
+        }
     }
 
     private static PendingIntent alarmIntent(
@@ -215,10 +259,12 @@ final class NotificationHelper {
             String channel,
             String title,
             String body,
-            String category
+            String category,
+            long triggerAtMillis
     ) {
         Intent intent = new Intent(context, NotificationReceiver.class)
                 .putExtra(EXTRA_ID, id)
+                .putExtra(EXTRA_TRIGGER_AT, triggerAtMillis)
                 .putExtra(EXTRA_CHANNEL, channel)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_BODY, body)
@@ -248,6 +294,7 @@ final class NotificationHelper {
             json.put("body", body);
             json.put("category", category);
             json.put("triggerAt", triggerAtMillis);
+            json.put("zone", TimeZone.getDefault().getID());
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                     .edit()
                     .putString(String.valueOf(id), json.toString())

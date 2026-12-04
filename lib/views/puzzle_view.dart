@@ -973,9 +973,7 @@ class _CompletionState extends State<_Completion> {
       label: leaveLabel,
       icon: isLevel ? Icons.map_outlined : null,
       compact: true,
-      variant: isLevel
-          ? GameButtonVariant.tertiary
-          : GameButtonVariant.secondary,
+      variant: GameButtonVariant.secondary,
       semanticLabel: isLevel ? 'Return to Journey' : null,
       onPressed: returnAction,
     );

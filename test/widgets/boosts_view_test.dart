@@ -105,7 +105,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: quickCharge, matching: find.text('5m 36s duration')),
+      find.descendant(of: quickCharge, matching: find.text('5m 36s')),
       findsOneWidget,
     );
     expect(_action(quickCharge, 'Watch ad'), findsNothing);

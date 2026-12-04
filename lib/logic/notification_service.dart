@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../model/notification_preferences.dart';
 
-enum NotificationCategory { daily, streak, invite }
+enum NotificationCategory { daily, streak, invite, wheel, boost, content }
 
 final class ScheduledNotificationInfo {
   const ScheduledNotificationInfo({
@@ -270,6 +270,12 @@ final class AdaptiveNotificationScheduler {
     required bool streakQualifiedToday,
     required bool streakProtectedToday,
     required bool inGameplay,
+    bool streakRecoverable = false,
+    DateTime? wheelReadyAt,
+    DateTime? boostEndsAt,
+    bool freezeUsed = false,
+    bool streakMilestone = false,
+    ({DateTime observed, int puzzles})? content,
   }) {
     if (!prefs.enabled) return const [];
 
@@ -291,26 +297,124 @@ final class AdaptiveNotificationScheduler {
         !inGameplay &&
         todayCandidate.isAfter(now.add(const Duration(minutes: 5)));
 
+    void reward(
+      int id,
+      NotificationCategory category,
+      DateTime? target,
+      String title,
+      String body,
+    ) {
+      if (!prefs.rewardReminder || target == null || !target.isAfter(now))
+        return;
+      final minute = target.hour * 60 + target.minute;
+      final at =
+          isQuietMinute(minute, prefs.quietStartMinutes, prefs.quietEndMinutes)
+          ? DateTime(
+              target.year,
+              target.month,
+              target.day +
+                  (minute >= prefs.quietStartMinutes &&
+                          prefs.quietStartMinutes > prefs.quietEndMinutes
+                      ? 1
+                      : 0),
+              prefs.quietEndMinutes ~/ 60,
+              prefs.quietEndMinutes % 60,
+            )
+          : target;
+      planned.add(
+        ScheduledNotificationInfo(
+          id: id,
+          category: category,
+          channel: NotificationService.channelRewards,
+          title: title,
+          body: body,
+          scheduledAt: at,
+        ),
+      );
+    }
+
+    reward(
+      NotificationService.wheelId,
+      NotificationCategory.wheel,
+      wheelReadyAt,
+      'Feeling lucky?',
+      'Your free Fortune Wheel spin is ready.',
+    );
+    reward(
+      NotificationService.boostId,
+      NotificationCategory.boost,
+      boostEndsAt,
+      'Boost complete',
+      'Your coin multiplier has ended.',
+    );
+
+    if (canScheduleToday &&
+        prefs.streakReminder &&
+        (freezeUsed || streakMilestone)) {
+      planned.add(
+        ScheduledNotificationInfo(
+          id: NotificationService.streakEventId,
+          category: NotificationCategory.streak,
+          channel: NotificationService.channelStreak,
+          title: streakMilestone
+              ? '$currentStreak days on the path!'
+              : 'Your streak is safe',
+          body: streakMilestone
+              ? 'You reached a new Daily Challenge milestone.'
+              : 'A Streak Freeze protected your progress yesterday.',
+          scheduledAt: todayCandidate,
+        ),
+      );
+    }
+
+    if (prefs.contentReminder && content != null) {
+      final at = DateTime(
+        content.observed.year,
+        content.observed.month,
+        content.observed.day + 1,
+        12,
+      );
+      if (at.isAfter(now) &&
+          !isQuietMinute(720, prefs.quietStartMinutes, prefs.quietEndMinutes)) {
+        planned.add(
+          ScheduledNotificationInfo(
+            id: NotificationService.contentId,
+            category: NotificationCategory.content,
+            channel: NotificationService.channelContent,
+            title: 'More puzzles on your Journey',
+            body:
+                '${content.puzzles} new campaign puzzles are installed and ready to play.',
+            scheduledAt: at,
+          ),
+        );
+      }
+    }
+
     // 1. Streak reminder (only when a streak genuinely exists and is not yet
     //    qualified or freeze-protected today).
     final streakAtRiskToday =
         prefs.streakReminder &&
-        currentStreak > 0 &&
+        (currentStreak > 0 || streakRecoverable) &&
         !streakQualifiedToday &&
         !streakProtectedToday;
 
     if (streakAtRiskToday && canScheduleToday) {
-      planned.add(
+      planned.insert(
+        0,
         ScheduledNotificationInfo(
           id: NotificationService.streakId,
           category: NotificationCategory.streak,
           channel: NotificationService.channelStreak,
-          title: 'Keep your $currentStreak-day streak going',
-          body: 'Finish today’s Daily Challenge to keep your streak.',
+          title: streakRecoverable
+              ? 'Your streak can still be recovered'
+              : 'Keep your $currentStreak-day streak going',
+          body: streakRecoverable
+              ? 'Open Daily Streak to see the challenges you can replay.'
+              : 'Finish today’s Daily Challenge to keep your streak.',
           scheduledAt: todayCandidate,
         ),
       );
-      return planned;
+      return _capDaily(planned);
     }
 
     // 2. Daily challenge reminder (suppressed for today when already solved).
@@ -326,7 +430,22 @@ final class AdaptiveNotificationScheduler {
         mins ~/ 60,
         mins % 60,
       );
-      planned.add(
+      final morning = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 9);
+      if (at.isAfter(morning) &&
+          !isQuietMinute(540, prefs.quietStartMinutes, prefs.quietEndMinutes)) {
+        planned.add(
+          ScheduledNotificationInfo(
+            id: NotificationService.dailyAvailableId,
+            category: NotificationCategory.daily,
+            channel: NotificationService.channelDaily,
+            title: 'Your daily adventure awaits',
+            body: 'Three new puzzles are ready in Daily Challenge.',
+            scheduledAt: morning,
+          ),
+        );
+      }
+      planned.insert(
+        0,
         ScheduledNotificationInfo(
           id: NotificationService.dailyId,
           category: NotificationCategory.daily,
@@ -338,10 +457,12 @@ final class AdaptiveNotificationScheduler {
       );
     }
 
-    // 3. Occasional friendly gameplay invitation (2 days out, only when not
-    //    competing with a daily/streak reminder on the same day).
-    if (prefs.inviteReminder) {
-      final inviteDay = DateTime(today.year, today.month, today.day + 2);
+    // Offer an occasional return reminder after the player's last session.
+    if (prefs.inviteReminder && prefs.activityTimestamps.isNotEmpty) {
+      final last = DateTime.fromMillisecondsSinceEpoch(
+        prefs.activityTimestamps.last,
+      );
+      final inviteDay = DateTime(last.year, last.month, last.day + 3);
       final mins = chooseReminderMinutes(prefs, inviteDay);
       final at = DateTime(
         inviteDay.year,
@@ -350,26 +471,40 @@ final class AdaptiveNotificationScheduler {
         mins ~/ 60,
         mins % 60,
       );
-      const messages = [
-        'Ready for a quick puzzle?',
-        'Take a short break with a new puzzle.',
-        'Your next Pathwise puzzle is waiting.',
-      ];
-      final body =
-          messages[(inviteDay.day + inviteDay.month) % messages.length];
-      planned.add(
-        ScheduledNotificationInfo(
-          id: NotificationService.inviteId,
-          category: NotificationCategory.invite,
-          channel: NotificationService.channelInvites,
-          title: 'Pathwise',
-          body: body,
-          scheduledAt: at,
-        ),
-      );
+      if (at.isAfter(now)) {
+        const messages = [
+          'Ready for a quick puzzle?',
+          'Take a short break with a new puzzle.',
+          'Your next Pathwise puzzle is waiting.',
+        ];
+        planned.add(
+          ScheduledNotificationInfo(
+            id: NotificationService.inviteId,
+            category: NotificationCategory.invite,
+            channel: NotificationService.channelInvites,
+            title: 'Pick up your journey',
+            body: messages[(inviteDay.day + inviteDay.month) % messages.length],
+            scheduledAt: at,
+          ),
+        );
+      }
     }
 
-    return planned;
+    return _capDaily(planned);
+  }
+
+  List<ScheduledNotificationInfo> _capDaily(
+    List<ScheduledNotificationInfo> planned,
+  ) {
+    final countByDate = <(int, int, int), int>{};
+    return planned.where((item) {
+      final date = item.scheduledAt;
+      final day = (date.year, date.month, date.day);
+      final count = countByDate[day] ?? 0;
+      if (count >= 2) return false;
+      countByDate[day] = count + 1;
+      return true;
+    }).toList();
   }
 }
 
@@ -386,6 +521,11 @@ class NotificationService extends ChangeNotifier {
   static const int dailyId = 1001;
   static const int streakId = 1002;
   static const int inviteId = 1003;
+  static const int wheelId = 1004;
+  static const int boostId = 1005;
+  static const int contentId = 1006;
+  static const int streakEventId = 1007;
+  static const int dailyAvailableId = 1008;
 
   static const int testDailyId = 2001;
   static const int testStreakId = 2002;
@@ -394,6 +534,8 @@ class NotificationService extends ChangeNotifier {
 
   static const String channelDaily = 'pathwise_daily';
   static const String channelStreak = 'pathwise_streak';
+  static const String channelContent = 'pathwise_content';
+  static const String channelRewards = 'pathwise_rewards';
   static const String channelInvites = 'pathwise_invites';
 
   final NotificationBackend _backend;
@@ -428,6 +570,9 @@ class NotificationService extends ChangeNotifier {
     'daily' => NotificationCategory.daily,
     'streak' => NotificationCategory.streak,
     'invite' => NotificationCategory.invite,
+    'wheel' => NotificationCategory.wheel,
+    'boost' => NotificationCategory.boost,
+    'content' => NotificationCategory.content,
     _ => null,
   };
 
@@ -455,6 +600,12 @@ class NotificationService extends ChangeNotifier {
     required bool streakQualifiedToday,
     required bool streakProtectedToday,
     required bool inGameplay,
+    bool streakRecoverable = false,
+    DateTime? wheelReadyAt,
+    DateTime? boostEndsAt,
+    bool freezeUsed = false,
+    bool streakMilestone = false,
+    ({DateTime observed, int puzzles})? content,
   }) async {
     _permissionGranted = await _backend.canPostNotifications();
     final planned = _permissionGranted
@@ -466,11 +617,26 @@ class NotificationService extends ChangeNotifier {
             streakQualifiedToday: streakQualifiedToday,
             streakProtectedToday: streakProtectedToday,
             inGameplay: inGameplay,
+            streakRecoverable: streakRecoverable,
+            wheelReadyAt: wheelReadyAt,
+            boostEndsAt: boostEndsAt,
+            freezeUsed: freezeUsed,
+            streakMilestone: streakMilestone,
+            content: content,
           )
         : const <ScheduledNotificationInfo>[];
 
     final activeIds = {for (final item in planned) item.id};
-    for (final id in const [dailyId, streakId, inviteId]) {
+    for (final id in const [
+      dailyId,
+      streakId,
+      inviteId,
+      wheelId,
+      boostId,
+      contentId,
+      streakEventId,
+      dailyAvailableId,
+    ]) {
       if (!activeIds.contains(id)) {
         await _backend.cancel(id);
       }
@@ -522,6 +688,9 @@ class NotificationService extends ChangeNotifier {
       testStreakId,
       testInviteId,
       testDelayedId,
+      2005,
+      2006,
+      2007,
     ]) {
       await _backend.cancel(id);
     }
@@ -541,6 +710,24 @@ class NotificationService extends ChangeNotifier {
       channelStreak,
       'Keep your streak going (Test)',
       'Finish today’s Daily Challenge to keep your streak.',
+    ),
+    NotificationCategory.wheel => (
+      2005,
+      channelRewards,
+      'Free spin (Test)',
+      'Your free Fortune Wheel spin is ready.',
+    ),
+    NotificationCategory.boost => (
+      2006,
+      channelRewards,
+      'Boost complete (Test)',
+      'Your coin multiplier has ended.',
+    ),
+    NotificationCategory.content => (
+      2007,
+      channelContent,
+      'New campaign puzzles (Test)',
+      'More puzzles are ready on your Journey.',
     ),
     NotificationCategory.invite => (
       testInviteId,

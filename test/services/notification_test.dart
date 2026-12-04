@@ -136,6 +136,38 @@ void main() {
     expect(daily.scheduledAt.day, 28);
   });
 
+  test('reward alarms are stable, honor quiet hours and cancel', () async {
+    final backend = _FakeNotificationBackend();
+    final service = NotificationService(
+      backend: backend,
+      now: () => DateTime(2026, 12, 4, 21),
+    );
+    addTearDown(service.dispose);
+    final prefs = NotificationPreferences(
+      dailyReminder: false,
+      inviteReminder: false,
+    );
+    Future<void> reconcile(DateTime? available) => service.syncSchedule(
+      prefs: prefs,
+      dailySolvedToday: true,
+      currentStreak: 0,
+      streakQualifiedToday: false,
+      streakProtectedToday: false,
+      inGameplay: false,
+      wheelReadyAt: available,
+    );
+    final target = DateTime(2026, 12, 4, 23);
+    await reconcile(target);
+    await reconcile(target);
+    expect(backend.scheduled.keys, [NotificationService.wheelId]);
+    expect(
+      backend.scheduled[NotificationService.wheelId]?.triggerAt,
+      DateTime(2026, 12, 5, 8).millisecondsSinceEpoch,
+    );
+    await reconcile(null);
+    expect(backend.scheduled, isEmpty);
+  });
+
   test('NotificationService isolates test IDs and cancels cleanly', () async {
     final backend = _FakeNotificationBackend();
     final service = NotificationService(
