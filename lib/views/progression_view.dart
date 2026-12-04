@@ -440,7 +440,7 @@ class _ProgressionViewState extends State<ProgressionView> {
       key: ValueKey('research-${item.name}'),
       padding: const EdgeInsets.symmetric(
         horizontal: GameTokens.spaceSm,
-        vertical: GameTokens.spaceSm,
+        vertical: GameTokens.spaceXs,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -470,7 +470,7 @@ class _ProgressionViewState extends State<ProgressionView> {
                 ],
               ],
             ),
-          const SizedBox(height: GameTokens.spaceXs),
+          const SizedBox(height: GameTokens.space2xs),
           if (!unlocked && prerequisite != null)
             _lockedLine(progress, prerequisite),
           _rankLine(item, rank),
@@ -794,7 +794,7 @@ class _ProgressionViewState extends State<ProgressionView> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _boostArtworkBadge(boost, size: 48),
+              _boostArtworkBadge(boost, size: 60),
               const SizedBox(width: GameTokens.spaceSm),
               Expanded(
                 child: Column(
@@ -807,27 +807,21 @@ class _ProgressionViewState extends State<ProgressionView> {
                         ),
                       ],
                     ),
-                    Wrap(
-                      spacing: GameTokens.spaceSm,
-                      runSpacing: GameTokens.space2xs,
-                      children: [
-                        Text(
-                          '${boost.multiplier}× multiplier',
-                          style: GameText.numeric(GameText.label(p)),
-                        ),
-                        Text(
-                          duration,
-                          style: GameText.numeric(GameText.caption(p)),
-                        ),
-                        Text(
-                          quantity > 0
-                              ? '$quantity owned'
-                              : active
-                              ? 'None in reserve'
-                              : 'Not owned',
-                          style: GameText.numeric(GameText.caption(p)),
-                        ),
-                      ],
+                    Padding(
+                      padding: const EdgeInsets.only(top: GameTokens.space2xs),
+                      child: Wrap(
+                        spacing: GameTokens.spaceMd,
+                        runSpacing: GameTokens.space2xs,
+                        children: [
+                          _BoostStat(
+                            label: 'Multiplier',
+                            value: '${boost.multiplier}×',
+                            prominent: true,
+                          ),
+                          _BoostStat(label: 'Duration', value: duration),
+                          _BoostStat(label: 'In reserve', value: '$quantity'),
+                        ],
+                      ),
                     ),
                     if (boost == Boost.tripleFifteen && adsEnabled)
                       Padding(
@@ -856,6 +850,7 @@ class _ProgressionViewState extends State<ProgressionView> {
                   label: 'Activate',
                   compact: true,
                   expand: false,
+                  variant: GameButtonVariant.primary,
                   semanticLabel: canActivate
                       ? 'Activate ${boost.title}'
                       : 'Activate ${boost.title}. Another boost is active',
@@ -878,21 +873,12 @@ class _ProgressionViewState extends State<ProgressionView> {
     final p = context.palette;
     final needed = economy.coinAdMilestone;
     final done = model.adsToday.clamp(0, needed);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Free boost unlock · $done/$needed',
-          style: GameText.numeric(GameText.label(p)),
-        ),
-        const SizedBox(height: GameTokens.space2xs),
-        SegmentIndicator(
-          filled: done,
-          total: needed,
-          semanticLabel: 'Free boost unlock, $done of $needed coin videos',
-        ),
-      ],
+    return Semantics(
+      label: 'Power Surge video: $done of $needed coin videos today',
+      child: Text(
+        'Free video · $done/$needed coin videos',
+        style: GameText.numeric(GameText.caption(p)),
+      ),
     );
   }
 
@@ -906,10 +892,6 @@ class _ProgressionViewState extends State<ProgressionView> {
     if (boost == Boost.tripleFifteen) {
       if (model.boostAdsToday(boost) > 0) {
         return 'Daily video limit reached. Back tomorrow.';
-      }
-      if (model.adsToday < economy.coinAdMilestone) {
-        return 'Watch ${economy.coinAdMilestone} coin videos to unlock this '
-            'reward.';
       }
     }
     return null;
@@ -949,17 +931,65 @@ class _ProgressionViewState extends State<ProgressionView> {
   }
 
   Widget _boostPurchaseAction(AppModel model, Boost boost, int price) {
-    return GameButton(
-      label: 'Buy',
-      compact: true,
-      expand: false,
-      variant: GameButtonVariant.purchase,
-      price: price,
-      affordable: model.coinBalance >= price,
-      semanticLabel: 'Buy ${boost.title} for $price coins',
-      onPressed: model.storageError
-          ? null
-          : () => _buyBoost(model, boost, price),
+    final p = context.palette;
+    final affordable = model.coinBalance >= price;
+    final enabled = !model.storageError;
+    final ink = enabled && affordable ? p.ink : p.mutedInk;
+    return Semantics(
+      key: ValueKey('boost-buy-${boost.name}'),
+      button: true,
+      enabled: enabled,
+      label: 'Buy ${boost.title} for $price coins',
+      excludeSemantics: true,
+      onTap: enabled ? () => _buyBoost(model, boost, price) : null,
+      child: Material(
+        color: p.quiet,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+          side: BorderSide(color: p.cardEdge),
+        ),
+        child: InkWell(
+          onTap: enabled ? () => _buyBoost(model, boost, price) : null,
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: GameTokens.minTouch),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: GameTokens.spaceSm,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Buy',
+                    style: GameText.label(p)
+                        .copyWith(color: ink, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(width: GameTokens.spaceXs),
+                  Opacity(
+                    opacity: affordable ? 1 : .55,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CoinMark(size: 16),
+                        const SizedBox(width: GameTokens.space2xs),
+                        Text(
+                          '$price',
+                          style: GameText.numeric(
+                            GameText.label(
+                              p,
+                            ).copyWith(color: ink, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1089,6 +1119,37 @@ class _StatusBadge extends StatelessWidget {
         ),
         child: Text(label, maxLines: 1, style: style),
       ),
+    );
+  }
+}
+
+class _BoostStat extends StatelessWidget {
+  const _BoostStat({
+    required this.label,
+    required this.value,
+    this.prominent = false,
+  });
+
+  final String label;
+  final String value;
+  final bool prominent;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: GameText.caption(p)),
+        Text(
+          value,
+          style: GameText.numeric(
+            (prominent ? GameText.heading(p) : GameText.label(p)).copyWith(
+              color: prominent ? p.route : p.ink,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
