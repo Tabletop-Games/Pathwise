@@ -11,6 +11,7 @@ import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/views/mechanic_tutorial_view.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:pathwise/views/settings_view.dart';
+import 'package:pathwise/views/components/tutorial_guide_card.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
@@ -167,6 +168,16 @@ void main() {
               ),
             ),
           ),
+        );
+        expect(find.byType(TutorialGuideCard), findsOneWidget);
+        expect(
+          find.text(switch (mechanic) {
+            MechanicTutorial.walls => 'Try to cross the wall to the right.',
+            MechanicTutorial.ice => 'Enter the ice tile to the right.',
+            MechanicTutorial.gate => 'Try the locked gate to the right.',
+            MechanicTutorial.portal => 'Enter the portal to the right.',
+          }),
+          findsOneWidget,
         );
         final grid = tester.getRect(find.byKey(const ValueKey('puzzle-grid')));
         final side = grid.width / 3;
@@ -449,4 +460,34 @@ void main() {
       ads.dispose();
     },
   );
+  testWidgets('mechanic guide fits a small reduced-motion display', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = PracticeFeedbackModel(storage: MemoryStorage(), snapshot: {});
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppModel>.value(
+        value: model,
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 600),
+              disableAnimations: true,
+              textScaler: TextScaler.linear(1.5),
+            ),
+            child: MechanicTutorialView(
+              mechanic: MechanicTutorial.walls,
+              onAcknowledge: (_) async => true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(TutorialGuideCard), findsOneWidget);
+    expect(find.byKey(const ValueKey('puzzle-grid')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    model.dispose();
+  });
 }
