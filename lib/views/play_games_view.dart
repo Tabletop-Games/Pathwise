@@ -836,7 +836,7 @@ class _AchievementRow extends StatelessWidget {
             child: Row(
               children: [
                 Opacity(
-                  opacity: earned ? 1 : .6,
+                  opacity: earned ? 1 : .82,
                   child: SemanticAssetImage(asset, size: 44),
                 ),
                 const SizedBox(width: GameTokens.spaceSm),
