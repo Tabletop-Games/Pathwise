@@ -8,10 +8,10 @@ import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/logic/sound_service.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/views/components/tutorial_guide_card.dart';
 import 'package:pathwise/views/mechanic_tutorial_view.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:pathwise/views/settings_view.dart';
-import 'package:pathwise/views/components/tutorial_guide_card.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';

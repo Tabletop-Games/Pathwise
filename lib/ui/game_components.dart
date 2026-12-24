@@ -754,6 +754,7 @@ class ResultsScaffold extends StatelessWidget {
     this.hero,
     this.summary,
     this.rewards,
+    this.compactResults = false,
     super.key,
   });
 
@@ -762,6 +763,9 @@ class ResultsScaffold extends StatelessWidget {
   final Widget? hero;
   final Widget? summary;
   final Widget? rewards;
+
+  /// Keeps longer campaign reward stacks closer to their summary card.
+  final bool compactResults;
 
   /// Usually a [ResultNavigation].
   final Widget navigation;
@@ -806,7 +810,11 @@ class ResultsScaffold extends StatelessWidget {
             children: [
               if (summary != null) summary!,
               if (summary != null && rewards != null)
-                const SizedBox(height: GameTokens.spaceSm),
+                SizedBox(
+                  height: compactResults
+                      ? GameTokens.spaceXs
+                      : GameTokens.spaceSm,
+                ),
               if (rewards != null) rewards!,
             ],
           );
@@ -826,12 +834,21 @@ class ResultsScaffold extends StatelessWidget {
                           : 0,
                     ),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      // Campaign rewards are a single compact stack. Put any
+                      // spare viewport height after that group, rather than
+                      // distributing it between its pieces.
+                      mainAxisAlignment: compactResults
+                          ? MainAxisAlignment.start
+                          : MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         celebration,
                         if (results != null) ...[
-                          const SizedBox(height: GameTokens.spaceMd),
+                          SizedBox(
+                            height: compactResults
+                                ? GameTokens.spaceSm
+                                : GameTokens.spaceMd,
+                          ),
                           results,
                         ],
                       ],

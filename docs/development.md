@@ -105,3 +105,16 @@ The Developer dashboard can simulate each premium capability independently. Debu
 
 Android supplies the startup splash until Flutter has resolved the saved theme and initialized the application. Notification reminders use Android's inexact alarms and the monochrome launcher symbol. The game reconciles reminders on state changes and resume. Android controls permission and delivery timing.
 An available free spin is advertised on Home. An interrupted spin with a saved pending prize can still resume automatically.
+
+## Screenshot collection
+
+With the Pathwise debug app installed on a running Pixel_8, run
+`uv run tool/capture_all_screens.py` from the repository. The collector uses
+Android accessibility labels for the installed app's navigation. Flutter
+fixtures use in-memory saves and simulated services to capture results, rewards,
+recovery and other conditional states. The collection contains original PNGs
+from both sources, independent 4 × 3 contact sheets for Pixel_8 and Flutter
+(540 pixels per screenshot), and a manifest of capture failures. Unused cells
+remain blank. Device captures are read-only: the collector does not spin the
+wheel, buy items or watch ads.
+The timestamped folder opens in Finder when the run finishes.

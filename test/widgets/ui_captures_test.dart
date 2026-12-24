@@ -17,6 +17,7 @@ import 'package:pathwise/logic/puzzle_generator.dart';
 import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
+import 'package:pathwise/model/entitlements.dart';
 import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/path_tips.dart';
 import 'package:pathwise/model/progression.dart';
@@ -29,8 +30,10 @@ import 'package:pathwise/views/components/economy_navigation.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 import 'package:pathwise/views/components/tip_art.dart';
 import 'package:pathwise/views/connection_view.dart';
+import 'package:pathwise/views/developer_view.dart';
 import 'package:pathwise/views/fortune_view.dart';
 import 'package:pathwise/views/journey_rewards.dart';
+import 'package:pathwise/views/level_one_demo.dart';
 import 'package:pathwise/views/mechanic_tutorial_view.dart';
 import 'package:pathwise/views/play_games_view.dart';
 import 'package:pathwise/views/progression_view.dart';
@@ -411,6 +414,9 @@ Future<void> _screens(
   }
   await screen('research', () => const ProgressionView());
   await screen('boosts', () => const ProgressionView(boosts: true));
+  // FortuneWheelPainter reads the decoded coin directly from GameAssetCache;
+  // Image precaching alone does not wait for that CustomPainter texture.
+  await tester.runAsync(GameAssetCache.instance.preloadAll);
   await screen(
     'wheel',
     () => const FortuneView(),
@@ -663,6 +669,165 @@ void main() {
     cloud.dispose();
     await model.flush();
     model.dispose();
+  });
+
+  testWidgets('screenshot-only states', (tester) async {
+    if (_captureDir == null) return;
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final ads = AdService();
+    final billing = BillingService(persist: (_) async => true);
+    final key = GlobalKey();
+    final model = AppModel(
+      storage: MemoryStorage(),
+      debugTools: true,
+      snapshot: {
+        'progressionBoot': 7,
+        'progression': {
+          'inventory': {Boost.doubleTen.name: 1},
+        },
+        'results': {
+          'levels/1': {'milliseconds': 57000, 'hints': 0},
+        },
+        'playStreak': {
+          'count': 2,
+          'longest': 2,
+          'first': '2026-11-23',
+          'lastEarned': '2026-11-24',
+          'checkedThrough': '2026-11-24',
+          'days': {'2026-11-23': 'played', '2026-11-24': 'played'},
+        },
+      },
+      today: () => DateTime(2026, 11, 27),
+      bootTime: () => (boot: 7, milliseconds: 100),
+    )..setHaptics(false);
+
+    Future<void> mount(Widget view) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(_shell(key, model, ads, billing, view));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> capture(String name, String evidence) async {
+      await tester.pumpAndSettle();
+      expect(find.text(evidence), findsWidgets, reason: name);
+      await _snap(tester, key, name);
+      expect(tester.takeException(), isNull);
+    }
+
+    await mount(const StreakView());
+    await capture('streak-recovery', 'Streak to recover');
+    await mount(const DeveloperView());
+    await capture('developer-dashboard', 'Developer dashboard');
+    await tester.scrollUntilVisible(
+      find.text('Premium entitlements'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(DeveloperView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await capture('debug-premium-entitlements', 'Premium entitlements');
+    await mount(
+      Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => openLevelOneDemo(context),
+            child: const Text('Open tutorial'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open tutorial'));
+    await capture('initial-tutorial', 'Draw one continuous route');
+    for (final mechanic in MechanicTutorial.values) {
+      await mount(
+        MechanicTutorialView(
+          mechanic: mechanic,
+          onAcknowledge: (_) async => true,
+        ),
+      );
+      await capture('mechanic-${mechanic.id}', 'New mechanic');
+    }
+    await mount(
+      MechanicTutorialView(
+        mechanic: MechanicTutorial.walls,
+        onAcknowledge: (_) async => true,
+      ),
+    );
+    final tutorialGrid = tester.getRect(
+      find.byKey(const ValueKey('puzzle-grid')),
+    );
+    final tutorialSide = tutorialGrid.width / 3;
+    Offset tutorialCell(int cell) =>
+        tutorialGrid.topLeft +
+        Offset((cell % 3 + .5) * tutorialSide, (cell ~/ 3 + .5) * tutorialSide);
+    final tutorialDrag = await tester.startGesture(tutorialCell(0));
+    await tutorialDrag.moveTo(tutorialCell(1));
+    await tester.pump();
+    await capture(
+      'tutorial-wall-rejection',
+      'Go around the wall through the tiles below.',
+    );
+    for (final cell in [0, 3, 6, 7, 4]) {
+      await tutorialDrag.moveTo(tutorialCell(cell));
+      await tester.pump();
+    }
+    await capture(
+      'tutorial-wall-demonstrated',
+      'You found a way around. Finish the puzzle.',
+    );
+    await tutorialDrag.up();
+
+    await model.activateBoost(Boost.doubleTen);
+    await mount(const ProgressionView(boosts: true));
+    await capture('active-boost-countdown', 'Active');
+    await tester.tap(find.byKey(const ValueKey('boost-cancel-doubleTen')));
+    await tester.pumpAndSettle();
+    await capture('boost-stop-confirmation', 'Stop Quick Charge?');
+    await tester.tap(find.text('Keep boost'));
+    await tester.pumpAndSettle();
+
+    await mount(const ProgressionView());
+    final magnetRow = find.byKey(const ValueKey('research-magnet'));
+    await tester.tap(
+      find.descendant(of: magnetRow, matching: find.byType(GameButton)).first,
+    );
+    await tester.pumpAndSettle();
+    await capture('research-purchased-rank', 'Rank 1 / 10');
+    model.progression.ranks[Research.magnet.name] = Research.magnet.limit;
+    await mount(const ProgressionView());
+    await capture('research-max-rank', 'Max rank');
+
+    await mount(const PlayGamesView());
+    await capture('achievement-claim-ready', 'Claim');
+    await tester.tap(find.text('Claim').first);
+    await tester.pumpAndSettle();
+    await capture('achievement-claimed', 'Claimed');
+
+    await mount(const FortuneView());
+    await tester.tap(find.byKey(const ValueKey('wheel-spin')));
+    await tester.pumpAndSettle();
+    await capture('wheel-reward-credited', 'Coins added to your balance');
+
+    await mount(const StoreView(section: StoreSection.premium));
+    await tester.scrollUntilVisible(
+      find.text('Purchase details'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Purchase details'));
+    await capture('premium-purchase-details', 'Purchase details');
+    expect(await model.setDebugPremium(Capability.values.toSet()), isTrue);
+    await mount(const StoreView(section: StoreSection.premium));
+    await capture('premium-entitlements-granted', 'Premium');
+    expect(await model.setDebugPremium({}), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    model.dispose();
+    ads.dispose();
+    billing.dispose();
   });
 
   for (final MapEntry(key: label, value: theme) in _themes.entries) {
