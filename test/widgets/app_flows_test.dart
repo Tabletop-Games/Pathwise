@@ -8,8 +8,8 @@ import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/journey.dart';
 import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/user_preferences.dart';
+import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_components.dart';
-import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/brand_mark.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
@@ -82,7 +82,9 @@ void main() {
     model.dispose();
   });
 
-  testWidgets('launch offers an unspent spin once per session', (tester) async {
+  testWidgets('Home advertises free spins and resumes pending prizes', (
+    tester,
+  ) async {
     await tester.runAsync(
       () => rootBundle.loadString('assets/data/fortune-prizes.json'),
     );
@@ -106,17 +108,20 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final player = model({});
     await launch(player);
-    expect(find.byType(FortuneView), findsOneWidget);
-    expect(player.coinBalance, 50);
-    await tester.pageBack();
-    await tester.pump(const Duration(milliseconds: 400));
-    player.setHaptics(false);
-    await tester.pump(const Duration(seconds: 2));
+    expect(player.fortuneWait, 0);
     expect(find.byType(FortuneView), findsNothing);
+    expect(find.text('Free spin'), findsOneWidget);
+    expect(player.coinBalance, 50);
     await tester.pumpWidget(const SizedBox());
     player.dispose();
 
-    final restarted = model({});
+    final restarted = model({
+      'fortune': {
+        'boot': 1,
+        'at': 500,
+        'pending': {'id': 'wheel/free/1/500', 'prize': 'sprout', 'coins': 8},
+      },
+    });
     await launch(restarted);
     expect(find.byType(FortuneView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -329,6 +334,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('wheel-video')), findsNothing);
+      expect(
+        GameAssetCache.instance.imageFor('assets/art/resources/coin.webp'),
+        isNotNull,
+        reason: 'The wheel painter must have its coin texture available',
+      );
       expect(find.text('Prize odds'), findsNothing);
       await tester.tap(find.text('Free spin'));
       await tester.pump();
@@ -340,9 +350,16 @@ void main() {
       expect(model.hintsRemaining, 3);
       expect(find.text('+${model.coinBalance - 50}'), findsOneWidget);
       expect(find.text('${model.coinBalance}'), findsOneWidget);
-      expect(find.text('Free spin'), findsNothing);
+      expect(find.text('Free spin'), findsOneWidget);
       expect(
-        find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')),
+        tester
+            .widget<GameButton>(find.byKey(const ValueKey('wheel-spin')))
+            .onPressed,
+        isNull,
+      );
+      expect(find.textContaining(RegExp(r'^\d+h \d+m$')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('wheel-cooldown-progress')),
         findsOneWidget,
       );
       final balance = model.coinBalance;
@@ -356,11 +373,8 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Free spin'), findsNothing);
-      expect(
-        find.textContaining(RegExp(r'^Next free spin in \d+h \d+m$')),
-        findsOneWidget,
-      );
+      expect(find.text('Free spin'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\d+h \d+m$')), findsOneWidget);
       expect(model.coinBalance, balance);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -423,16 +437,16 @@ void main() {
         await tester.tap(find.text('Research'));
         await tester.pumpAndSettle();
         expect(find.text('Research'), findsOneWidget);
-        final upgrade = find.widgetWithText(GameButton, 'Upgrade');
+        final upgrade = find.bySemanticsLabel(RegExp(r'^Upgrade .* coins$'));
         expect(upgrade, findsWidgets);
         await tester.tap(upgrade.first);
         await tester.pumpAndSettle();
         expect(find.textContaining('Rank 1 / '), findsOneWidget);
-        expect(find.text('Current: +1 coin'), findsOneWidget);
+        expect(find.text('+1 coin'), findsOneWidget);
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('research-magnet')),
-            matching: find.text('Next: +2 coins'),
+            matching: find.text('→ +2 coins'),
           ),
           findsOneWidget,
         );
@@ -706,16 +720,65 @@ void main() {
       model.dispose();
     },
   );
-  testWidgets('Journey keeps distant jumps usable with large text', (
+  testWidgets(
+    'results stay mounted until Journey is ready and reuse its route',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {'highestUnlocked': 3},
+        loader: (_) async => fixture(),
+      )..setHaptics(false);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+      );
+      await tester.runAsync(
+        () => CampaignJourneyView.prepare(
+          tester.element(find.byType(Scaffold).first),
+        ),
+      );
+
+      Future<void> solveAndReturn(int level) async {
+        final route = fixture().solution;
+        model.begin(route.first);
+        for (final cell in route.skip(1)) {
+          model.step(cell);
+        }
+        model.end();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(find.text('Level complete!'), findsOneWidget);
+        final journey = find.bySemanticsLabel('Return to Journey');
+        await tester.ensureVisible(journey);
+        await tester.tap(journey);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(model.activeId?.value, level);
+        await tester.pumpAndSettle();
+        expect(model.activeId, isNull);
+        expect(
+          find.bySemanticsLabel('Level ${level + 1}, current'),
+          findsOneWidget,
+        );
+      }
+
+      await tester.tap(find.text('Continue · Level 3'));
+      await tester.pumpAndSettle();
+      await solveAndReturn(3);
+      final map = tester.state(find.byType(CampaignJourneyView));
+      await tester.tap(_journeyLevel(4));
+      await tester.pumpAndSettle();
+      await solveAndReturn(4);
+      expect(tester.state(find.byType(CampaignJourneyView)), same(map));
+      await tester.pumpWidget(const SizedBox.shrink());
+      model.dispose();
+    },
+  );
+
+  testWidgets('Journey keeps continuous exploration and recentering', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(320, 720));
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final model = AppModel(
       storage: MemoryStorage(),
       snapshot: {
@@ -731,85 +794,11 @@ void main() {
     await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
     expect(_journeyLevel(100000), findsOneWidget);
-    expect(find.byKey(const ValueKey('journey-level-1')), findsNothing);
-
-    await tester.tap(find.byTooltip('Chapters'));
-    await tester.pumpAndSettle();
-    expect(find.text('Choose a chapter'), findsOneWidget);
-    const chapter = 3999;
-    final chapterChoice = find.byKey(
-      const ValueKey('journey-chapter-choice-$chapter'),
-    );
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('journey-chapter-choice-4000')),
-      140,
-      scrollable: find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Scrollable &&
-              widget.axisDirection == AxisDirection.down,
-        ),
-      ),
-    );
-    expect(
-      tester
-          .widget<Semantics>(
-            find.byKey(const ValueKey('journey-chapter-choice-4000')),
-          )
-          .properties
-          .enabled,
-      isFalse,
-    );
-    await tester.scrollUntilVisible(
-      chapterChoice.hitTestable(),
-      -140,
-      scrollable: find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Scrollable &&
-              widget.axisDirection == AxisDirection.down,
-        ),
-      ),
-    );
-    await tester.tap(chapterChoice.hitTestable());
-    await tester.pumpAndSettle();
-    expect(_journeyLevel(99976), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Jump to level number'));
-    await tester.pumpAndSettle();
-    final go = find.widgetWithText(ActionPill, 'Jump to level');
-    await tester.enterText(find.byType(TextField), '0');
-    await tester.pump();
-    expect(find.textContaining('Enter a level from 1 to '), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '1000');
-    await tester.pump();
-    await tester.ensureVisible(go);
-    await tester.tap(go.hitTestable());
-    await tester.pumpAndSettle();
-    expect(_journeyLevel(1000), findsOneWidget);
-
-    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
-    await tester.pumpAndSettle();
-    expect(_journeyLevel(1000), findsOneWidget);
-    model.setTheme(PathwiseTheme.signal);
-    await tester.pumpAndSettle();
-    expect(_journeyLevel(1000), findsOneWidget);
-    for (final level in [1, 25, 26, 100, 10000, 1000000]) {
-      await tester.tap(find.byTooltip('Jump to level number'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '$level');
-      await tester.pump();
-      await tester.ensureVisible(go);
-      await tester.tap(go.hitTestable());
-      await tester.pumpAndSettle();
-      expect(_journeyLevel(level), findsOneWidget);
-    }
+    expect(find.byTooltip('Chapters'), findsNothing);
+    expect(find.byTooltip('Jump to level number'), findsNothing);
     await tester.tap(find.byTooltip('Recenter on current level'));
     await tester.pumpAndSettle();
     expect(_journeyLevel(100000), findsOneWidget);
-    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
     model.dispose();

@@ -13,6 +13,7 @@ import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';
+import 'components/tutorial_guide_card.dart';
 
 /// The illustrated emblem for a mechanic taught on the practice board.
 class MechanicEmblem extends StatelessWidget {
@@ -89,14 +90,15 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
   bool canStep(int cell) => game.canStep(cell);
   @override
   bool begin(int cell) {
-    final result = game.begin(cell);
+    final result = context.read<AppModel>().beginPracticeStroke(game, cell);
     if (result) setState(() {});
     return result;
   }
 
   @override
   void step(int cell) {
-    if (game.step(cell) != RouteEdit.none) setState(() {});
+    if (context.read<AppModel>().stepPracticeStroke(game, cell))
+      setState(() {});
   }
 
   @override
@@ -126,7 +128,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
   }
 
   @override
-  void rejectHaptic() => context.read<AppModel>().haptic.error();
+  void rejectHaptic() => context.read<AppModel>().rejectHaptic();
 
   Future<void> done(bool skipped) async {
     if (busy) return;
@@ -210,27 +212,14 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 children: [
-                  Row(
-                    children: [
-                      MechanicEmblem(widget.mechanic, size: 40),
-                      const SizedBox(width: GameTokens.spaceSm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                title,
-                                style: GameText.title(palette),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(explanation, style: GameText.body(palette)),
-                          ],
-                        ),
-                      ),
-                    ],
+                  TutorialGuideCard(
+                    title: title,
+                    explanation: explanation,
+                    instruction: complete
+                        ? 'Practice complete. Continue when you’re ready.'
+                        : instruction,
+                    palette: palette,
+                    illustration: MechanicEmblem(widget.mechanic, size: 52),
                   ),
                   const SizedBox(height: 14),
                   Center(
@@ -245,20 +234,15 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  // Fixed minimum height keeps the board and buttons from
-                  // jumping when the instruction text changes length.
                   ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 72),
+                    constraints: const BoxConstraints(minHeight: 48),
                     child: Center(
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          complete ? 'Well done!' : instruction,
-                          textAlign: TextAlign.center,
-                          style: GameText.heading(palette).copyWith(
-                            color: complete ? palette.route : palette.ink,
-                          ),
-                        ),
+                      child: Text(
+                        complete
+                            ? 'Well done!'
+                            : 'Drag back along your route to undo a move.',
+                        textAlign: TextAlign.center,
+                        style: GameText.body(palette),
                       ),
                     ),
                   ),

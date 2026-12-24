@@ -8,10 +8,15 @@ import '../../ui/art/game_assets.dart';
 /// Per-tip rendering metadata so every cosmetic tip shares a consistent
 /// upright scale and visual footprint relative to the path.
 final class TipRenderSpec {
-  const TipRenderSpec({this.scale = 1.16});
+  const TipRenderSpec({this.scale = 1.16, this.anchor = Offset.zero});
 
   /// Visual scale multiplier relative to the base tip radius.
   final double scale;
+
+  /// Optical correction in fractions of the artwork radius. The path is
+  /// anchored to the character's meaningful contact point rather than the
+  /// transparent image bounds (notably the rabbit's ears).
+  final Offset anchor;
 }
 
 const _defaultTipSpec = TipRenderSpec();
@@ -23,6 +28,18 @@ const tipRenderSpecs = <PathTip, TipRenderSpec>{
   PathTip.bee: TipRenderSpec(scale: 1.14),
   PathTip.dragon: TipRenderSpec(scale: 1.16),
   PathTip.phoenix: TipRenderSpec(scale: 1.16),
+  PathTip.cat: TipRenderSpec(),
+  PathTip.crystal: TipRenderSpec(),
+  PathTip.dog: TipRenderSpec(),
+  PathTip.fox: TipRenderSpec(),
+  PathTip.frog: TipRenderSpec(),
+  PathTip.ghost: TipRenderSpec(),
+  PathTip.panda: TipRenderSpec(),
+  PathTip.penguin: TipRenderSpec(),
+  PathTip.rabbit: TipRenderSpec(anchor: Offset(0, -0.14)),
+  PathTip.robot: TipRenderSpec(),
+  PathTip.star: TipRenderSpec(),
+  PathTip.ufo: TipRenderSpec(),
 };
 
 TipRenderSpec tipSpecFor(PathTip tip) => tipRenderSpecs[tip] ?? _defaultTipSpec;
@@ -44,17 +61,18 @@ void paintPathTip(
   final highContrast = _isHighContrast(palette);
   final spec = tipSpecFor(tip);
   final drawRadius = radius * spec.scale;
+  final artworkCenter = center + spec.anchor * drawRadius;
 
   if (highContrast) {
     canvas.drawCircle(
-      center,
+      artworkCenter,
       drawRadius * 1.04,
       Paint()
         ..color = palette.canvas
         ..style = PaintingStyle.fill,
     );
     canvas.drawCircle(
-      center,
+      artworkCenter,
       drawRadius * 1.04,
       Paint()
         ..color = palette.accent
@@ -71,7 +89,7 @@ void paintPathTip(
       raster.width.toDouble(),
       raster.height.toDouble(),
     );
-    final dst = Rect.fromCircle(center: center, radius: drawRadius);
+    final dst = Rect.fromCircle(center: artworkCenter, radius: drawRadius);
     final paint = Paint()..filterQuality = FilterQuality.high;
     canvas.drawImageRect(raster, src, dst, paint);
   }

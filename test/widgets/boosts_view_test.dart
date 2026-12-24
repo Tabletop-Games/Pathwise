@@ -66,8 +66,20 @@ Finder _listing(Boost boost) =>
 Finder _active(Boost boost) =>
     find.byKey(ValueKey('boost-active-${boost.name}'));
 
-Finder _action(Finder row, String label) =>
-    find.descendant(of: row, matching: find.widgetWithText(GameButton, label));
+Finder _action(Finder row, String label) {
+  if (label == 'Buy') {
+    final rowKey = row.evaluate().single.widget.key as ValueKey<String>;
+    final boostName = rowKey.value.replaceFirst('boost-management-', '');
+    return find.descendant(
+      of: row,
+      matching: find.byKey(ValueKey('boost-buy-$boostName')),
+    );
+  }
+  return find.descendant(
+    of: row,
+    matching: find.widgetWithText(GameButton, label),
+  );
+}
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder.hitTestable(), 140);
@@ -102,16 +114,32 @@ void main() {
     final quickCharge = _listing(Boost.doubleTen);
     expect(
       find.descendant(of: quickCharge, matching: find.text('2× multiplier')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: quickCharge, matching: find.text('Multiplier')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: quickCharge, matching: find.text('5m 36s duration')),
+      find.descendant(of: quickCharge, matching: find.text('2×')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: quickCharge, matching: find.text('5m 36s')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: quickCharge, matching: find.text('Duration')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: quickCharge, matching: find.text('In reserve')),
       findsOneWidget,
     );
     expect(_action(quickCharge, 'Watch ad'), findsNothing);
     final buy = _action(quickCharge, 'Buy');
     expect(
-      tester.widget<GameButton>(buy).semanticLabel,
+      tester.widget<Semantics>(buy).properties.label,
       'Buy Quick Charge for 57 coins',
     );
     await _tapVisible(tester, buy);
@@ -156,14 +184,14 @@ void main() {
       );
       final quickCharge = _listing(Boost.doubleTen);
       expect(
-        find.descendant(of: quickCharge, matching: find.text('1 owned')),
+        find.descendant(of: quickCharge, matching: find.text('1')),
         findsOneWidget,
       );
       await _tapVisible(tester, _action(_listing(Boost.doubleTen), 'Buy'));
       expect(model.coinBalance, 10);
       await tester.scrollUntilVisible(quickCharge.hitTestable(), -140);
       expect(
-        find.descendant(of: quickCharge, matching: find.text('2 owned')),
+        find.descendant(of: quickCharge, matching: find.text('2')),
         findsOneWidget,
       );
       expect(_active(Boost.doubleTen), findsNothing);
@@ -190,7 +218,7 @@ void main() {
       );
       expect(find.text('5 min left'), findsOneWidget);
       expect(
-        find.descendant(of: quickCharge, matching: find.text('1 owned')),
+        find.descendant(of: quickCharge, matching: find.text('1')),
         findsOneWidget,
       );
       expect(
@@ -239,14 +267,7 @@ void main() {
       expect(
         find.descendant(
           of: power,
-          matching: find.text('Free boost unlock · 0/4'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: power,
-          matching: find.text('Watch 4 coin videos to unlock this reward.'),
+          matching: find.text('Free video · 0/4 coin videos'),
         ),
         findsOneWidget,
       );
@@ -273,7 +294,7 @@ void main() {
       expect(
         find.descendant(
           of: _listing(Boost.doubleTen),
-          matching: find.text('4 owned'),
+          matching: find.text('4'),
         ),
         findsOneWidget,
         reason: 'Quick Charge videos are not capped',

@@ -91,12 +91,12 @@ void main() {
           const solution = [0, 1, 2, 5, 4, 3, 6, 7, 8];
           final app = AppModel(
             storage: MemoryStorage(),
-            snapshot: {'unlocked': 2, 'onboardingDone': true},
+            snapshot: {'highestUnlocked': 10, 'onboardingDone': true},
             loader: (_) async =>
                 VerifiedPuzzle(Puzzle(3, [0, 2, 4, 8]), solution),
           );
           app.setForeground(true);
-          await app.open(PuzzleId.level(1));
+          await app.open(PuzzleId.level(10));
 
           final ads = AdService();
           final billing = BillingService(persist: (_) async => true);
@@ -137,6 +137,25 @@ void main() {
           expect(find.text('Next level'), findsOneWidget);
           expect(find.text('Replay'), findsOneWidget);
           expect(_journeyButton(), findsOneWidget);
+          final replay = find.widgetWithText(GameButton, 'Replay');
+          final journey = _journeyButton();
+          final share = find.widgetWithText(GameButton, 'Share milestone');
+          for (final button in [replay, journey]) {
+            expect(
+              tester.widget<GameButton>(button).variant,
+              GameButtonVariant.tertiary,
+            );
+          }
+          expect(tester.getSize(replay), tester.getSize(journey));
+          expect(tester.getCenter(replay).dy, tester.getCenter(journey).dy);
+          expect(
+            tester.getCenter(share).dx,
+            tester.getCenter(find.byType(ResultNavigation)).dx,
+          );
+          expect(
+            tester.getTopLeft(share).dy,
+            greaterThan(tester.getBottomLeft(replay).dy),
+          );
 
           await tester.pumpWidget(const SizedBox.shrink());
           app.dispose();

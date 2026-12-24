@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pathwise/logic/haptic_service.dart';
 import 'package:pathwise/logic/level_one.dart';
+import 'package:pathwise/logic/sound_service.dart';
 import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
@@ -8,6 +10,7 @@ import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 
 import '../support/fixtures.dart';
+import '../support/practice_feedback.dart';
 
 void main() {
   testWidgets('first launch offers the demo once and Settings replays it', (
@@ -20,8 +23,11 @@ void main() {
     final level = const PuzzleId.level(1);
     final demo = find.text('Draw one continuous route');
 
-    Future<AppModel> launch() async {
-      final model = AppModel(storage: storage, snapshot: await storage.load());
+    Future<PracticeFeedbackModel> launch() async {
+      final model = PracticeFeedbackModel(
+        storage: storage,
+        snapshot: await storage.load(),
+      );
       await tester.pumpWidget(
         PathwiseStartup(
           theme: PathwiseTheme.field,
@@ -70,6 +76,10 @@ void main() {
         );
 
     final drag = await tester.startGesture(cell(route.first));
+    await drag.moveTo(cell(route.first + 1));
+    await tester.pump();
+    expect(player.rejections, 1);
+    await drag.moveTo(cell(route.first));
     await drag.moveTo(cell(route[1]));
     await tester.pump();
     expect(find.text('Keep dragging to the outlined tile.'), findsOneWidget);
@@ -82,6 +92,19 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(find.text('Level 1 solved!'), findsOneWidget);
+    expect(
+      player.events,
+      containsAll([
+        (HapticEvent.step, SoundEvent.step),
+        (HapticEvent.retract, SoundEvent.retract),
+        (HapticEvent.checkpoint, SoundEvent.checkpoint),
+      ]),
+    );
+    expect(
+      player.events.where((event) => event.$2 == SoundEvent.puzzleComplete),
+      [(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete)],
+    );
+
     expect(player.activeId, isNull);
     expect(player.result(level), isNotNull);
     expect(player.highestUnlocked, 2);

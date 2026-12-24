@@ -545,6 +545,16 @@ void main() {
       );
       expect(find.text('Achievements'), findsOneWidget);
       expect(find.text('First Steps'), findsOneWidget);
+      expect(find.text('Puzzle Apprentice'), findsOneWidget);
+      final firstSteps = find.byKey(const ValueKey('firstSteps'));
+      expect(
+        tester
+            .widget<Opacity>(
+              find.descendant(of: firstSteps, matching: find.byType(Opacity)),
+            )
+            .opacity,
+        .82,
+      );
       expect(find.text('Open Google Play Achievements'), findsNothing);
       expect(find.text('Puzzle Immortal'), findsNothing);
       await tester.pumpWidget(const SizedBox());

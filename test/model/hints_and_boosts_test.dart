@@ -121,4 +121,67 @@ void main() {
       restored.dispose();
     },
   );
+
+  test(
+    'stopping a boost removes its multiplier without refunding inventory',
+    () async {
+      var now = 1000;
+      final storage = MemoryStorage();
+      final app = AppModel(
+        storage: storage,
+        snapshot: {
+          'progressionBoot': 7,
+          'progression': {
+            'inventory': {'doubleTen': 1},
+          },
+        },
+        bootTime: () => (boot: 7, milliseconds: now),
+      );
+      addTearDown(app.dispose);
+      expect(await app.activateBoost(Boost.doubleTen), isTrue);
+      expect(app.progression.multiplier(now), 2);
+      expect(await app.stopBoost(Boost.doubleTen), isTrue);
+      expect(app.progression.multiplier(now), 1);
+      expect(app.progression.inventory[Boost.doubleTen.name], 0);
+      expect(await app.stopBoost(Boost.doubleTen), isFalse);
+      now += const Duration(minutes: 6).inMilliseconds;
+    },
+  );
+
+  test('advancing the debug day does not age a boost', () async {
+    var wall = DateTime(2026, 12, 4, 12);
+    final app = AppModel(
+      storage: MemoryStorage(),
+      snapshot: {
+        'progression': {
+          'inventory': {Boost.doubleTen.name: 1},
+        },
+      },
+      debugTools: true,
+      today: () => wall,
+    );
+    addTearDown(app.dispose);
+    expect(await app.activateBoost(Boost.doubleTen), isTrue);
+    final duration = app.progression.remaining(
+      Boost.doubleTen,
+      app.progressionTime,
+    );
+    app.advanceDebugDay();
+    expect(app.todayKey, '2026-12-05');
+    expect(
+      app.progression.remaining(Boost.doubleTen, app.progressionTime),
+      duration,
+    );
+    wall = wall.add(Duration(milliseconds: duration));
+    expect(app.progression.multiplier(app.progressionTime), 1);
+  });
+
+  test('invalid persisted boost timestamps are discarded', () {
+    final progress = Progression({
+      'active': {'doubleTen': 999999999},
+      'inventory': {'doubleTen': 1},
+    });
+    expect(progress.sanitizeActive(1000), isTrue);
+    expect(progress.active, isEmpty);
+  });
 }

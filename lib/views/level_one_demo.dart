@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 import '../logic/game_controller.dart';
 import '../logic/level_one.dart';
 import '../logic/mechanic_tutorials.dart';
+import '../logic/puzzle.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/puzzle_board.dart';
+import 'components/tutorial_guide_card.dart';
 import 'mechanic_tutorial_view.dart';
 
 Future<void> openLevelOneDemo(BuildContext context) =>
@@ -24,7 +26,8 @@ class _LevelOneDemo extends StatefulWidget {
   State<_LevelOneDemo> createState() => _LevelOneDemoState();
 }
 
-class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
+class _LevelOneDemoState extends State<_LevelOneDemo>
+    implements BoardControls, RejectionControls {
   bool _saving = false;
   bool _saved = false;
 
@@ -59,7 +62,8 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
 
   @override
   bool begin(int cell) {
-    if ((!path.contains(cell) && !canStep(cell)) || !_game.begin(cell)) {
+    if (!path.contains(cell) && !canStep(cell)) return false;
+    if (!context.read<AppModel>().beginPracticeStroke(_game, cell)) {
       return false;
     }
     setState(() {});
@@ -71,13 +75,28 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
     final route = path;
     if ((canStep(cell) ||
             (route.length > 1 && cell == route[route.length - 2])) &&
-        _game.step(cell) != RouteEdit.none) {
+        context.read<AppModel>().stepPracticeStroke(_game, cell)) {
       if (_game.complete) {
         _saveSolve();
       }
       setState(() {});
     }
   }
+
+  @override
+  RejectedMove? rejectionFor(int cell) {
+    if (complete ||
+        cell == tip ||
+        (_game.length > 1 && cell == path[_game.length - 2]))
+      return null;
+    final issue = _game.rejectionFor(cell);
+    if (issue != null || canStep(cell)) return issue;
+    // A legal puzzle move can still leave the guided route.
+    return (reason: MoveRejection.checkpoint, from: tip, target: cell);
+  }
+
+  @override
+  void rejectHaptic() => context.read<AppModel>().rejectHaptic();
 
   @override
   void end() => _game.end();
@@ -128,34 +147,17 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                // The text block keeps a fixed minimum height so the board
-                // does not move when the instruction changes.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 88),
-                  child: Column(
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          complete
-                              ? (_saved
-                                    ? 'Level 1 solved!'
-                                    : 'Every tile covered')
-                              : 'Draw one continuous route',
-                          textAlign: TextAlign.center,
-                          style: GameText.title(palette),
-                        ),
-                      ),
-                      const SizedBox(height: GameTokens.spaceXs),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          instruction,
-                          textAlign: TextAlign.center,
-                          style: GameText.body(palette),
-                        ),
-                      ),
-                    ],
+                TutorialGuideCard(
+                  title: complete
+                      ? (_saved ? 'Level 1 solved!' : 'Route complete')
+                      : 'Draw one continuous route',
+                  explanation: 'Cover every tile and visit the numbered checkpoints in order.',
+                  instruction: instruction,
+                  palette: palette,
+                  illustration: Icon(
+                    Icons.alt_route_rounded,
+                    size: 40,
+                    color: palette.route,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -196,11 +198,23 @@ class _LevelOneDemoState extends State<_LevelOneDemo> implements BoardControls {
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ] else ...[
-                  Text(
-                    'Cover every tile and visit the numbers in order. '
-                    'Drag back along your route to undo.',
-                    textAlign: TextAlign.center,
-                    style: GameText.body(palette),
+                  Semantics(
+                    label: 'Drag back along your route to undo a move.',
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.undo_rounded,
+                          size: 18,
+                          color: palette.muted,
+                        ),
+                        const SizedBox(width: GameTokens.spaceXs),
+                        Text(
+                          'Drag back to undo',
+                          style: GameText.caption(palette),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: GameTokens.spaceSm),
                   GameButton(

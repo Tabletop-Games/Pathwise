@@ -63,10 +63,14 @@ public class MainActivity extends FlutterActivity {
     }
 
     private void captureNotificationIntent(Intent intent, boolean notifyFlutter) {
-        if (intent == null) return;
+        if (intent == null || !NotificationHelper.ACTION_TAP.equals(intent.getAction())) return;
         String category = intent.getStringExtra(NotificationHelper.EXTRA_CATEGORY);
-        if (category == null || category.isEmpty()) return;
+        String token = intent.getStringExtra(NotificationHelper.EXTRA_TAP_TOKEN);
+        int id = intent.getIntExtra(NotificationHelper.EXTRA_ID, -1);
+        if (category == null || category.isEmpty() || token == null || id < 0) return;
+        if (!NotificationHelper.consumeTap(this, id, token)) return;
         intent.removeExtra(NotificationHelper.EXTRA_CATEGORY);
+        intent.removeExtra(NotificationHelper.EXTRA_TAP_TOKEN);
         if (notifyFlutter && notificationChannel != null) {
             notificationChannel.invokeMethod("onNotificationTap", category);
         } else {

@@ -13,7 +13,6 @@ import '../model/app_themes.dart';
 import '../model/economy_activity.dart';
 import '../model/fortune.dart';
 import '../ui/art/game_assets.dart';
-import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'store_view.dart';
@@ -30,6 +29,7 @@ class _FortuneViewState extends State<FortuneView> {
   Timer? _ticker;
   FortunePrize? _reveal, _pending;
   double _rotation = 0;
+  int? _lastSpoke;
   bool _working = false, _checkingVideos = false, _saveFailed = false;
   bool _preparingSpin = false, _videoFailed = false;
 
@@ -37,6 +37,10 @@ class _FortuneViewState extends State<FortuneView> {
   void initState() {
     super.initState();
     _catalog = loadFortuneCatalog();
+    // The wheel draws its coin medallions in CustomPaint, so Image precaching
+    // cannot warm them. Load the shared decoded texture before the first
+    // settled frame; GameAssetCache notifies the painter when it is ready.
+    unawaited(GameAssetCache.instance.preloadAll());
     _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted) return;
       unawaited(_refreshVideos());
@@ -141,6 +145,7 @@ class _FortuneViewState extends State<FortuneView> {
       SoundEvent.wheelTick,
     );
     final reduced = MediaQuery.disableAnimationsOf(context);
+    _lastSpoke = null;
     setState(() {
       _rotation = catalog.destination(
         _rotation,
@@ -263,6 +268,16 @@ class _FortuneViewState extends State<FortuneView> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                       children: [
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: GameTokens.spaceXs,
+                          ),
+                          child: Text(
+                            'Spin for a coin reward',
+                            textAlign: TextAlign.center,
+                            style: GameText.caption(palette),
+                          ),
+                        ),
                         Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 340),
@@ -279,17 +294,35 @@ class _FortuneViewState extends State<FortuneView> {
                                       duration: reduced
                                           ? Duration.zero
                                           : const Duration(milliseconds: 3200),
-                                      curve: Curves.easeInOutCubic,
+                                      curve: Curves.easeOutQuart,
                                       onEnd: _finish,
-                                      builder: (_, turns, _) => RepaintBoundary(
-                                        child: CustomPaint(
-                                          painter: _WheelPainter(
-                                            catalog,
-                                            turns,
-                                            palette,
+                                      builder: (_, turns, _) {
+                                        final spoke =
+                                            (turns *
+                                                    FortuneCatalog.segmentCount)
+                                                .floor();
+                                        if (!reduced &&
+                                            _pending != null &&
+                                            _lastSpoke != spoke) {
+                                          if (_lastSpoke != null &&
+                                              _current()) {
+                                            model.feedback(
+                                              HapticEvent.wheelTick,
+                                              SoundEvent.wheelTick,
+                                            );
+                                          }
+                                          _lastSpoke = spoke;
+                                        }
+                                        return RepaintBoundary(
+                                          child: CustomPaint(
+                                            painter: _WheelPainter(
+                                              catalog,
+                                              turns,
+                                              palette,
+                                            ),
                                           ),
-                                        ),
-                                      ),
+                                        );
+                                      },
                                     ),
                                     IgnorePointer(
                                       child: Center(
@@ -314,96 +347,127 @@ class _FortuneViewState extends State<FortuneView> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        if (_pending != null ||
-                            _reveal != null ||
-                            _saveFailed ||
-                            (_working && !_preparingSpin))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: AnimatedSwitcher(
-                                duration: reduced
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 220),
-                                child: Center(
-                                  key: ValueKey((
-                                    _pending?.id,
-                                    _reveal?.id,
-                                    _working,
-                                    _saveFailed,
-                                  )),
-                                  child: _resultLine(palette),
+                        const SizedBox(height: GameTokens.spaceSm),
+                        GameCard(
+                          key: const ValueKey('wheel-actions'),
+                          padding: const EdgeInsets.all(GameTokens.spaceSm),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_pending != null ||
+                                  _reveal != null ||
+                                  _saveFailed ||
+                                  (_working && !_preparingSpin)) ...[
+                                Semantics(
+                                  liveRegion: true,
+                                  child: AnimatedSwitcher(
+                                    duration: reduced
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 220),
+                                    child: Center(
+                                      key: ValueKey((
+                                        _pending?.id,
+                                        _reveal?.id,
+                                        _working,
+                                        _saveFailed,
+                                      )),
+                                      child: _resultLine(palette),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
-                        if (retryPrize != null)
-                          GameButton(
-                            label: 'Save reward again',
-                            onPressed: () {
-                              _pending = retryPrize;
-                              unawaited(_finish());
-                            },
-                          )
-                        else
-                          _WheelSpinButton(
-                            wait: wait,
-                            busy: busy,
-                            canSpin: canSpin,
-                            onSpin: () => _spin(catalog),
-                          ),
-                        if (wait < 0)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              'Free spins are paused because the device clock is unavailable.',
-                              textAlign: TextAlign.center,
-                              style: GameText.caption(palette),
-                            ),
-                          ),
-                        if (showVideo && retryPrize == null) ...[
-                          const SizedBox(height: 10),
-                          GameButton(
-                            key: const ValueKey('wheel-video'),
-                            variant: GameButtonVariant.rewarded,
-                            loading: _preparingSpin,
-                            label: !videoAvailable || !model.onlineReady
-                                ? 'Video unavailable'
-                                : _preparingSpin
-                                ? 'Preparing video…'
-                                : _videoFailed
-                                ? 'Retry video'
-                                : 'Watch ad to spin',
-                            onPressed: canVideoSpin
-                                ? () => _spin(catalog, video: true)
-                                : null,
-                          ),
-                          if (videoAvailable && !model.onlineReady)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                'Connect to watch an ad',
-                                style: GameText.caption(palette),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          if (_videoFailed &&
-                              videoAvailable &&
-                              model.onlineReady)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  'No video reward received. You can try again.',
-                                  style: GameText.caption(palette),
-                                  textAlign: TextAlign.center,
+                                const SizedBox(height: GameTokens.spaceXs),
+                              ],
+                              if (retryPrize != null)
+                                GameButton(
+                                  label: 'Save reward again',
+                                  onPressed: () {
+                                    _pending = retryPrize;
+                                    unawaited(_finish());
+                                  },
+                                )
+                              else ...[
+                                if (wait > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: GameTokens.spaceXs,
+                                    ),
+                                    child: _WheelCooldown(wait: wait),
+                                  ),
+                                _WheelSpinButton(
+                                  wait: wait,
+                                  busy: busy,
+                                  canSpin: canSpin,
+                                  onSpin: () => _spin(catalog),
                                 ),
-                              ),
-                            ),
-                        ],
+                                if (wait < 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: GameTokens.space2xs,
+                                    ),
+                                    child: Text(
+                                      'Free spins are paused because the device clock is unavailable.',
+                                      textAlign: TextAlign.center,
+                                      style: GameText.caption(palette),
+                                    ),
+                                  ),
+                                if (showVideo && retryPrize == null) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: GameTokens.spaceXs,
+                                    ),
+                                    child: Divider(
+                                      height: 1,
+                                      color: palette.cardEdge,
+                                    ),
+                                  ),
+                                  GameButton(
+                                    key: const ValueKey('wheel-video'),
+                                    variant: GameButtonVariant.rewarded,
+                                    loading: _preparingSpin,
+                                    label: !videoAvailable || !model.onlineReady
+                                        ? 'Optional video spin unavailable'
+                                        : _preparingSpin
+                                        ? 'Preparing video…'
+                                        : _videoFailed
+                                        ? 'Retry optional video spin'
+                                        : 'Optional · Watch video to spin',
+                                    onPressed: canVideoSpin
+                                        ? () => _spin(catalog, video: true)
+                                        : null,
+                                  ),
+                                  if (videoAvailable && !model.onlineReady)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: GameTokens.space2xs,
+                                      ),
+                                      child: Text(
+                                        'Connect to watch an ad',
+                                        style: GameText.caption(palette),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  if (_videoFailed &&
+                                      videoAvailable &&
+                                      model.onlineReady)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: GameTokens.space2xs,
+                                      ),
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Text(
+                                          'No video reward received. You can try again.',
+                                          style: GameText.caption(palette),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -482,13 +546,107 @@ class _WheelHubMedallion extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(7.5),
-              child: SemanticAssetImage(SemanticAsset.fortuneWheel, size: 36),
+            // The hub is a stationary piece of the wheel, not another tiny
+            // wheel. A simple brass rosette reads as a premium mechanical hub
+            // at both phone and large-text sizes.
+            Center(
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    center: const Alignment(-.35, -.35),
+                    colors: [brassLight, palette.accent, brassDark],
+                  ),
+                  border: Border.all(color: brassLight, width: 1.2),
+                ),
+                child: Icon(Icons.star_rounded, size: 10, color: palette.ink),
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _WheelCooldown extends StatefulWidget {
+  const _WheelCooldown({required this.wait});
+
+  final int wait;
+
+  @override
+  State<_WheelCooldown> createState() => _WheelCooldownState();
+}
+
+class _WheelCooldownState extends State<_WheelCooldown> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _WheelCooldown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.wait != widget.wait) _startTimer();
+  }
+
+  void _startTimer() {
+    if (widget.wait <= 0) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final wait = context.read<AppModel>().fortuneWait;
+      if (wait <= 0) {
+        _timer?.cancel();
+        _timer = null;
+      }
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.read<AppModel>();
+    final wait = model.fortuneWait;
+    final p = context.palette;
+    final progress = (fortuneWindowMs - wait) / fortuneWindowMs;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Next free spin', style: GameText.caption(p))),
+            Text(
+              fortuneCountdown(wait),
+              style: GameText.numeric(GameText.label(p)),
+            ),
+          ],
+        ),
+        const SizedBox(height: GameTokens.space2xs),
+        Semantics(
+          label: 'Free spin cooldown',
+          value: '${(progress * 100).round()} percent',
+          child: GameBar(
+            key: const ValueKey('wheel-cooldown-progress'),
+            value: progress,
+            height: 6,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -565,8 +723,11 @@ class _WheelSpinButtonState extends State<_WheelSpinButton> {
           : wait < 0
           ? 'Free spin paused'
           : wait > 0
-          ? 'Next free spin in ${fortuneCountdown(wait)}'
+          ? 'Free spin'
           : 'Free spin',
+      semanticLabel: wait > 0
+          ? 'Free spin. Next free spin in ${fortuneCountdown(wait)}'
+          : null,
       onPressed: canSpin ? widget.onSpin : null,
     );
   }
@@ -579,20 +740,16 @@ class _WheelPainter extends CustomPainter {
   final double turns;
   final BoardPalette palette;
 
-  /// Segment fills come from the equipped theme. The top prize uses the accent.
-  List<Color> get _segments => [
-    for (var i = 0; i < 5; i++)
-      i.isEven
-          ? Color.lerp(
-              palette.route,
-              palette.surface,
-              palette.dark ? .08 : .14,
-            )!
-          : Color.lerp(palette.route, palette.ink, .44)!,
-    palette.accent,
+  static const _segments = [
+    Color(0xFF8C262D),
+    Color(0xFF1A6359),
+    Color(0xFF2C5082),
+    Color(0xFF893E20),
+    Color(0xFF673769),
+    Color(0xFF87601B),
   ];
-  Color get _navy => palette.ink;
-  Color get _gold => palette.accent;
+  static const _navy = Color(0xFF301809);
+  static const _gold = Color(0xFFD4A149);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -703,8 +860,7 @@ class _WheelPainter extends CustomPainter {
       final angle = start + sweep / 2;
       final spot =
           center + Offset(math.cos(angle), math.sin(angle)) * (radius * .66);
-      // Match the foreground used by the wheel's primary Free spin button.
-      final ink = palette.onRoute;
+      const ink = Color(0xFFFFF8E6);
       final coinCenter = spot.translate(0, -radius * .11);
       final coinRadius = radius * .115;
 

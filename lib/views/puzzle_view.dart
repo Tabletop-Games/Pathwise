@@ -787,6 +787,8 @@ class _CompletionState extends State<_Completion> {
     final hints = model.dailyRunHints ?? result?.hints ?? model.hintsUsed;
     final isLevel = id.mode == PlayMode.levels;
     final isFinalDaily = id.mode == PlayMode.daily && id.checkpoint == null;
+    final isCampaignMilestone =
+        isLevel && SharePromptPolicy.levelMilestone(id.level);
     final title = id.checkpoint != null
         ? 'Checkpoint complete'
         : isLevel
@@ -959,7 +961,9 @@ class _CompletionState extends State<_Completion> {
       label: 'Replay',
       icon: Icons.replay_rounded,
       compact: true,
-      variant: GameButtonVariant.secondary,
+      variant: isLevel
+          ? GameButtonVariant.tertiary
+          : GameButtonVariant.secondary,
       onPressed: () => id.mode == PlayMode.daily
           ? model.replayDaily(id.value as String)
           : model.open(id, replay: true),
@@ -998,7 +1002,7 @@ class _CompletionState extends State<_Completion> {
     return ResultsScaffold(
       title: title,
       subtitle: isLevel
-          ? '${chapterName(chapterFor(id.level))} · Level ${id.level}'
+          ? '${chapterName(chapterFor(id.level))} · Level ${id.level}${isCampaignMilestone ? ' · Campaign milestone' : ''}'
           : null,
       hero: hero,
       summary: isLevel && levelTotal > 0
@@ -1009,6 +1013,7 @@ class _CompletionState extends State<_Completion> {
             )
           : StatGroupCard(items: summaryItems),
       rewards: rewards,
+      compactResults: isLevel,
       navigation: ResultNavigation(
         primary: primary,
         secondary: [
@@ -1025,18 +1030,20 @@ class _CompletionState extends State<_Completion> {
             ),
           replayAction,
           if (next != null) leaveAction,
-          if (isLevel && SharePromptPolicy.levelMilestone(id.level))
-            GameButton(
-              label: 'Share milestone',
-              icon: Icons.share_outlined,
-              compact: true,
-              variant: GameButtonVariant.secondary,
-              onPressed: () => const ShareDestinationService().open(
-                ShareResult.level(level: id.level, total: model.levelsSolved),
-                ShareDestination.android,
-              ),
-            ),
         ],
+        centeredAction: isCampaignMilestone
+            ? GameButton(
+                label: 'Share milestone',
+                icon: Icons.share_outlined,
+                compact: true,
+                variant: GameButtonVariant.secondary,
+                onPressed: () => const ShareDestinationService().open(
+                  ShareResult.level(level: id.level, total: model.levelsSolved),
+                  ShareDestination.android,
+                ),
+                expand: false,
+              )
+            : null,
       ),
     );
   }
@@ -1224,9 +1231,27 @@ class _DailyCelebration extends StatelessWidget {
             const SizedBox(height: GameTokens.spaceSm),
             Semantics(
               liveRegion: true,
-              child: Text(
-                'New personal best!',
-                style: GameText.label(palette).copyWith(color: palette.route),
+              child: GameCard(
+                selected: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: GameTokens.spaceMd,
+                  vertical: GameTokens.spaceXs,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.emoji_events_rounded, color: palette.route),
+                    const SizedBox(width: GameTokens.spaceXs),
+                    Flexible(
+                      child: Text(
+                        'New personal best!',
+                        textAlign: TextAlign.center,
+                        style: GameText.heading(palette)
+                            .copyWith(color: palette.route),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1238,14 +1263,16 @@ class _DailyCelebration extends StatelessWidget {
               runSpacing: GameTokens.space2xs,
               children: [
                 if (model.completionCoins > 0)
-                  Text(
-                    'Daily · +${model.completionCoins} coins',
-                    style: GameText.numeric(GameText.label(palette)),
+                  _DailyRewardLabel(
+                    label: 'Daily',
+                    coins: model.completionCoins,
+                    palette: palette,
                   ),
                 if (model.dailyStreakCoins > 0)
-                  Text(
-                    'Streak reward · +${model.dailyStreakCoins} coins',
-                    style: GameText.numeric(GameText.label(palette)),
+                  _DailyRewardLabel(
+                    label: 'Streak reward',
+                    coins: model.dailyStreakCoins,
+                    palette: palette,
                   ),
                 if (model.dailyStreakHints > 0)
                   Text(
@@ -1253,9 +1280,10 @@ class _DailyCelebration extends StatelessWidget {
                     style: GameText.numeric(GameText.label(palette)),
                   ),
                 if (coinsExtra > 0)
-                  Text(
-                    'Achievements · +$coinsExtra coins',
-                    style: GameText.numeric(GameText.label(palette)),
+                  _DailyRewardLabel(
+                    label: 'Achievements',
+                    coins: coinsExtra,
+                    palette: palette,
                   ),
               ],
             ),
@@ -1279,6 +1307,34 @@ class _DailyCelebration extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DailyRewardLabel extends StatelessWidget {
+  const _DailyRewardLabel({
+    required this.label,
+    required this.coins,
+    required this.palette,
+  });
+
+  final String label;
+  final int coins;
+  final BoardPalette palette;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const SemanticAssetImage(SemanticAsset.coin, size: 20),
+      const SizedBox(width: GameTokens.space2xs),
+      Flexible(
+        child: Text(
+          '$label · +$coins coins',
+          style: GameText.numeric(GameText.label(palette)),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ],
+  );
 }
 
 Future<void> showHintShop(BuildContext context, AppModel model) async {

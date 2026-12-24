@@ -12,7 +12,7 @@ public class NotificationReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
-            NotificationHelper.restoreScheduled(context);
+            NotificationHelper.restoreScheduled(context, Intent.ACTION_BOOT_COMPLETED.equals(action));
             return;
         }
         int id = intent.getIntExtra(NotificationHelper.EXTRA_ID, -1);
@@ -25,7 +25,8 @@ public class NotificationReceiver extends BroadcastReceiver {
         if (title == null) title = "Pathwise";
         if (body == null) body = "Your next puzzle is waiting.";
         if (category == null) category = "invite";
-        NotificationHelper.removePersisted(context, id);
+        if (!NotificationHelper.consumeScheduled(context, id,
+                intent.getLongExtra(NotificationHelper.EXTRA_TRIGGER_AT, -1))) return;
         NotificationHelper.showNow(context, id, channel, title, body, category);
     }
 }

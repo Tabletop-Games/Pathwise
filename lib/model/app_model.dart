@@ -47,6 +47,8 @@ class AppModel extends ChangeNotifier
     CatalogueSync? catalogueSync,
     BootTime? Function()? bootTime,
     this.debugTools = false,
+    Set<Capability> debugPremium = const {},
+    this.saveDebugPremium,
     this.debugLevelAccess = false,
     this.connectivity,
     this.onPersisted,
@@ -61,6 +63,7 @@ class AppModel extends ChangeNotifier
        _prefs = UserPreferences.fromJson(_map(snapshot['preferences'])),
        _providedSound = sound,
        _providedHaptic = haptic {
+    if (developerMode) _debugPremium = Set.of(debugPremium);
     _levelOneDemoSeen = snapshot['levelOneDemoSeen'] is bool
         ? snapshot['levelOneDemoSeen'] as bool
         : snapshot.isNotEmpty;
@@ -129,6 +132,10 @@ class AppModel extends ChangeNotifier
     progression = Progression(_map(snapshot['progression']));
     if (snapshot['progressionBoot'] != _bootTime()?.boot) {
       progression.active.clear();
+    } else {
+      progression.sanitizeActive(
+        _bootTime()?.milliseconds ?? _wallClock().millisecondsSinceEpoch,
+      );
     }
     final savedHints = snapshot['hintBalance'];
     _hintBalance = savedHints is int
@@ -410,7 +417,7 @@ class AppModel extends ChangeNotifier
 
   late final Progression progression;
   int get progressionTime =>
-      _bootTime()?.milliseconds ?? _today().millisecondsSinceEpoch;
+      _bootTime()?.milliseconds ?? _wallClock().millisecondsSinceEpoch;
   Timer? _crateTimer;
   BootTime? _crateAnchor;
   int _unsavedCrateTime = 0;
@@ -552,6 +559,13 @@ class AppModel extends ChangeNotifier
     final now = progressionTime;
     if (!progression.canActivate(item, now)) return false;
     progression.activate(item, now);
+    return true;
+  });
+
+  /// Ends an active boost immediately. The consumed boost is not refunded.
+  Future<bool> stopBoost(Boost item) => _saveProgressionMutation(() {
+    if (progression.remaining(item, progressionTime) <= 0) return false;
+    progression.active.remove(item.name);
     return true;
   });
 
@@ -844,6 +858,8 @@ class AppModel extends ChangeNotifier
   LevelUnavailable? levelUnavailable;
 
   /// What the background level download is doing, or null with no downloads.
+  int get installedCampaignThrough => _catalogue?.installedThrough ?? 0;
+
   SyncStatus? get catalogueStatus => _catalogueSync?.status;
 
   /// Asks for the pack the player is waiting for. The level opens again by
@@ -952,7 +968,31 @@ class AppModel extends ChangeNotifier
   ];
 
   /// The single resolution of what the player's purchases allow.
-  Set<Capability> get capabilities => effectiveCapabilities(_permanent);
+  Set<Capability> _debugPremium = {};
+  final Future<void> Function(Set<Capability>)? saveDebugPremium;
+  Set<Capability> get debugPremium => Set.unmodifiable(_debugPremium);
+  bool _savingDebugPremium = false;
+
+  Future<bool> setDebugPremium(Set<Capability> value) async {
+    if (!developerMode || _savingDebugPremium) return false;
+    _savingDebugPremium = true;
+    try {
+      final next = Set<Capability>.unmodifiable(value);
+      await saveDebugPremium?.call(next);
+      _debugPremium = next;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _savingDebugPremium = false;
+    }
+  }
+
+  Set<Capability> get capabilities => {
+    ...effectiveCapabilities(_permanent),
+    if (developerMode) ..._debugPremium,
+  };
   Set<String> get ownedProducts => Set.unmodifiable(_permanent);
   bool get adFree => capabilities.contains(Capability.removeBannerAndExitAds);
   bool get premium => _permanent.contains(premiumProduct);
@@ -1466,7 +1506,8 @@ class AppModel extends ChangeNotifier
           case final result?)
         result,
   ];
-  PathwiseTheme get theme => _prefs.theme;
+  PathwiseTheme get theme =>
+      ownsTheme(_prefs.theme) ? _prefs.theme : PathwiseTheme.field;
   bool get haptics => _prefs.haptics;
   bool get soundEnabled => _prefs.soundEnabled;
   double get soundVolume => _prefs.soundVolume;
@@ -2557,6 +2598,7 @@ class AppModel extends ChangeNotifier
       return;
     } else if (!fromHint) {
       _emitMoveFeedback(
+        game: _game!,
         edit: edit,
         connectedCheckpoint: connectedCheckpoint,
         addedCells: addedCells,
@@ -2569,6 +2611,7 @@ class AppModel extends ChangeNotifier
   }
 
   void _emitMoveFeedback({
+    required GameController game,
     required RouteEdit edit,
     required bool connectedCheckpoint,
     required List<int> addedCells,
@@ -2577,13 +2620,13 @@ class AppModel extends ChangeNotifier
       feedback(HapticEvent.retract, SoundEvent.retract);
       return;
     }
-    final puzzle = _game?.puzzle;
-    if (puzzle != null && addedCells.isNotEmpty) {
+    final puzzle = game.puzzle;
+    if (addedCells.isNotEmpty) {
       final portal = puzzle.portal;
       if (portal != null &&
           addedCells.any((cell) => puzzle.portalPartner(cell) != null) &&
-          _game!.path.contains(portal.$1) &&
-          _game!.path.contains(portal.$2)) {
+          game.path.contains(portal.$1) &&
+          game.path.contains(portal.$2)) {
         feedback(HapticEvent.portal, SoundEvent.portal);
         return;
       }
@@ -2601,11 +2644,39 @@ class AppModel extends ChangeNotifier
         return;
       }
     }
-    if (endedEarly || connectedCheckpoint) {
+    if (game.tip == puzzle.finish || connectedCheckpoint) {
       feedback(HapticEvent.checkpoint, SoundEvent.checkpoint);
     } else {
       feedback(HapticEvent.step, SoundEvent.step);
     }
+  }
+
+  /// Emits the same movement feedback as gameplay for an isolated practice
+  /// controller. One route edit can include several forced ice or portal cells.
+  bool beginPracticeStroke(GameController game, int cell) =>
+      _practiceEdit(game, () => game.begin(cell));
+
+  bool stepPracticeStroke(GameController game, int cell) =>
+      _practiceEdit(game, () => game.step(cell) != RouteEdit.none);
+
+  bool _practiceEdit(GameController game, bool Function() edit) {
+    final previousLength = game.length;
+    final previousCheckpoint = game.nextCheckpoint;
+    if (!edit()) return false;
+    if (game.complete) {
+      feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
+    } else if (game.length == previousLength) {
+      feedback(HapticEvent.button, SoundEvent.step);
+    } else {
+      final advanced = game.length > previousLength;
+      _emitMoveFeedback(
+        game: game,
+        edit: advanced ? RouteEdit.advance : RouteEdit.retract,
+        connectedCheckpoint: game.nextCheckpoint > previousCheckpoint,
+        addedCells: advanced ? game.path.sublist(previousLength) : const [],
+      );
+    }
+    return true;
   }
 
   Future<bool> completeLevelOneFromDemo() async {
@@ -2643,8 +2714,6 @@ class AppModel extends ChangeNotifier
     _attempts.remove(id.key);
     final saved = await _persistCampaign(rollback);
     if (!_disposed) {
-      if (saved)
-        feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
       notifyListeners();
     }
     return saved;

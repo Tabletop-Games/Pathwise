@@ -2,6 +2,7 @@ import '../model/app_model.dart';
 import '../model/economy.dart';
 import '../model/game_state.dart';
 import '../model/play_streak.dart';
+import '../ui/art/game_assets.dart';
 import 'home_viewmodel.dart';
 
 sealed class FreezePurchaseResult {
@@ -23,6 +24,11 @@ final class FreezePurchaseUnavailable extends FreezePurchaseResult {
 
 /// What a day in the weekly row shows. Derived from the stored streak history.
 enum StreakDayKind { played, protected, recovered, today, missed }
+
+/// The single presentation state used by Home, the Daily result and the
+/// streak page. Recovery is intentionally muted: the stored count is retained
+/// while the player completes the missed Daily Challenges.
+enum StreakPresentationState { active, recovering, frozen, lost }
 
 class StreakDay {
   const StreakDay(this.date, this.kind);
@@ -55,6 +61,26 @@ class StreakViewModel {
   double get rewardRiseProgress => (count % 5) / 5;
 
   bool get recovering => model.dailyRecoveryDate != null;
+
+  StreakPresentationState get presentationState {
+    if (model.streak.count == 0) return StreakPresentationState.lost;
+    if (recovering) return StreakPresentationState.recovering;
+    final today = PlayStreak.calendarDate(model.todayKey);
+    final yesterday = dayKey(today.subtract(const Duration(days: 1)));
+    if (model.streak.days[yesterday] == 'protected') {
+      return StreakPresentationState.frozen;
+    }
+    return StreakPresentationState.active;
+  }
+
+  SemanticAsset get flameAsset =>
+      presentationState == StreakPresentationState.frozen
+      ? SemanticAsset.freeze
+      : SemanticAsset.streakFlame;
+
+  bool get flameMuted =>
+      presentationState == StreakPresentationState.recovering ||
+      presentationState == StreakPresentationState.lost;
 
   /// The last seven days ending today, from the real streak history.
   List<StreakDay> get week {

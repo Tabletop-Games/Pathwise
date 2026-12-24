@@ -687,6 +687,7 @@ class ResultNavigation extends StatelessWidget {
   const ResultNavigation({
     required this.primary,
     this.secondary = const [],
+    this.centeredAction,
     super.key,
   });
 
@@ -694,6 +695,7 @@ class ResultNavigation extends StatelessWidget {
 
   /// Build these with `GameButton(compact: true, variant: secondary)`.
   final List<Widget> secondary;
+  final Widget? centeredAction;
 
   @override
   Widget build(BuildContext context) {
@@ -710,15 +712,25 @@ class ResultNavigation extends StatelessWidget {
         primary,
         for (final line in lines) ...[
           const SizedBox(height: GameTokens.gap),
-          Row(
-            children: [
-              for (var i = 0; i < line.length; i++) ...[
-                if (i > 0) const SizedBox(width: GameTokens.gap),
-                Expanded(child: line[i]),
+          if (line.length == 1 && perLine == 2)
+            FractionallySizedBox(
+              widthFactor: .5,
+              alignment: Alignment.center,
+              child: line.single,
+            )
+          else
+            Row(
+              children: [
+                for (var i = 0; i < line.length; i++) ...[
+                  if (i > 0) const SizedBox(width: GameTokens.gap),
+                  Expanded(child: line[i]),
+                ],
               ],
-              if (line.length == 1 && perLine == 2) const Spacer(),
-            ],
-          ),
+            ),
+        ],
+        if (centeredAction case final action?) ...[
+          const SizedBox(height: GameTokens.gap),
+          Center(child: action),
         ],
       ],
     );
@@ -742,6 +754,7 @@ class ResultsScaffold extends StatelessWidget {
     this.hero,
     this.summary,
     this.rewards,
+    this.compactResults = false,
     super.key,
   });
 
@@ -750,6 +763,9 @@ class ResultsScaffold extends StatelessWidget {
   final Widget? hero;
   final Widget? summary;
   final Widget? rewards;
+
+  /// Keeps longer campaign reward stacks closer to their summary card.
+  final bool compactResults;
 
   /// Usually a [ResultNavigation].
   final Widget navigation;
@@ -794,7 +810,11 @@ class ResultsScaffold extends StatelessWidget {
             children: [
               if (summary != null) summary!,
               if (summary != null && rewards != null)
-                const SizedBox(height: GameTokens.spaceSm),
+                SizedBox(
+                  height: compactResults
+                      ? GameTokens.spaceXs
+                      : GameTokens.spaceSm,
+                ),
               if (rewards != null) rewards!,
             ],
           );
@@ -814,12 +834,21 @@ class ResultsScaffold extends StatelessWidget {
                           : 0,
                     ),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      // Campaign rewards are a single compact stack. Put any
+                      // spare viewport height after that group, rather than
+                      // distributing it between its pieces.
+                      mainAxisAlignment: compactResults
+                          ? MainAxisAlignment.start
+                          : MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         celebration,
                         if (results != null) ...[
-                          const SizedBox(height: GameTokens.spaceMd),
+                          SizedBox(
+                            height: compactResults
+                                ? GameTokens.spaceSm
+                                : GameTokens.spaceMd,
+                          ),
                           results,
                         ],
                       ],
@@ -1017,38 +1046,37 @@ class WeeklyCalendarCell extends StatelessWidget {
       WeeklyCellState.missed => 'No completion recorded',
       WeeklyCellState.upcoming => 'Upcoming',
     };
+    final dateText = Text(
+      '${date.day}',
+      style: GameText.numeric(
+        TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
+      ),
+    );
+    // Keep the date and its status in a vertical layout. A corner badge made
+    // the check mark collide with two-digit dates on narrow calendar cells.
     final Widget mark = switch (state) {
-      WeeklyCellState.done => Stack(
-        alignment: Alignment.center,
+      WeeklyCellState.done => Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '${date.day}',
-            style: GameText.numeric(
-              TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
-            ),
-          ),
-          Positioned(
-            right: 1,
-            bottom: 1,
-            child: Icon(Icons.check_circle_rounded, size: 13, color: ink),
-          ),
+          dateText,
+          Icon(Icons.check_rounded, size: 13, color: ink),
         ],
       ),
-      WeeklyCellState.frozen => const SemanticAssetImage(
-        SemanticAsset.freeze,
-        size: 22,
+      WeeklyCellState.frozen => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          dateText,
+          SemanticAssetImage(SemanticAsset.freeze, size: 12),
+        ],
       ),
-      WeeklyCellState.recovered => Icon(
-        Icons.restore_rounded,
-        size: 20,
-        color: ink,
+      WeeklyCellState.recovered => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          dateText,
+          Icon(Icons.restore_rounded, size: 13, color: ink),
+        ],
       ),
-      _ => Text(
-        '${date.day}',
-        style: GameText.numeric(
-          TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w800),
-        ),
-      ),
+      _ => dateText,
     };
     return Semantics(
       label: '${dayKey(date)}, ${isToday ? 'today, ' : ''}$status',

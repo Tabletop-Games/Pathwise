@@ -18,10 +18,27 @@ import 'main_menu_view.dart';
 
 part 'journey_landscape.dart';
 
-/// A reverse, lazy route. Even distant level jumps require one offset
-/// calculation and build only the rows around the destination.
+/// A reverse, lazy route that builds only the rows around the viewport.
 class CampaignJourneyView extends StatefulWidget {
   const CampaignJourneyView({super.key});
+
+  static Future<void> prepare(BuildContext context) async {
+    final chapter = chapterFor(context.read<AppModel>().highestUnlocked);
+    await Future.wait([
+      GameAssetCache.instance.preloadJourneyChapter(chapter),
+      for (final path in const [
+        'assets/art/journey/iso_platform_completed.png',
+        'assets/art/journey/iso_platform_current.png',
+        'assets/art/journey/iso_platform_locked.png',
+      ])
+        precacheImage(ResizeImage(AssetImage(path), width: 256), context),
+      for (final path in const [
+        'assets/art/journey/prop_signpost.webp',
+        'assets/art/journey/iso_pedestal.png',
+      ])
+        precacheImage(AssetImage(path), context),
+    ]);
+  }
 
   @override
   State<CampaignJourneyView> createState() => _CampaignJourneyViewState();
@@ -84,21 +101,6 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
     super.dispose();
   }
 
-  Future<void> _chooseChapter() async {
-    final model = context.read<AppModel>();
-    final maximumLevel = _maxLevelForExtent(_extent);
-    final reached = chapterFor(math.min(model.highestUnlocked, maximumLevel));
-    final chapter = await showGameSheet<int>(
-      context,
-      isScrollControlled: true,
-      builder: (_) => _ChapterSelectorSheet(
-        reachedChapter: reached,
-        maximumChapter: chapterFor(maximumLevel),
-      ),
-    );
-    if (mounted && chapter != null) _focusLevel(chapter * chapterSize + 1);
-  }
-
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
@@ -117,23 +119,6 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
             tooltip: 'Recenter on current level',
             icon: const Icon(Icons.my_location),
             onPressed: () => _focusLevel(model.highestUnlocked),
-          ),
-          IconButton(
-            tooltip: 'Chapters',
-            icon: const Icon(Icons.menu_book_outlined),
-            onPressed: _chooseChapter,
-          ),
-          IconButton(
-            tooltip: 'Jump to level number',
-            icon: const Icon(Icons.tag_rounded),
-            onPressed: () async {
-              final level = await showGameDialog<int>(
-                context,
-                builder: (_) =>
-                    _JumpDialog(maximumLevel: _maxLevelForExtent(_extent)),
-              );
-              if (mounted && level != null) _focusLevel(level);
-            },
           ),
         ],
       ),
@@ -193,29 +178,33 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                             _lastFocusedLevel != null &&
                             _lastFocusedLevel != highest;
                         _lastFocusedLevel = highest;
-                        final previousOffset = _scroll?.hasClients == true
-                            ? _scroll!.offset
-                            : null;
-                        _scroll ??= ScrollController(
-                          initialScrollOffset: _focusedOffset(
-                            _slotForLevel(
-                              math.min(highest, _maxLevelForExtent(_extent)),
-                            ),
-                            constraints.maxHeight,
-                          ),
-                        )..addListener(_prefetchScenery);
-                        if (refocus ||
-                            (previousOffset != null && oldExtent != _extent)) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!mounted) return;
-                            if (refocus) {
-                              _focusLevel(highest);
-                            } else if (_scroll!.hasClients) {
-                              _scroll!.jumpTo(
-                                previousOffset! * _extent / oldExtent,
-                              );
-                            }
-                          });
+                        final previous = _scroll;
+                        if (previous == null ||
+                            refocus ||
+                            oldExtent != _extent) {
+                          final anchor =
+                              !refocus && previous?.hasClients == true
+                              ? previous!.offset * _extent / oldExtent
+                              : _focusedOffset(
+                                  _slotForLevel(
+                                    math.min(
+                                      highest,
+                                      _maxLevelForExtent(_extent),
+                                    ),
+                                  ),
+                                  constraints.maxHeight,
+                                );
+                          _scroll = ScrollController(
+                            initialScrollOffset: anchor,
+                            keepScrollOffset: false,
+                          )..addListener(_prefetchScenery);
+                          _warmScenery(chapterFor(highest));
+                          if (previous != null) {
+                            previous.removeListener(_prefetchScenery);
+                            WidgetsBinding.instance.addPostFrameCallback(
+                              (_) => previous.dispose(),
+                            );
+                          }
                         }
                         return Stack(
                           children: [
@@ -233,6 +222,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                               ),
                             ),
                             ListView.builder(
+                              key: ObjectKey(_scroll),
                               padding: EdgeInsets.zero,
                               reverse: true,
                               itemExtent: _extent,
@@ -315,183 +305,6 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                   ),
                 );
             },
-    );
-  }
-}
-
-class _ChapterSelectorSheet extends StatefulWidget {
-  const _ChapterSelectorSheet({
-    required this.reachedChapter,
-    required this.maximumChapter,
-  });
-
-  final int reachedChapter, maximumChapter;
-
-  @override
-  State<_ChapterSelectorSheet> createState() => _ChapterSelectorSheetState();
-}
-
-class _ChapterSelectorSheetState extends State<_ChapterSelectorSheet> {
-  final _chapterController = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _chapterController.dispose();
-    super.dispose();
-  }
-
-  void _jumpToChapter() {
-    final number = int.tryParse(_chapterController.text.trim());
-    if (number == null || number < 1 || number > widget.reachedChapter + 1) {
-      setState(() {
-        _error = 'Enter a chapter from 1 to ${widget.reachedChapter + 1}';
-      });
-      return;
-    }
-    Navigator.pop(context, number - 1);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final model = context.watch<AppModel>();
-    final palette = BoardPalette.palettes[model.theme]!;
-    final current = widget.reachedChapter;
-    final first = math.max(0, current - 5);
-    // Keep the visible window fixed in size at any campaign depth. Older
-    // chapters remain reachable through the indexed chapter field.
-    final chapters = [
-      current,
-      if (current < widget.maximumChapter) current + 1,
-      for (var c = current - 1; c >= first; c--) c,
-    ];
-    final currentClears = model.chapterClears(current);
-
-    return FractionallySizedBox(
-      heightFactor: .86,
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          children: [
-            const SizedBox(height: 4),
-            Text('Choose a chapter', style: GameText.title(palette)),
-            const SizedBox(height: 4),
-            Text(
-              'Chapter ${current + 1} · $currentClears of $chapterSize cleared',
-              style: GameText.caption(palette),
-            ),
-            const SizedBox(height: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                GameNumberField(
-                  key: const ValueKey('journey-chapter-number'),
-                  controller: _chapterController,
-                  label: 'Chapter number',
-                  hint: '1–${current + 1}',
-                  error: _error,
-                  onSubmitted: (_) => _jumpToChapter(),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ActionPill(
-                    label: 'Open chapter',
-                    icon: Icons.arrow_forward_rounded,
-                    tone: ActionTone.primary,
-                    onTap: _jumpToChapter,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ...chapters.map((chapter) {
-              final start = chapter * chapterSize + 1;
-              final available = model.canPlayLevel(start);
-              final selected = chapter == current;
-              final clears = model.chapterClears(chapter);
-              final label =
-                  'Chapter ${chapter + 1}, ${chapterName(chapter)}, levels $start to ${chapterEnd(chapter)}, $clears of $chapterSize cleared, ${selected
-                      ? 'current chapter'
-                      : available
-                      ? 'available'
-                      : 'locked'}';
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Semantics(
-                  key: ValueKey('journey-chapter-choice-$chapter'),
-                  button: available,
-                  enabled: available,
-                  selected: selected,
-                  label: label,
-                  onTap: available
-                      ? () => Navigator.pop(context, chapter)
-                      : null,
-                  child: ExcludeSemantics(
-                    child: GameCard(
-                      selected: selected,
-                      onTap: available
-                          ? () => Navigator.pop(context, chapter)
-                          : null,
-                      padding: const EdgeInsets.all(10),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.asset(
-                              biomeAssetPath(biomeForChapter(chapter)),
-                              width: 58,
-                              height: 58,
-                              fit: BoxFit.cover,
-                              cacheWidth: 120,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${chapter + 1} · ${chapterName(chapter)}',
-                                  style: GameText.heading(palette),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Levels $start–${chapterEnd(chapter)}',
-                                  style: GameText.caption(palette),
-                                ),
-                                const SizedBox(height: 5),
-                                GameProgressBar(
-                                  value: clears / chapterSize,
-                                  label: selected
-                                      ? 'Current chapter · $clears / $chapterSize'
-                                      : '$clears / $chapterSize cleared',
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            selected
-                                ? Icons.my_location_rounded
-                                : available
-                                ? Icons.chevron_right_rounded
-                                : Icons.lock_outline_rounded,
-                            color: selected ? palette.route : palette.mutedInk,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1121,59 +934,5 @@ Future<void> showChapterTreasures(BuildContext context) async {
   );
   if (chapter != null && context.mounted) {
     await showChapterReward(context, chapter);
-  }
-}
-
-class _JumpDialog extends StatefulWidget {
-  const _JumpDialog({required this.maximumLevel});
-
-  final int maximumLevel;
-
-  @override
-  State<_JumpDialog> createState() => _JumpDialogState();
-}
-
-class _JumpDialogState extends State<_JumpDialog> {
-  String _input = '';
-
-  int? get _level => int.tryParse(_input.trim(), radix: 10);
-
-  bool get _valid =>
-      _level != null && _level! > 0 && _level! <= widget.maximumLevel;
-
-  void _submit() {
-    if (_valid) Navigator.pop(context, _level);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GameDialog(
-      title: 'Jump to level',
-      body:
-          'Levels range from 1 through ${widget.maximumLevel}. Locked levels remain visible on the map.',
-      child: GameNumberField(
-        key: const ValueKey('journey-jump-level-input'),
-        label: 'Level number',
-        autofocus: true,
-        onChanged: (value) => setState(() => _input = value),
-        onSubmitted: (_) => _submit(),
-        error: _input.isNotEmpty && !_valid
-            ? 'Enter a level from 1 to ${widget.maximumLevel}'
-            : null,
-      ),
-      actions: [
-        ActionPill(
-          label: 'Cancel',
-          tone: ActionTone.quiet,
-          onTap: () => Navigator.pop(context),
-        ),
-        ActionPill(
-          label: 'Jump to level',
-          icon: Icons.arrow_forward_rounded,
-          tone: ActionTone.primary,
-          onTap: _valid ? _submit : null,
-        ),
-      ],
-    );
   }
 }

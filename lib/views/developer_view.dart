@@ -17,6 +17,7 @@ import '../logic/puzzle_profile.dart';
 import '../logic/sound_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
+import '../model/entitlements.dart';
 import '../model/game_state.dart';
 import '../model/progression.dart';
 import '../ui/game_ui.dart';
@@ -183,6 +184,15 @@ class _DeveloperViewState extends State<DeveloperView> {
     final p = context.palette;
     final cloud = context.watch<CloudSyncService?>();
     final notifications = context.watch<NotificationService?>();
+
+    Future<void> setPremium(Set<Capability> value) async {
+      final saved = await model.setDebugPremium(value);
+      _setStatus(
+        saved
+            ? 'Test entitlements updated.'
+            : 'Could not save test entitlements.',
+      );
+    }
 
     Widget section(String title, List<Widget> children) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -584,6 +594,34 @@ class _DeveloperViewState extends State<DeveloperView> {
                           label: const Text('Test Haptics'),
                         ),
                       ],
+                    ),
+                  ]),
+                  section('Premium entitlements', [
+                    for (final (capability, label) in const [
+                      (Capability.allThemes, 'All themes'),
+                      (Capability.allPathTips, 'All path tips'),
+                      (Capability.removeBannerAndExitAds, 'Remove ads'),
+                    ])
+                      SwitchListTile(
+                        title: Text(label),
+                        value: model.debugPremium.contains(capability),
+                        onChanged: (enabled) {
+                          final next = model.debugPremium.toSet();
+                          if (enabled) {
+                            next.add(capability);
+                          } else {
+                            next.remove(capability);
+                          }
+                          unawaited(setPremium(next));
+                        },
+                      ),
+                    TextButton(
+                      onPressed: () => setPremium(Capability.values.toSet()),
+                      child: const Text('Grant all premium features'),
+                    ),
+                    TextButton(
+                      onPressed: () => setPremium({}),
+                      child: const Text('Reset test entitlements'),
                     ),
                   ]),
                   if (notifications != null)

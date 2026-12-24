@@ -2,16 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/ad_service.dart';
 import 'package:pathwise/logic/billing_service.dart';
+import 'package:pathwise/logic/haptic_service.dart';
 import 'package:pathwise/logic/mechanic_tutorials.dart';
 import 'package:pathwise/logic/puzzle.dart';
+import 'package:pathwise/logic/sound_service.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/views/components/tutorial_guide_card.dart';
 import 'package:pathwise/views/mechanic_tutorial_view.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:pathwise/views/settings_view.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
+import '../support/practice_feedback.dart';
 
 void main() {
   testWidgets(
@@ -145,12 +149,14 @@ void main() {
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 1000));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        final model = AppModel(storage: MemoryStorage(), snapshot: {})
-          ..setHaptics(false);
+        final model = PracticeFeedbackModel(
+          storage: MemoryStorage(),
+          snapshot: {},
+        );
         final initialCoins = model.coinBalance;
         bool? outcome;
         await tester.pumpWidget(
-          ChangeNotifierProvider.value(
+          ChangeNotifierProvider<AppModel>.value(
             value: model,
             child: MaterialApp(
               home: MechanicTutorialView(
@@ -162,6 +168,16 @@ void main() {
               ),
             ),
           ),
+        );
+        expect(find.byType(TutorialGuideCard), findsOneWidget);
+        expect(
+          find.text(switch (mechanic) {
+            MechanicTutorial.walls => 'Try to cross the wall to the right.',
+            MechanicTutorial.ice => 'Enter the ice tile to the right.',
+            MechanicTutorial.gate => 'Try the locked gate to the right.',
+            MechanicTutorial.portal => 'Enter the portal to the right.',
+          }),
+          findsOneWidget,
         );
         final grid = tester.getRect(find.byKey(const ValueKey('puzzle-grid')));
         final side = grid.width / 3;
@@ -206,6 +222,28 @@ void main() {
         }
         await drag.up();
         await tester.pump();
+        expect(model.rejections, switch (mechanic) {
+          MechanicTutorial.walls || MechanicTutorial.gate => 1,
+          _ => 0,
+        });
+        expect(
+          model.events,
+          containsAll(switch (mechanic) {
+            MechanicTutorial.walls => [(HapticEvent.step, SoundEvent.step)],
+            MechanicTutorial.ice => [(HapticEvent.ice, SoundEvent.ice)],
+            MechanicTutorial.gate => [
+              (HapticEvent.keyCollected, SoundEvent.keyCollected),
+              (HapticEvent.gateUnlocked, SoundEvent.gateUnlocked),
+            ],
+            MechanicTutorial.portal => [
+              (HapticEvent.portal, SoundEvent.portal),
+            ],
+          }),
+        );
+        expect(
+          model.events.where((event) => event.$2 == SoundEvent.puzzleComplete),
+          [(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete)],
+        );
         expect(find.text('Well done!'), findsOneWidget);
         await tester.ensureVisible(find.text('Continue'));
         await tester.tap(find.text('Continue'));
@@ -422,4 +460,34 @@ void main() {
       ads.dispose();
     },
   );
+  testWidgets('mechanic guide fits a small reduced-motion display', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = PracticeFeedbackModel(storage: MemoryStorage(), snapshot: {});
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppModel>.value(
+        value: model,
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 600),
+              disableAnimations: true,
+              textScaler: TextScaler.linear(1.5),
+            ),
+            child: MechanicTutorialView(
+              mechanic: MechanicTutorial.walls,
+              onAcknowledge: (_) async => true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(TutorialGuideCard), findsOneWidget);
+    expect(find.byKey(const ValueKey('puzzle-grid')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    model.dispose();
+  });
 }
