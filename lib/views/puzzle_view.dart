@@ -918,10 +918,12 @@ class _CompletionState extends State<_Completion> {
                   style: TextButton.styleFrom(
                     backgroundColor: palette.surface,
                     foregroundColor: palette.ink,
-                    textStyle: GameText.label(palette),
                     minimumSize: const Size(48, 48),
                   ),
-                  label: Text(_detailsOpen ? 'Hide details' : 'Reward details'),
+                  label: Text(
+                    _detailsOpen ? 'Hide details' : 'Reward details',
+                    style: GameText.label(palette),
+                  ),
                   icon: Icon(
                     _detailsOpen
                         ? Icons.expand_less_rounded

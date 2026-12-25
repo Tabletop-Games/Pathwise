@@ -362,7 +362,15 @@ Future<void> _screens(
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    void checkDetailsFont(String label) {
+      final text = tester.widget<RichText>(
+        find.descendant(of: find.text(label), matching: find.byType(RichText)),
+      );
+      expect(text.text.style?.fontFamily, 'Bricolage', reason: label);
+    }
+
     await checkScreen('level-completion');
+    checkDetailsFont('Reward details');
     expect(find.text('Stop').hitTestable(), findsOneWidget);
     final pointer = find.byKey(const ValueKey('multiplier-pointer'));
     final start = tester.getCenter(pointer);
@@ -372,6 +380,7 @@ Future<void> _screens(
     await tester.pump(const Duration(milliseconds: 250));
     expect(tester.getCenter(pointer).dx, isNot(start.dx));
     await checkScreen('reward-details');
+    checkDetailsFont('Hide details');
     expect(find.text('Mystery discovery'), findsOneWidget);
     await tester.tap(find.text('Hide details'));
     await tester.pump();
