@@ -1297,7 +1297,7 @@ class _WheelCardState extends State<_WheelCard> {
                 children: [
                   Text(
                     'Fortune Wheel',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: widget.palette.ink,
@@ -1307,7 +1307,7 @@ class _WheelCardState extends State<_WheelCard> {
                   ),
                   Text(
                     status,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GameText.numeric(
                       TextStyle(

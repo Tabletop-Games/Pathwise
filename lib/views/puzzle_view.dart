@@ -789,6 +789,7 @@ class _CompletionState extends State<_Completion> {
     final dailyBest = result?.milliseconds;
     final dailyRun = model.dailyRunMilliseconds;
     final levelTotal = levelCoins + milestoneCoins + bonusCoins;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
     final summaryItems = <StatItem>[
       if (isFinalDaily) ...[
         if (dailyRun != null)
@@ -808,7 +809,11 @@ class _CompletionState extends State<_Completion> {
         if (isLevel && levelTotal > 0)
           StatItem(
             value: '+$levelTotal',
-            label: levelTotal == 1 ? 'coin earned' : 'coins earned',
+            label: largeText
+                ? 'Coins'
+                : levelTotal == 1
+                ? 'coin earned'
+                : 'coins earned',
             asset: SemanticAsset.coin,
           ),
         StatItem(
@@ -874,10 +879,15 @@ class _CompletionState extends State<_Completion> {
       hero = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SemanticAssetImage.path(
-            journeyLandmarkPath(biomeForChapter(chapterFor(id.level))),
-            size: MediaQuery.sizeOf(context).height < 680 ? 68 : 108,
-          ),
+          if (!largeText)
+            SemanticAssetImage.path(
+              journeyLandmarkPath(biomeForChapter(chapterFor(id.level))),
+              size: MediaQuery.sizeOf(context).height < 600
+                  ? 32
+                  : MediaQuery.sizeOf(context).height < 680
+                  ? 68
+                  : 108,
+            ),
           _AttemptStarsRow(
             stars: model.attemptStars,
             previousBest: model.previousAttemptBestStars,
@@ -1126,7 +1136,7 @@ class _AnimatedStatCardState extends State<_AnimatedStatCard> {
             index == 0 && item.asset == SemanticAsset.coin
                 ? StatItem(
                     value: '+$shown',
-                    label: shown == 1 ? 'coin earned' : 'coins earned',
+                    label: item.label,
                     asset: item.asset,
                     highlight: _rewardDelta > 0,
                     rewardDelta: _rewardDelta,

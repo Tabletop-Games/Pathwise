@@ -334,6 +334,27 @@ Future<void> _screens(
     () => const StoreView(),
     after: () => tab('Premium'),
   );
+  if (only != null && only.contains('level-completion')) {
+    final model = _model(theme);
+    await model.open(const PuzzleId.level(1));
+    complete(model);
+    await tester.pump();
+    await tester.pumpWidget(
+      _shell(key, model, ads, billing, const PuzzleView()),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Optional'), findsNothing);
+    expect(find.text('Stop').hitTestable(), findsOneWidget);
+    expect(find.text('Next level').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('bonus-zone-2')).hitTestable(),
+      findsOneWidget,
+    );
+    await checkScreen('level-completion');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await model.flush();
+    model.dispose();
+  }
   if (only == null) {
     final model = _model(theme);
     final rewardAds = _PreviewAds();
@@ -979,7 +1000,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('  ·  ${chapterName(chapter)}'), findsOneWidget);
+        expect(find.text(chapterName(chapter)), findsOneWidget);
         await _snap(tester, key, 'terrain-${biome.name}-$section');
       }
     }
@@ -1032,6 +1053,7 @@ void main() {
         textScale: scale,
         only: {
           'home',
+          'level-completion',
           'puzzle',
           'achievements',
           'store-themes',

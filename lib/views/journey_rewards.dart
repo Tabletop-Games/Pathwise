@@ -178,15 +178,44 @@ class _CompletionBonusState extends State<CompletionBonus>
         children: [
           Row(
             children: [
-              const CoinMark(size: 22),
-              const SizedBox(width: GameTokens.spaceXs),
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text('Coin bonus', style: GameText.label(palette)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Coin bonus',
+                        style: GameText.heading(palette),
+                      ),
+                    ),
+                    Text(
+                      stopped
+                          ? '$mult× your coins · +$extra'
+                          : 'Aim for the 4× center',
+                      style: GameText.caption(palette),
+                    ),
+                  ],
                 ),
               ),
-              Text('Optional', style: GameText.caption(palette)),
+              const SizedBox(width: GameTokens.spaceXs),
+              if (!stopped)
+                GameButton(
+                  label: 'Stop',
+                  compact: true,
+                  expand: false,
+                  variant: GameButtonVariant.secondary,
+                  onPressed: _stopAtCurrent,
+                )
+              else
+                GameButton(
+                  label: _busy ? 'Preparing…' : 'Watch ad',
+                  compact: true,
+                  expand: false,
+                  variant: GameButtonVariant.rewarded,
+                  loading: _busy,
+                  onPressed: _busy || buying ? null : () => _claim(ads),
+                ),
             ],
           ),
           if (!_reduced) ...[
@@ -210,38 +239,6 @@ class _CompletionBonusState extends State<CompletionBonus>
             ),
           ],
           const SizedBox(height: GameTokens.space2xs),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  stopped
-                      ? '$mult× your coins · +$extra'
-                      : 'Stop the marker for up to 4× coins.',
-                  style: stopped
-                      ? GameText.numeric(GameText.label(palette))
-                      : GameText.caption(palette),
-                ),
-              ),
-              const SizedBox(width: GameTokens.spaceXs),
-              if (!stopped)
-                GameButton(
-                  label: 'Stop',
-                  compact: true,
-                  expand: false,
-                  variant: GameButtonVariant.secondary,
-                  onPressed: _stopAtCurrent,
-                )
-              else
-                GameButton(
-                  label: _busy ? 'Preparing…' : 'Watch ad',
-                  compact: true,
-                  expand: false,
-                  variant: GameButtonVariant.rewarded,
-                  loading: _busy,
-                  onPressed: _busy || buying ? null : () => _claim(ads),
-                ),
-            ],
-          ),
           if (_message != null)
             Padding(
               padding: const EdgeInsets.only(top: GameTokens.space2xs),
@@ -274,59 +271,58 @@ class _MultiplierTrack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeIndex = multiplierRegions.indexWhere(
-      (zone) => position <= zone.$1,
-    );
+    final active = multiplierRegions.indexWhere((zone) => position <= zone.$1);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final pointerX = (constraints.maxWidth * position).clamp(
-          10.0,
-          constraints.maxWidth - 10.0,
-        );
+        final width = constraints.maxWidth;
+        // Use the same boundaries as the payout calculation, including at 4×.
         return SizedBox(
-          height: 48,
+          height: 76,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 15,
-                bottom: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.all(Radius.circular(14)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: palette.dark ? .40 : .14,
-                        ),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.all(Radius.circular(14)),
-                    child: Row(
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _BonusRail(
+                      palette,
+                      active,
+                      stopped,
+                      MediaQuery.textScalerOf(context).scale(18),
+                    ),
+                    child: Stack(
                       children: [
-                        for (final (index, region) in multiplierRegions.indexed)
-                          Expanded(
-                            flex:
-                                ((region.$1 -
-                                            (index == 0
-                                                ? 0
-                                                : multiplierRegions[index - 1]
-                                                      .$1)) *
-                                        100)
-                                    .round(),
-                            child: _MultiplierSegment(
-                              multiplier: region.$2,
-                              active: index == activeIndex,
-                              stopped: stopped,
-                              isFirst: index == 0,
-                              isLast: index == multiplierRegions.length - 1,
-                              palette: palette,
+                        for (final (i, region) in multiplierRegions.indexed)
+                          Positioned(
+                            left:
+                                width *
+                                (i == 0 ? 0 : multiplierRegions[i - 1].$1),
+                            right: width * (1 - region.$1),
+                            top: 28,
+                            bottom: 6,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${region.$2}×',
+                                    key: ValueKey('bonus-zone-$i'),
+                                    style: TextStyle(
+                                      color: multiplierColors(
+                                        palette,
+                                        region.$2,
+                                        selected: stopped && i == active,
+                                      ).ink,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: region.$2 == 4 ? 21 : 18,
+                                      height: 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                       ],
@@ -335,13 +331,19 @@ class _MultiplierTrack extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: pointerX - 12,
+                left: width * position - 14,
                 top: 0,
-                height: 18,
-                child: SizedBox(
-                  key: const ValueKey('multiplier-pointer'),
-                  width: 24,
-                  child: CustomPaint(painter: _PointerPainter(palette)),
+                child: const SizedBox(
+                  key: ValueKey('multiplier-pointer'),
+                  width: 28,
+                  height: 34,
+                  child: CustomPaint(
+                    painter: _CoinPin(),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: CoinMark(size: 25),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -352,6 +354,171 @@ class _MultiplierTrack extends StatelessWidget {
   }
 }
 
+/// Enamel inlays sit in a bronze channel. Only the pin moves between zones.
+class _BonusRail extends CustomPainter {
+  const _BonusRail(this.palette, this.active, this.stopped, this.labelSize);
+  final double labelSize;
+  final BoardPalette palette;
+  final int active;
+  final bool stopped;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final w = size.width;
+    final paint = Paint();
+    const bronze = Color(0xff583315);
+    const gold = Color(0xffffd477);
+    const shine = Color(0xfffff5bf);
+    final rail = RRect.fromRectAndRadius(
+      Rect.fromLTRB(0, 27, w, 72),
+      const Radius.circular(23),
+    );
+    c.drawRRect(rail.shift(const Offset(0, 3)), paint..color = bronze);
+    c.drawRRect(
+      rail,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [shine, Color(0xffc9893f), gold, Color(0xffa96626)],
+        ).createShader(rail.outerRect),
+    );
+    c.drawRRect(rail.deflate(2), paint..color = const Color(0xff34261f));
+    double left = 0;
+    for (final (i, zone) in multiplierRegions.indexed) {
+      final right = w * zone.$1;
+      final jackpot = zone.$2 == 4;
+      final lit = i == active;
+      final scheme = multiplierColors(
+        palette,
+        zone.$2,
+        selected: stopped && lit,
+      );
+      final rect = Rect.fromLTRB(
+        left + (i == 0 ? 4 : 1),
+        jackpot ? 24 : 31,
+        right - (i == 4 ? 4 : 1),
+        jackpot ? 74 : 68,
+      );
+      final shape = RRect.fromRectAndCorners(
+        rect,
+        topLeft: Radius.circular(i == 0 ? 20 : 5),
+        bottomLeft: Radius.circular(i == 0 ? 20 : 5),
+        topRight: Radius.circular(i == 4 ? 20 : 5),
+        bottomRight: Radius.circular(i == 4 ? 20 : 5),
+      );
+      if (jackpot || lit) {
+        c.drawRRect(shape.inflate(1.3), paint..color = lit ? shine : bronze);
+      }
+      c.drawRRect(
+        shape,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: scheme.gradient,
+          ).createShader(rect),
+      );
+      if (lit && !stopped) c.drawRRect(shape, paint..color = scheme.tint);
+      c.save();
+      c.clipRRect(shape);
+      c.drawRRect(
+        shape.shift(const Offset(0, 2)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = Colors.white.withValues(alpha: .38),
+      );
+      c.drawRRect(
+        shape.shift(const Offset(0, -2)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = Colors.black.withValues(alpha: .20),
+      );
+      if (jackpot) {
+        for (final y in [rect.top + 8, rect.bottom - 8]) {
+          final x = rect.center.dx;
+          c.drawPath(
+            Path()
+              ..moveTo(x - 4, y)
+              ..lineTo(x, y - 3)
+              ..lineTo(x + 4, y)
+              ..lineTo(x, y + 3)
+              ..close(),
+            paint..color = bronze,
+          );
+        }
+      } else if (rect.width > 44 + 1.25 * labelSize) {
+        final dir = i < 2 ? 1.0 : -1.0;
+        final x = rect.center.dx - dir * (rect.width / 2 - 12);
+        for (final dx in [0.0, 5.0]) {
+          final a = x + dir * dx;
+          c.drawPath(
+            Path()
+              ..moveTo(a, 44)
+              ..lineTo(a + dir * 3, 49)
+              ..lineTo(a, 54),
+            Paint()
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2
+              ..color = scheme.ink.withValues(alpha: .38),
+          );
+        }
+      }
+      c.restore();
+      if (lit) {
+        c.drawRRect(
+          shape.deflate(1),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = shine,
+        );
+      }
+      left = right;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BonusRail old) =>
+      old.labelSize != labelSize ||
+      old.active != active ||
+      old.stopped != stopped ||
+      old.palette != palette;
+}
+
+class _CoinPin extends CustomPainter {
+  const _CoinPin();
+  @override
+  void paint(Canvas c, Size size) {
+    final pin = Path()
+      ..moveTo(3, 18)
+      ..lineTo(14, 34)
+      ..lineTo(25, 18)
+      ..close();
+    c.drawPath(pin, Paint()..color = const Color(0xffffd86e));
+    c.drawPath(
+      pin,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xff482717),
+    );
+    c.drawCircle(
+      const Offset(14, 12.5),
+      12.7,
+      Paint()..color = const Color(0xff673512),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CoinPin old) => false;
+}
+
 /// Keep the label readable across the whole gradient and moving highlight.
 ({List<Color> gradient, Color ink, Color tint}) multiplierColors(
   BoardPalette palette,
@@ -359,153 +526,22 @@ class _MultiplierTrack extends StatelessWidget {
   required bool selected,
 }) {
   final isJackpot = multiplier == 4;
-  final jackpotGold = Color.lerp(
-    palette.accent,
-    const Color(0xFFFFC247),
-    palette.dark ? .55 : .42,
-  )!;
-  final colors = selected
-      ? (isJackpot
-            ? [Color.lerp(jackpotGold, Colors.white, .22)!, jackpotGold]
-            : [palette.buttonTop, palette.buttonBottom])
-      : isJackpot
-      ? [
-          Color.lerp(palette.surface, jackpotGold, palette.dark ? .83 : .68)!,
-          Color.lerp(palette.surface, jackpotGold, palette.dark ? .67 : .44)!,
-        ]
-      : multiplier == 3
-      ? [
-          Color.lerp(palette.surface, palette.route, palette.dark ? .24 : .34)!,
-          Color.lerp(palette.surface, palette.route, palette.dark ? .14 : .18)!,
-        ]
-      : [
-          Color.lerp(palette.cardTop, palette.ink, palette.dark ? .06 : .04)!,
-          Color.lerp(palette.quiet, palette.ink, palette.dark ? .08 : .06)!,
-        ];
-  final labelColor = isJackpot
-      ? const Color(0xff2b1a04)
+  final colors = isJackpot
+      ? const [Color(0xffffeb91), Color(0xffffb935)]
       : selected
-      ? palette.onRoute
-      : palette.ink;
-  final tint = (isJackpot ? jackpotGold : palette.route).withValues(
-    alpha: palette.dark ? .14 : .12,
+      ? [palette.buttonTop, palette.buttonBottom]
+      : multiplier == 3
+      ? const [Color(0xff187065), Color(0xff09443f)]
+      : const [Color(0xff30566a), Color(0xff182f46)];
+  return (
+    gradient: colors,
+    ink: isJackpot
+        ? const Color(0xff432508)
+        : selected
+        ? palette.onRoute
+        : Colors.white,
+    tint: const Color(0x16000000),
   );
-  return (gradient: colors, ink: labelColor, tint: tint);
-}
-
-class _MultiplierSegment extends StatelessWidget {
-  const _MultiplierSegment({
-    required this.multiplier,
-    required this.active,
-    required this.stopped,
-    required this.isFirst,
-    required this.isLast,
-    required this.palette,
-  });
-
-  final int multiplier;
-  final bool active;
-  final bool stopped;
-  final bool isFirst;
-  final bool isLast;
-  final BoardPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = stopped && active;
-    final isJackpot = multiplier == 4;
-    final scheme = multiplierColors(palette, multiplier, selected: selected);
-    final colors = scheme.gradient;
-    final labelColor = scheme.ink;
-    final segmentRadius = BorderRadius.horizontal(
-      left: isFirst ? const Radius.circular(14) : Radius.zero,
-      right: isLast ? const Radius.circular(14) : Radius.zero,
-    );
-    return ClipRRect(
-      borderRadius: segmentRadius,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: segmentRadius,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: colors,
-          ),
-          border: selected
-              ? Border.all(
-                  color: isJackpot ? palette.ink : palette.accent,
-                  width: 2.2,
-                )
-              : (!stopped && active)
-              ? Border.all(
-                  color: (isJackpot ? labelColor : palette.route).withValues(
-                    alpha: .85,
-                  ),
-                  width: 1.5,
-                )
-              : null,
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (!selected && !(!stopped && active)) ...[
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 1,
-                child: ColoredBox(
-                  color: Colors.white.withValues(
-                    alpha: palette.dark ? .22 : .65,
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 1.5,
-                child: ColoredBox(
-                  color: Colors.black.withValues(
-                    alpha: palette.dark ? .42 : .18,
-                  ),
-                ),
-              ),
-              if (!isLast)
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: 1,
-                  child: ColoredBox(
-                    color: Colors.black.withValues(
-                      alpha: palette.dark ? .35 : .14,
-                    ),
-                  ),
-                ),
-            ],
-            if (!stopped && active)
-              DecoratedBox(decoration: BoxDecoration(color: scheme.tint)),
-            Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '$multiplier×',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: labelColor,
-                    fontWeight: isJackpot ? FontWeight.w900 : FontWeight.w800,
-                    fontSize: isJackpot ? 18 : 15,
-                    letterSpacing: -.2,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _MultiplierGlideCurve extends Curve {
@@ -525,49 +561,6 @@ class _MultiplierGlideCurve extends Curve {
     }
     return _v * (t - 0.5 * _d);
   }
-}
-
-class _PointerPainter extends CustomPainter {
-  const _PointerPainter(this.palette);
-  final BoardPalette palette;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final halo = Paint()
-      ..color = palette.surface
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..strokeJoin = StrokeJoin.round;
-    final goldCap = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color.lerp(palette.accent, Colors.white, .34)!,
-          palette.accent,
-        ],
-      ).createShader(Rect.fromLTWH(cx - 10, 0, 20, 17))
-      ..style = PaintingStyle.fill;
-    final head = Path()
-      ..moveTo(cx - 9.5, 1.5)
-      ..lineTo(cx + 9.5, 1.5)
-      ..lineTo(cx, 16.5)
-      ..close();
-    canvas.drawPath(head, halo);
-    canvas.drawPath(head, goldCap);
-    canvas.drawPath(
-      head,
-      Paint()
-        ..color = palette.ink
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PointerPainter old) => old.palette != palette;
 }
 
 /// Progressive bottom-to-top reveal of the upcoming mystery collectible.

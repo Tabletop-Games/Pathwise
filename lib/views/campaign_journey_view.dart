@@ -166,8 +166,10 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 7,
                             children: [
                               Text(
                                 'Journey',
@@ -180,16 +182,13 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                                   height: 1.1,
                                 ),
                               ),
-                              Flexible(
-                                child: Text(
-                                  '  ·  ${chapterName(chapter)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: palette.mutedInk,
-                                  ),
+                              Text(
+                                chapterName(chapter),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.mutedInk,
                                 ),
                               ),
                             ],

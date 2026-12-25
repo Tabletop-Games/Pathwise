@@ -225,9 +225,16 @@ class _FortuneViewState extends State<FortuneView> {
       child: Scaffold(
         appBar: AppBar(
           leading: pageBackButton(context),
-          toolbarHeight: 56,
+          toolbarHeight: MediaQuery.textScalerOf(context).scale(23) > 26
+              ? 86
+              : 56,
           titleSpacing: 0,
-          title: const Text('Fortune Wheel'),
+          title: const Text(
+            'Fortune Wheel',
+            softWrap: true,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+          ),
           actions: [
             BalanceChip(
               coins: model.coinBalance,

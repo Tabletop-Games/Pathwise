@@ -758,7 +758,11 @@ class ResultsScaffold extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: GameText.display(p),
+            style:
+                compactResults &&
+                    MediaQuery.textScalerOf(context).scale(14) > 18
+                ? GameText.heading(p)
+                : GameText.display(p),
           ),
         ),
         if (subtitle != null) ...[

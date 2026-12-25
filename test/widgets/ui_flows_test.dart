@@ -34,6 +34,7 @@ void main() {
     expect(tester.getSize(wheel).width, lessThan(cardWidth));
     expect(cardWidth, greaterThan(300));
     await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.byType(StoreView), findsOneWidget);
