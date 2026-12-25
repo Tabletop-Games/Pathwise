@@ -45,11 +45,16 @@ Future<void> openCloudSave(BuildContext context) =>
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (context) => Scaffold(
-          appBar: AppBar(title: const Text('Cloud save')),
-          body: const SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(GameTokens.spaceMd),
-              child: CloudSaveSection(),
+          appBar: AppBar(
+            leading: pageBackButton(context),
+            title: const Text('Cloud save'),
+          ),
+          body: const AtmosphericBackdrop(
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(GameTokens.spaceMd),
+                child: CloudSaveSection(),
+              ),
             ),
           ),
         ),

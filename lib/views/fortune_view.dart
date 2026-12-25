@@ -224,6 +224,7 @@ class _FortuneViewState extends State<FortuneView> {
       value: overlayFor(palette),
       child: Scaffold(
         appBar: AppBar(
+          leading: pageBackButton(context),
           toolbarHeight: 56,
           titleSpacing: 0,
           title: const Text('Fortune Wheel'),
@@ -240,6 +241,7 @@ class _FortuneViewState extends State<FortuneView> {
           ],
         ),
         body: AtmosphericBackdrop(
+          scenic: true,
           child: SafeArea(
             child: FutureBuilder<FortuneCatalog>(
               future: _catalog,
@@ -807,8 +809,8 @@ class _WheelPainter extends CustomPainter {
     // Recessed rim studs / warm jewel bulbs around the brass perimeter.
     const bulbCount = 18;
     final bulbRadius = radius + 5.2;
-    final bulbColor = palette.onRoute;
-    final bulbSocket = Paint()..color = bulbColor.withValues(alpha: .72);
+    const bulbColor = Color(0xffffefba);
+    final bulbSocket = Paint()..color = brassDark;
     final bulbGlow = Paint()..color = bulbColor.withValues(alpha: .42);
     final bulbCore = Paint()..color = bulbColor;
     final bulbSpec = Paint()..color = bulbColor.withValues(alpha: .9);
@@ -847,8 +849,8 @@ class _WheelPainter extends CustomPainter {
       final segPaint = Paint()
         ..isAntiAlias = true
         ..shader = RadialGradient(
-          colors: [innerTone, base, outerTone],
-          stops: const [0.0, 0.56, 1.0],
+          colors: [innerTone, base, outerTone, base, innerTone],
+          stops: const [0, .42, .77, .95, 1],
         ).createShader(rect);
       canvas.drawArc(rect, start, sweep, true, segPaint);
 

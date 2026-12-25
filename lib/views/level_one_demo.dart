@@ -122,6 +122,7 @@ class _LevelOneDemoState extends State<_LevelOneDemo>
         : 'Start at 1 and drag to the outlined tile.';
     return Scaffold(
       appBar: AppBar(
+        leading: pageBackButton(context),
         title: const Text('How to play'),
         actions: [
           if (!complete)
@@ -137,131 +138,137 @@ class _LevelOneDemoState extends State<_LevelOneDemo>
             ),
         ],
       ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final side = math.min(
-              (constraints.maxWidth - 32).clamp(0.0, 420.0),
-              (constraints.maxHeight * 0.68).clamp(160.0, 420.0),
-            );
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                TutorialGuideCard(
-                  title: complete
-                      ? (_saved ? 'Level 1 solved!' : 'Route complete')
-                      : 'Draw one continuous route',
-                  explanation: 'Cover every tile and visit the numbered checkpoints in order.',
-                  instruction: instruction,
-                  palette: palette,
-                  illustration: Icon(
-                    Icons.alt_route_rounded,
-                    size: 40,
-                    color: palette.route,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: SizedBox.square(
-                    dimension: side,
-                    child: PuzzleBoard(
-                      model: this,
-                      puzzle: _board.puzzle,
-                      palette: palette,
-                      showNextCheckpoint: false,
-                      tipStyle: context.watch<AppModel>().equippedTip,
+      body: AtmosphericBackdrop(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final side = math.min(
+                (constraints.maxWidth - 32).clamp(0.0, 420.0),
+                (constraints.maxHeight * 0.68).clamp(160.0, 420.0),
+              );
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  TutorialGuideCard(
+                    title: complete
+                        ? (_saved ? 'Level 1 solved!' : 'Route complete')
+                        : 'Draw one continuous route',
+                    explanation: 'Cover every tile and visit the numbered checkpoints in order.',
+                    instruction: instruction,
+                    palette: palette,
+                    illustration: Icon(
+                      Icons.alt_route_rounded,
+                      size: 40,
+                      color: palette.route,
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                if (complete && !_saved) ...[
-                  if (!_saving)
-                    GameButton(label: 'Try again', onPressed: _saveSolve),
-                ] else if (complete) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.celebration_rounded, color: palette.accent),
-                      const SizedBox(width: GameTokens.spaceXs),
-                      Flexible(
-                        child: Text(
-                          'Nicely done. You are ready for the Journey.',
-                          textAlign: TextAlign.center,
-                          style: GameText.label(palette),
-                        ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: SizedBox.square(
+                      dimension: side,
+                      child: PuzzleBoard(
+                        model: this,
+                        puzzle: _board.puzzle,
+                        palette: palette,
+                        showNextCheckpoint: false,
+                        tipStyle: context.watch<AppModel>().equippedTip,
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: GameTokens.spaceSm),
-                  GameButton(
-                    label: 'Done',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ] else ...[
-                  Semantics(
-                    label: 'Drag back along your route to undo a move.',
-                    child: Row(
+                  const SizedBox(height: 16),
+                  if (complete && !_saved) ...[
+                    if (!_saving)
+                      GameButton(label: 'Try again', onPressed: _saveSolve),
+                  ] else if (complete) ...[
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.undo_rounded,
-                          size: 18,
-                          color: palette.muted,
-                        ),
+                        Icon(Icons.celebration_rounded, color: palette.accent),
                         const SizedBox(width: GameTokens.spaceXs),
-                        Text(
-                          'Drag back to undo',
-                          style: GameText.caption(palette),
+                        Flexible(
+                          child: Text(
+                            'Nicely done. You are ready for the Journey.',
+                            textAlign: TextAlign.center,
+                            style: GameText.label(palette),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: GameTokens.spaceSm),
-                  GameButton(
-                    label: 'Restart demo',
-                    icon: Icons.restart_alt_rounded,
-                    variant: GameButtonVariant.secondary,
-                    onPressed: started
-                        ? () => setState(() => _game = GameController(_board))
-                        : null,
-                  ),
-                ],
-                if (context
-                    .watch<AppModel>()
-                    .acknowledgedMechanics
-                    .isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text('Practice mechanics', style: GameText.heading(palette)),
-                  const SizedBox(height: 6),
-                  for (final mechanic in MechanicTutorial.values)
-                    if (context.read<AppModel>().acknowledgedMechanics.contains(
-                      mechanic.id,
-                    ))
-                      ListTile(
-                        leading: MechanicEmblem(mechanic, size: 28),
-                        title: Text(switch (mechanic) {
-                          MechanicTutorial.walls => 'Walls',
-                          MechanicTutorial.ice => 'Ice',
-                          MechanicTutorial.gate => 'Keys and gates',
-                          MechanicTutorial.portal => 'Portals',
-                        }),
-                        trailing: const Icon(Icons.replay),
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (routeContext) => MechanicTutorialView(
-                              mechanic: mechanic,
-                              onAcknowledge: (_) async {
-                                Navigator.of(routeContext).pop();
-                                return true;
-                              },
+                    const SizedBox(height: GameTokens.spaceSm),
+                    GameButton(
+                      label: 'Done',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ] else ...[
+                    Semantics(
+                      label: 'Drag back along your route to undo a move.',
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.undo_rounded,
+                            size: 18,
+                            color: palette.muted,
+                          ),
+                          const SizedBox(width: GameTokens.spaceXs),
+                          Text(
+                            'Drag back to undo',
+                            style: GameText.caption(palette),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: GameTokens.spaceSm),
+                    GameButton(
+                      label: 'Restart demo',
+                      icon: Icons.restart_alt_rounded,
+                      variant: GameButtonVariant.secondary,
+                      onPressed: started
+                          ? () => setState(() => _game = GameController(_board))
+                          : null,
+                    ),
+                  ],
+                  if (context
+                      .watch<AppModel>()
+                      .acknowledgedMechanics
+                      .isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      'Practice mechanics',
+                      style: GameText.heading(palette),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final mechanic in MechanicTutorial.values)
+                      if (context
+                          .read<AppModel>()
+                          .acknowledgedMechanics
+                          .contains(mechanic.id))
+                        ListTile(
+                          leading: MechanicEmblem(mechanic, size: 28),
+                          title: Text(switch (mechanic) {
+                            MechanicTutorial.walls => 'Walls',
+                            MechanicTutorial.ice => 'Ice',
+                            MechanicTutorial.gate => 'Keys and gates',
+                            MechanicTutorial.portal => 'Portals',
+                          }),
+                          trailing: const Icon(Icons.replay),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (routeContext) => MechanicTutorialView(
+                                mechanic: mechanic,
+                                onAcknowledge: (_) async {
+                                  Navigator.of(routeContext).pop();
+                                  return true;
+                                },
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                  ],
                 ],
-              ],
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

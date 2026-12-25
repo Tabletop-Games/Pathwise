@@ -4,7 +4,7 @@ The rules for how Pathwise looks and behaves live in the repository skill [`.age
 
 ## Identity in one paragraph
 
-A polished, illustrated mobile puzzle game: a large board and a campaign path in front, quiet flat surfaces behind, and dimensional collectible and scenery artwork carrying the colour. Bricolage Grotesque is the only typeface. Every colour comes from the equipped theme.
+A polished, illustrated mobile puzzle game: a large board and a campaign path in front, quiet surfaces and illustrated vistas behind, and dimensional collectible and scenery artwork carrying the colour. Bricolage Grotesque is the only typeface. Every colour comes from the equipped theme.
 
 The achievement collection sets the illustration standard. Apply warm upper-left light, material-specific edges and a readable silhouette across resources, upgrades and scenery. Coin packs share the compass rose, boosts share the lightning bolt, and the frozen streak encases the active flame. Path tips use more vivid colours and expressive silhouettes and must read clearly at the board tip’s actual size. Recalculate `tipVisibleVerticalBounds` from the first and last rows with at least half opacity when changing a tip. Journey keeps the terrain quiet behind its illustrated landmarks and numbered platforms. Functional icons follow the equipped palette.
 
@@ -27,11 +27,13 @@ The achievement collection sets the illustration standard. Apply warm upper-left
 
 The home screen places the Fortune Wheel beside streak and hint controls, then groups campaign, Daily Challenge and Time Attack before progress shortcuts and other destinations.
 
+The campaign card and statistics banner show the current chapter landscape. Elsewhere the equipped theme selects an ocean, forest, winter or desert vista. Boards and rewards use stronger landscape colour than lists. Achievements, AMOLED and high contrast use a plain page background.
+
 Journey fills the display behind the system bars. Floating controls show the visible chapter’s progress and recenter on the current level. Each Journey chapter blends three nine-row landscapes with distinct landmarks. Each return to a biome rotates their order. A winding trail connects round sandstone, jade and slate markers. Earned stars sit across the lower rim. Timber bridges have rope rails and stone bridges have lanterns on raised parapets. Crossings use matching water textures and high contrast keeps the route on solid ground. Journey prepares scenery for the current and neighbouring chapters while Home is visible, and warms the platform image cache in the background. Returning from campaign results preloads the current chapter before the transition. A level launched from Home replaces its results with Journey directly. A level launched from Journey reveals the existing map. The laid-out scroll position reflects the newly unlocked level on its first visible frame. Scenery is fetched as the player scrolls; the finite set of Journey textures is retained for subsequent visits. Journey is continuously browsable and automatically positions the current campaign level; the map keeps chapter landmarks and treasures visible without a chapter picker or manual jump controls. The current tile leaves its number unobstructed.
 
 ## Tokens
 
-`GameTokens` holds the spacing scale (`space2xs` 4, `spaceXs` 8, `spaceSm` 12, `spaceMd` 16, `spaceLg` 24, `spaceXl` 32), radii (`smallRadius` 12, `cardRadius` 20, `dialogRadius` 26, `pillRadius`), `buttonHeight` 52, `minTouch` 48 and `contentWidth` 560. `GameText` is the type scale (`display` 34, `title` 22, `heading` 17, `body` 15, `label` 14, `caption` 12.5), all in Bricolage Grotesque and all taking a `BoardPalette`. Wrap any style in `GameText.numeric` for tabular figures; do this for balances, prices, timers and counters. Use tokens instead of literal numbers in new code.
+`GameTokens` holds the spacing scale (`space2xs` 4, `spaceXs` 8, `spaceSm` 12, `spaceMd` 16, `spaceLg` 24, `spaceXl` 32), radii (`smallRadius` 12, `cardRadius` 20, `dialogRadius` 26, `pillRadius`), `buttonHeight` 52, `minTouch` 48 and `contentWidth` 560. `GameText` is the type scale (`display` 34, `title` 23, `heading` 18, `body` 15, `label` 14, `caption` 12.5), all in Bricolage Grotesque and all taking a `BoardPalette`. Wrap any style in `GameText.numeric` for tabular figures; do this for balances, prices, timers and counters. Use tokens instead of literal numbers in new code.
 
 ## Semantic assets
 

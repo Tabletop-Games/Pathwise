@@ -177,7 +177,7 @@ class ConnectionPane extends StatelessWidget {
     final copy = connectionCopy(state, inPlay: inPlay);
     return Material(
       key: const ValueKey('pathwise-connection'),
-      color: palette.canvas.withValues(alpha: 0.72),
+      color: Colors.black.withValues(alpha: .52),
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -202,11 +202,7 @@ class ConnectionPane extends StatelessWidget {
                       child: Text(
                         copy.title,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: palette.ink,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: GameText.title(palette),
                       ),
                     ),
                     const SizedBox(height: 10),

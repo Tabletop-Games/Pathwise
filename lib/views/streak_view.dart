@@ -29,6 +29,7 @@ class StreakView extends StatelessWidget {
       value: overlayFor(palette),
       child: Scaffold(
         appBar: AppBar(
+          leading: pageBackButton(context),
           toolbarHeight: 56,
           titleSpacing: 0,
           title: Text('Daily streak', style: GameText.title(palette)),
@@ -45,6 +46,7 @@ class StreakView extends StatelessWidget {
           ],
         ),
         body: AtmosphericBackdrop(
+          scenic: true,
           child: SafeArea(
             child: Align(
               alignment: Alignment.topCenter,

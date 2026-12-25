@@ -66,22 +66,28 @@ abstract final class GameText {
     fontSize: 34,
     fontWeight: FontWeight.w800,
     height: 1.05,
-    letterSpacing: -.5,
+    letterSpacing: -1,
   );
   static TextStyle title(BoardPalette p) => TextStyle(
     color: p.ink,
-    fontSize: 22,
+    fontSize: 23,
+    letterSpacing: -.55,
     fontWeight: FontWeight.w800,
     height: 1.15,
   );
   static TextStyle heading(BoardPalette p) => TextStyle(
     color: p.ink,
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
+    fontSize: 18,
+    letterSpacing: -.3,
+    fontWeight: FontWeight.w800,
     height: 1.2,
   );
-  static TextStyle body(BoardPalette p) =>
-      TextStyle(color: p.mutedInk, fontSize: 15, height: 1.3);
+  static TextStyle body(BoardPalette p) => TextStyle(
+    color: p.mutedInk,
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
+    height: 1.34,
+  );
   static TextStyle label(BoardPalette p) => TextStyle(
     color: p.ink,
     fontSize: 14,
@@ -113,6 +119,19 @@ extension PaletteLookup on BuildContext {
     }
     return BoardPalette.palettes.values.first;
   }
+}
+
+/// A consistent 48dp navigation target on illustrated pages.
+Widget? pageBackButton(BuildContext context) {
+  if (!Navigator.canPop(context)) return null;
+  final p = context.palette;
+  return Center(
+    child: Material(
+      color: p.surface,
+      shape: CircleBorder(side: BorderSide(color: p.cardEdge)),
+      child: BackButton(color: p.ink),
+    ),
+  );
 }
 
 /// Semantic surface colours derived from the palette.
@@ -158,36 +177,66 @@ extension GameColors on BoardPalette {
       background.computeLuminance() > .179 ? Colors.black : Colors.white;
 }
 
-/// Atmospheric background with theme-aware gradient, soft distant silhouettes,
-/// and sparse particles kept outside interactive puzzle areas.
+/// Keep text-heavy lists quiet. On boards and reward screens, the lower
+/// edge opens onto the equipped theme's landscape.
 class AtmosphericBackdrop extends StatelessWidget {
   const AtmosphericBackdrop({
     required this.child,
-    this.showSilhouettes = true,
+    this.scenic = false,
+    this.plain = false,
     super.key,
   });
 
   final Widget child;
-  final bool showSilhouettes;
+  final bool scenic;
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    if (plain ||
+        p._isSignal ||
+        p == BoardPalette.palettes[PathwiseTheme.amoledCarbon] ||
+        MediaQuery.highContrastOf(context)) {
+      return Material(color: p.canvas, child: child);
+    }
+    final theme = BoardPalette.palettes.entries
+        .firstWhere((entry) => entry.value == p)
+        .key;
+    final path = vistaAssetPath(biomeForTheme(theme));
+    final strength = scenic ? (p.dark ? .44 : .78) : (p.dark ? .16 : .26);
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [p.canvasTop, p.canvasMid, p.canvasBottom],
-          stops: const [0.0, 0.42, 1.0],
+        color: p.canvas,
+        image: DecorationImage(
+          image: AssetImage(path),
+          fit: MediaQuery.sizeOf(context).aspectRatio > 1
+              ? BoxFit.cover
+              : BoxFit.fill,
+          alignment: Alignment.bottomCenter,
+          opacity: strength,
         ),
       ),
-      child: child,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              p.canvas,
+              p.canvasMid.withValues(alpha: .78),
+              p.canvasBottom.withValues(alpha: scenic ? .12 : .40),
+              p.canvasBottom.withValues(alpha: scenic ? .24 : .80),
+            ],
+            stops: const [0, .36, .82, 1],
+          ),
+        ),
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
     );
   }
 }
 
-/// Flat card with a hairline edge in place of Material elevation.
 class GameCard extends StatelessWidget {
   const GameCard({
     required this.child,
@@ -211,6 +260,13 @@ class GameCard extends StatelessWidget {
     final p = context.palette;
     final customColor = color;
     final body = Material(
+      elevation: p._isSignal
+          ? 0
+          : onTap == null
+          ? 1
+          : 2,
+      shadowColor: p.ink.withValues(alpha: p.dark ? .1 : .25),
+      surfaceTintColor: Colors.transparent,
       color: customColor ?? p.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(GameTokens.cardRadius),
@@ -474,7 +530,8 @@ class GameSegmented<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: p.track,
+        color: p.quiet,
+        border: Border.all(color: p.cardEdge),
         borderRadius: BorderRadius.circular(GameTokens.pillRadius),
       ),
       child: Row(
@@ -656,7 +713,7 @@ class RewardAmount extends StatelessWidget {
                 fontSize: size * .95,
                 fontWeight: FontWeight.w800,
                 height: 1,
-                letterSpacing: -.5,
+                letterSpacing: -1,
               ),
             ),
           ),
@@ -841,6 +898,9 @@ class GameDialog extends StatelessWidget {
     final p = context.palette;
     return Dialog(
       backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 10,
+      shadowColor: Colors.black54,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(26),
@@ -863,11 +923,7 @@ class GameDialog extends StatelessWidget {
                   child: Text(
                     title!,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: p.ink,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: GameText.title(p),
                   ),
                 ),
               ],

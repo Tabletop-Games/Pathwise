@@ -48,7 +48,7 @@ class SettingsView extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
             child: Semantics(
               header: true,
-              child: Text(title, style: GameText.label(p)),
+              child: Text(title, style: GameText.heading(p)),
             ),
           ),
           GameCard(
@@ -70,6 +70,7 @@ class SettingsView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: pageBackButton(context),
         toolbarHeight: 56,
         titleSpacing: 0,
         title: const Text('Settings'),
@@ -274,6 +275,7 @@ class StatisticsView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: pageBackButton(context),
         toolbarHeight: 56,
         titleSpacing: 0,
         title: const Text('Statistics'),
@@ -286,11 +288,7 @@ class StatisticsView extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                 children: [
-                  _ChapterSummary(
-                    summary: summary,
-                    palette: palette,
-                    theme: model.theme,
-                  ),
+                  _ChapterSummary(summary: summary, palette: palette),
                   const SizedBox(height: GameTokens.gap),
                   StatGroupCard(
                     items: [
@@ -420,15 +418,10 @@ class StatisticsView extends StatelessWidget {
 
 /// "Chapter 1 · First Light", "4 of 25 puzzles complete" and the next level.
 class _ChapterSummary extends StatelessWidget {
-  const _ChapterSummary({
-    required this.summary,
-    required this.palette,
-    required this.theme,
-  });
+  const _ChapterSummary({required this.summary, required this.palette});
 
   final StatisticsSummary summary;
   final BoardPalette palette;
-  final PathwiseTheme theme;
 
   @override
   Widget build(BuildContext context) {
@@ -439,12 +432,27 @@ class _ChapterSummary extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: Opacity(
-                opacity: palette.dark ? 0.22 : 0.20,
-                child: Image.asset(
-                  biomeAssetPath(biomeForTheme(theme)),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  image: DecorationImage(
+                    image: AssetImage(
+                      vistaAssetPath(biomeForChapter(summary.chapter)),
+                    ),
+                    fit: BoxFit.cover,
+                    alignment: Alignment.bottomCenter,
+                  ),
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        palette.surface,
+                        palette.surface.withValues(alpha: .92),
+                        palette.surface.withValues(alpha: .42),
+                      ],
+                      stops: const [0, .56, 1],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -924,7 +932,7 @@ class _NotificationSettingsSection extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
             child: Semantics(
               header: true,
-              child: Text('Notifications', style: GameText.label(palette)),
+              child: Text('Notifications', style: GameText.heading(palette)),
             ),
           ),
           GameCard(

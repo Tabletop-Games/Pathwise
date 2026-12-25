@@ -42,7 +42,10 @@ class TutorialGuideCard extends StatelessWidget {
                 height: 64,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: palette.surface,
+                  gradient: RadialGradient(
+                    colors: [palette.surface, palette.quiet],
+                  ),
+                  border: Border.all(color: palette.cardEdge),
                   borderRadius: BorderRadius.circular(GameTokens.cardRadius),
                 ),
                 child: illustration,
@@ -71,7 +74,10 @@ class TutorialGuideCard extends StatelessWidget {
               vertical: GameTokens.spaceXs,
             ),
             decoration: BoxDecoration(
-              color: palette.surface,
+              gradient: RadialGradient(
+                colors: [palette.surface, palette.quiet],
+              ),
+              border: Border.all(color: palette.cardEdge),
               borderRadius: BorderRadius.circular(GameTokens.smallRadius),
             ),
             child: Row(

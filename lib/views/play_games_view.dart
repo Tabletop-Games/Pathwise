@@ -219,6 +219,7 @@ class _PlayGamesViewState extends State<PlayGamesView> {
         sync.status == AchievementSyncStatus.unavailable;
     return Scaffold(
       body: AtmosphericBackdrop(
+        plain: true,
         child: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,

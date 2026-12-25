@@ -47,6 +47,13 @@ BiomeKind biomeForTheme(PathwiseTheme theme) => switch (theme) {
   PathwiseTheme.copperSky => BiomeKind.desert,
 };
 
+String vistaAssetPath(BiomeKind biome) => switch (biome) {
+  BiomeKind.ocean => 'assets/art/biomes/ocean_vista.webp',
+  BiomeKind.forest => 'assets/art/biomes/forest_vista.webp',
+  BiomeKind.winter => 'assets/art/biomes/winter_vista.webp',
+  BiomeKind.desert => 'assets/art/biomes/desert_vista.webp',
+};
+
 String biomeAssetPath(BiomeKind biome) => switch (biome) {
   BiomeKind.ocean => 'assets/art/biomes/ocean.webp',
   BiomeKind.forest => 'assets/art/biomes/forest.webp',

@@ -61,7 +61,11 @@ class GamePageHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (leading != null) ...[
-            leading!,
+            Material(
+              color: p.surface,
+              shape: CircleBorder(side: BorderSide(color: p.cardEdge)),
+              child: leading!,
+            ),
             const SizedBox(width: GameTokens.spaceXs),
           ],
           Expanded(
@@ -263,7 +267,8 @@ class GameButton extends StatelessWidget {
                             ? LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [p.buttonTop, p.buttonBottom],
+                                colors: [p.buttonTop, p.route, p.buttonBottom],
+                                stops: const [0, .42, 1],
                               )
                             : null,
                         color: filled ? null : fill,
@@ -293,7 +298,10 @@ class GameButton extends StatelessWidget {
         child: _fillWidth(
           expand,
           Material(
-            color: filled ? Colors.transparent : fill,
+            elevation: filled ? 3 : 0,
+            shadowColor: p.route.withValues(alpha: .4),
+            surfaceTintColor: Colors.transparent,
+            color: filled ? p.route : fill,
             shape: RoundedRectangleBorder(
               borderRadius: radius,
               side: border == null
@@ -308,7 +316,8 @@ class GameButton extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [p.buttonTop, p.buttonBottom],
+                        colors: [p.buttonTop, p.route, p.buttonBottom],
+                        stops: const [0, .42, 1],
                       ),
                     )
                   : null,
@@ -870,7 +879,24 @@ class ResultsScaffold extends StatelessWidget {
                     GameTokens.margin,
                     GameTokens.spaceSm,
                   ),
-                  child: navigation,
+                  child: compactResults
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                p.surface.withValues(alpha: 0),
+                                p.surface,
+                                p.surface,
+                              ],
+                              stops: const [0, .50, 1],
+                            ),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: navigation,
+                        )
+                      : navigation,
                 ),
               ),
             ),

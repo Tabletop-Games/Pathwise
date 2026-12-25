@@ -189,6 +189,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
     };
     return Scaffold(
       appBar: AppBar(
+        leading: pageBackButton(context),
         title: const Text('New mechanic'),
         actions: [
           TextButton(

@@ -376,6 +376,7 @@ class _MainMenuViewState extends State<MainMenuView>
                     palette: palette,
                     theme: model.theme,
                     equippedTip: model.equippedTip,
+                    chapter: chapter,
                     chapterNameText: chapterName(chapter),
                     chapterProgress: chapterProgress,
                     playLabel: model.highestUnlocked == 1
@@ -485,13 +486,10 @@ class _MainMenuViewState extends State<MainMenuView>
                       MaterialPageRoute(builder: (_) => const _AttackSetup()),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   Semantics(
                     header: true,
-                    child: Text(
-                      'Your progress',
-                      style: GameText.heading(palette),
-                    ),
+                    child: _MenuSection('Your progress', palette),
                   ),
                   const SizedBox(height: 10),
                   _ShortcutRow(
@@ -502,7 +500,7 @@ class _MainMenuViewState extends State<MainMenuView>
                         subtitle: '${model.levelsSolved} solved',
                         icon: const SemanticAssetImage(
                           SemanticAsset.journeyCompass,
-                          size: 32,
+                          size: 38,
                         ),
                         onTap: () => _openJourney(context),
                       ),
@@ -527,10 +525,10 @@ class _MainMenuViewState extends State<MainMenuView>
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   Semantics(
                     header: true,
-                    child: Text('Explore', style: GameText.heading(palette)),
+                    child: _MenuSection('Explore', palette),
                   ),
                   const SizedBox(height: 10),
                   _StoreCard(
@@ -601,11 +599,28 @@ class _MainMenuViewState extends State<MainMenuView>
   }
 }
 
+class _MenuSection extends StatelessWidget {
+  const _MenuSection(this.label, this.palette);
+  final String label;
+  final BoardPalette palette;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Flexible(flex: 4, child: Text(label, style: GameText.heading(palette))),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Divider(color: palette.ink.withValues(alpha: .18), height: 1),
+      ),
+    ],
+  );
+}
+
 class _CampaignHeroCard extends StatelessWidget {
   const _CampaignHeroCard({
     required this.palette,
     required this.theme,
     required this.equippedTip,
+    required this.chapter,
     required this.chapterNameText,
     required this.chapterProgress,
     required this.playLabel,
@@ -615,6 +630,7 @@ class _CampaignHeroCard extends StatelessWidget {
   final BoardPalette palette;
   final PathwiseTheme theme;
   final PathTip equippedTip;
+  final int chapter;
   final String chapterNameText;
   final int chapterProgress;
   final String playLabel;
@@ -623,106 +639,118 @@ class _CampaignHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tipPath = tipAssetPath(equippedTip);
-    final biomePath = biomeAssetPath(biomeForTheme(theme));
-    final scrimLeft = palette.surface.withValues(
-      alpha: palette.dark ? .92 : .94,
-    );
-    final scrimMid = palette.surface.withValues(
-      alpha: palette.dark ? .76 : .80,
-    );
-    final scrimRight = palette.surface.withValues(
-      alpha: palette.dark ? .26 : .30,
-    );
-
+    final contrast =
+        MediaQuery.highContrastOf(context) || theme == PathwiseTheme.signal;
+    final ink = contrast ? palette.ink : const Color(0xfffffaf0);
+    final scene = vistaAssetPath(biomeForChapter(chapter));
     return Material(
-      color: palette.card,
+      color: contrast ? palette.surface : const Color(0xff132d29),
+      elevation: contrast ? 0 : 4,
+      shadowColor: Colors.black38,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(GameTokens.cardRadius),
+        borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: palette.cardEdge),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          Stack(
+          if (!contrast)
+            Positioned.fill(
+              child: Image.asset(
+                scene,
+                fit: BoxFit.cover,
+                alignment: Alignment.bottomCenter,
+                excludeFromSemantics: true,
+              ),
+            ),
+          if (!contrast)
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xf5102724),
+                      Color(0xd518302c),
+                      Color(0x2014302b),
+                      Color(0x0014302b),
+                    ],
+                    stops: [0, .41, .76, 1],
+                  ),
+                ),
+              ),
+            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Positioned.fill(
-                child: Image.asset(
-                  biomePath,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          palette.route.withValues(alpha: .22),
-                          palette.surface,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [scrimLeft, scrimMid, scrimRight],
-                      stops: const [0.0, 0.56, 1.0],
-                    ),
-                  ),
-                ),
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
+                padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
+                            'CHAPTER ${chapter + 1}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              letterSpacing: 1.45,
+                              fontWeight: FontWeight.w800,
+                              color: contrast ? ink : const Color(0xffffdf95),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
                             chapterNameText,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: GameText.title(palette),
+                            style: GameText.display(palette)
+                                .copyWith(fontSize: 28, color: ink),
                           ),
-                          const SizedBox(height: 6),
-                          GameProgressBar(
+                          const SizedBox(height: 8),
+                          Text(
+                            '$chapterProgress / $chapterSize puzzles',
+                            style: GameText.numeric(
+                              GameText.label(palette).copyWith(color: ink),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          LinearProgressIndicator(
                             value: chapterProgress / chapterSize,
-                            label: 'Chapter progress',
-                            valueLabel:
-                                '$chapterProgress / $chapterSize puzzles',
+                            semanticsLabel: 'Chapter progress',
+                            minHeight: 5,
+                            borderRadius: BorderRadius.circular(4),
+                            backgroundColor: ink.withValues(alpha: .26),
+                            color: contrast
+                                ? palette.route
+                                : const Color(0xffffd36e),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 82,
-                      height: 82,
-                      child: Image.asset(
-                        tipPath,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
+                    const SizedBox(width: 16),
+                    Image.asset(
+                      tipPath,
+                      width: 88,
+                      height: 88,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
                     ),
                   ],
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                child: GameButton(
+                  label: playLabel,
+                  icon: Icons.play_arrow_rounded,
+                  onPressed: onPlay,
+                ),
+              ),
             ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: GameButton(
-              label: playLabel,
-              icon: Icons.play_arrow_rounded,
-              onPressed: onPlay,
-            ),
           ),
         ],
       ),
@@ -892,7 +920,7 @@ class _CounterChip extends StatelessWidget {
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: palette.quiet,
+              color: palette.surface,
               borderRadius: BorderRadius.circular(GameTokens.pillRadius),
               border: Border.all(color: palette.cardEdge),
             ),
@@ -1359,7 +1387,10 @@ class _AttackSetup extends StatelessWidget {
     final vm = TimeAttackViewModel(model);
     final palette = BoardPalette.palettes[model.theme]!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Time Attack')),
+      appBar: AppBar(
+        leading: pageBackButton(context),
+        title: const Text('Time Attack'),
+      ),
       body: AtmosphericBackdrop(
         child: SafeArea(
           child: Align(

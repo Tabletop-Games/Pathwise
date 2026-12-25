@@ -719,7 +719,7 @@ void _paintTile(
   final topColor = Color.lerp(
     base,
     Colors.white,
-    highContrast ? .04 : (palette.dark ? .065 : .14),
+    highContrast ? .04 : (palette.dark ? .09 : .23),
   )!;
   final bottomColor = Color.lerp(
     base,
@@ -738,8 +738,15 @@ void _paintTile(
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [topColor, base, bottomColor],
-        stops: const [0.0, 0.45, 1.0],
+        colors: [
+          topColor,
+          base,
+          bottomColor,
+          highContrast
+              ? bottomColor
+              : Color.lerp(bottomColor, Colors.black, .12)!,
+        ],
+        stops: const [0, .48, .945, .96],
       ).createShader(tile.outerRect),
   );
   canvas.drawRRect(
@@ -1023,6 +1030,8 @@ class BoardRulesButton extends StatelessWidget {
         ),
       ),
       style: TextButton.styleFrom(
+        backgroundColor: palette.surface,
+        foregroundColor: palette.ink,
         minimumSize: const Size(GameTokens.minTouch, GameTokens.minTouch),
       ),
       icon: const Icon(Icons.help_outline_rounded, size: 18),
@@ -1278,6 +1287,13 @@ class _BoardPainter extends CustomPainter {
       fill.color = highlighted
           ? palette.accent
           : (isVisited ? palette.route : palette.surface);
+      if (palette != BoardPalette.palettes[PathwiseTheme.signal]) {
+        canvas.drawCircle(
+          position.translate(0, .025),
+          .275 * cpScale,
+          Paint()..color = Color.lerp(fill.color, Colors.black, .28)!,
+        );
+      }
       canvas.drawCircle(position, .275 * cpScale, fill);
       if (pending) {
         canvas.drawCircle(

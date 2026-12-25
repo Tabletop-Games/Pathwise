@@ -1294,6 +1294,9 @@ class _PackTile extends StatelessWidget {
       ],
     );
     final tile = Material(
+      elevation: 2,
+      shadowColor: Colors.black26,
+      surfaceTintColor: Colors.transparent,
       color: p.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(GameTokens.cardRadius),
@@ -1310,7 +1313,16 @@ class _PackTile extends StatelessWidget {
                 onBuy(details);
               }
             : null,
-        child: body,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -.45),
+              radius: .85,
+              colors: [Color.lerp(p.card, p.accent, .15)!, p.card],
+            ),
+          ),
+          child: body,
+        ),
       ),
     );
     if (details == null) {

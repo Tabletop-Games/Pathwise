@@ -127,7 +127,10 @@ class PuzzleView extends StatelessWidget {
     final attackFinished = timed && model.attack?.finished == true;
     if (attackFinished && puzzle == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Time Attack')),
+        appBar: AppBar(
+          leading: pageBackButton(context),
+          title: const Text('Time Attack'),
+        ),
         body: _AttackResults(model: model),
       );
     }
@@ -139,13 +142,14 @@ class PuzzleView extends StatelessWidget {
       appBar: model.complete && !timed && model.fallingCrate == null
           ? null
           : AppBar(
+              leading: pageBackButton(context),
               title: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
                   id.title,
                   maxLines: 1,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: GameText.title(palette),
                 ),
               ),
               actions: [
@@ -226,6 +230,7 @@ class PuzzleView extends StatelessWidget {
               ],
             ),
       body: AtmosphericBackdrop(
+        scenic: true,
         child: SafeArea(
           top: false,
           child: switch ((model.loading, model.loadError, puzzle)) {
@@ -319,14 +324,22 @@ class PuzzleView extends StatelessWidget {
                               const SizedBox(height: 12),
                               DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: Color.lerp(
-                                    palette.surface,
-                                    palette.canvas,
-                                    .45,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [palette.surface, palette.quiet],
                                   ),
                                   borderRadius: BorderRadius.circular(22),
                                   border: Border.all(color: palette.cardEdge),
                                   boxShadow: [
+                                    BoxShadow(
+                                      color: Color.lerp(
+                                        palette.tile,
+                                        palette.ink,
+                                        .24,
+                                      )!,
+                                      offset: const Offset(0, 4),
+                                    ),
                                     BoxShadow(
                                       color: Colors.black.withValues(
                                         alpha: palette.dark ? .30 : .10,
@@ -357,17 +370,30 @@ class PuzzleView extends StatelessWidget {
                                 height: 36,
                                 child: Center(
                                   child: model.hintCell != null
-                                      ? Semantics(
-                                          liveRegion: true,
-                                          child: Text(
-                                            model.correctedByHint
-                                                ? 'Route corrected'
-                                                : 'Follow the highlight',
-                                            style: GameText.label(palette)
-                                                .copyWith(
-                                                  color: palette.mutedInk,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
+                                      ? Material(
+                                          color: palette.surface,
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 3,
+                                            ),
+                                            child: Semantics(
+                                              liveRegion: true,
+                                              child: Text(
+                                                model.correctedByHint
+                                                    ? 'Route corrected'
+                                                    : 'Follow the highlight',
+                                                style: GameText.label(palette)
+                                                    .copyWith(
+                                                      color: palette.mutedInk,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                              ),
+                                            ),
                                           ),
                                         )
                                       : null,
@@ -409,7 +435,10 @@ class PuzzleView extends StatelessWidget {
                 ],
                 if (model.complete && !timed) ...[
                   const Positioned.fill(
-                    child: AtmosphericBackdrop(child: SizedBox.expand()),
+                    child: AtmosphericBackdrop(
+                      scenic: true,
+                      child: SizedBox.expand(),
+                    ),
                   ),
                   if (model.completionSaved &&
                       model.completedThisVisit &&
@@ -1882,6 +1911,7 @@ class _AttackResults extends StatelessWidget {
     final average = results.average;
     final fastest = results.fastest;
     return AtmosphericBackdrop(
+      scenic: true,
       child: SafeArea(
         child: ResultsScaffold(
           title: results.headline,
