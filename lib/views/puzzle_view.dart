@@ -1863,7 +1863,7 @@ class _NewAchievements extends StatelessWidget {
       description: model.suggestSharing
           ? 'View and share in Achievements'
           : 'View your achievements',
-      asset: SemanticAsset.achievementTrophy,
+      asset: semanticAssetForNativeAchievement(recent.first),
       onTap: () => Navigator.of(context)
           .push<void>(MaterialPageRoute(builder: (_) => const PlayGamesView())),
     );

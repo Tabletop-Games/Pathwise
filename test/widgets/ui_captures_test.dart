@@ -160,6 +160,22 @@ Widget _shell(
   ),
 );
 
+Future<void> _warmBadges(BuildContext context) async {
+  final pixels = (44 * MediaQuery.devicePixelRatioOf(context)).round();
+  await Future.wait([
+    for (final asset in nativeAchievementArt.values)
+      precacheImage(
+        ResizeImage(
+          AssetImage(asset.path),
+          width: pixels,
+          height: pixels,
+          policy: ResizeImagePolicy.fit,
+        ),
+        context,
+      ),
+  ]);
+}
+
 Future<void> _screens(
   WidgetTester tester, {
   required PathwiseTheme theme,
@@ -209,6 +225,7 @@ Future<void> _screens(
       final context = key.currentContext!;
       await Future.wait([
         for (final asset in assets) precacheImage(AssetImage(asset), context),
+        if (only == null || only.contains('achievements')) _warmBadges(context),
       ]);
     });
   }
@@ -607,6 +624,9 @@ void main() {
 
     await model.open(model.dailyCurrent(model.todayKey));
     await mount(const PuzzleView());
+    if (_captureDir != null) {
+      await tester.runAsync(() => _warmBadges(key.currentContext!));
+    }
     await capture('daily-gameplay', find.byType(PuzzleBoard));
     for (var i = 1; i <= 3; i++) {
       await solve();
@@ -629,6 +649,9 @@ void main() {
 
     await mount(const PlayGamesView());
     await capture('claimable-achievement', find.text('Claim'));
+    await tester.tap(find.text('Claim').first);
+    await tester.pumpAndSettle();
+    await capture('claimed-achievement', find.text('Reward claimed'));
 
     model.selectAttackMinutes(1);
     expect(await model.openAttack(), isTrue);
@@ -805,7 +828,7 @@ void main() {
     await capture('achievement-claim-ready', 'Claim');
     await tester.tap(find.text('Claim').first);
     await tester.pumpAndSettle();
-    await capture('achievement-claimed', 'Claimed');
+    await capture('achievement-claimed', 'Reward claimed');
 
     await mount(const FortuneView());
     await tester.tap(find.byKey(const ValueKey('wheel-spin')));
@@ -839,6 +862,18 @@ void main() {
         theme: theme,
         label: label,
         size: const Size(390, 844),
+      );
+    });
+  }
+
+  for (final theme in PathwiseTheme.values) {
+    testWidgets('achievement screen on ${theme.name}', (tester) async {
+      await _screens(
+        tester,
+        theme: theme,
+        label: theme.name,
+        size: const Size(390, 844),
+        only: {'achievements'},
       );
     });
   }
@@ -877,6 +912,7 @@ void main() {
         only: {
           'home',
           'puzzle',
+          'achievements',
           'store-themes',
           'store-tips',
           'store-coins',

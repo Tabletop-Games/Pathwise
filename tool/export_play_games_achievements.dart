@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:pathwise/model/native_achievements.dart';
+import 'package:pathwise/ui/art/semantic_asset.dart';
 
 void main(List<String> args) {
   if (args.length != 1) {
@@ -13,19 +14,17 @@ void main(List<String> args) {
   final output = Directory(args.single)..createSync(recursive: true);
   final metadata = StringBuffer();
   final mappings = StringBuffer();
-  final icons = <String>{};
   for (final (index, item) in nativeAchievements.indexed) {
-    final icon = switch (item.metric) {
-      AchievementMetric.solves || AchievementMetric.threeStar => 'progression',
-      AchievementMetric.hintFree || AchievementMetric.precision => 'skill',
-      AchievementMetric.daily => 'daily',
-      AchievementMetric.attackFinished ||
-      AchievementMetric.attackScore => 'attack',
-      AchievementMetric.research => 'research',
-      AchievementMetric.themes => 'themes',
-      AchievementMetric.tips => 'progression',
-      AchievementMetric.crates => 'crates',
-    };
+    final icon = item.id;
+    final result = Process.runSync('dwebp', [
+      semanticAssetForNativeAchievement(item).path,
+      '-resize',
+      '512',
+      '512',
+      '-o',
+      '${output.path}/$icon.png',
+    ]);
+    if (result.exitCode != 0) throw StateError(result.stderr.toString());
     // Google bulk import rejects commas in names and descriptions.
     metadata.writeln(
       [
@@ -39,11 +38,6 @@ void main(List<String> args) {
       ].join(','),
     );
     mappings.writeln('${item.name.replaceAll(',', '')},$icon.png');
-    icons.add(icon);
-  }
-  for (final icon in icons) {
-    File('docs/media/play-games/$icon.png')
-        .copySync('${output.path}/$icon.png');
   }
   File('${output.path}/AchievementsMetadata.csv')
       .writeAsStringSync(metadata.toString());
