@@ -178,13 +178,12 @@ class _CompletionBonusState extends State<CompletionBonus>
         children: [
           Row(
             children: [
+              const CoinMark(size: 22),
+              const SizedBox(width: GameTokens.spaceXs),
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    'Bonus multiplier',
-                    style: GameText.label(palette),
-                  ),
+                  child: Text('Coin bonus', style: GameText.label(palette)),
                 ),
               ),
               Text('Optional', style: GameText.caption(palette)),
@@ -217,7 +216,7 @@ class _CompletionBonusState extends State<CompletionBonus>
                 child: Text(
                   stopped
                       ? '$mult× your coins · +$extra'
-                      : 'Stop the marker to multiply your coins, up to 4×.',
+                      : 'Stop the marker for up to 4× coins.',
                   style: stopped
                       ? GameText.numeric(GameText.label(palette))
                       : GameText.caption(palette),

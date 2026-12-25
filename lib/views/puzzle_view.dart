@@ -685,7 +685,6 @@ class _Completion extends StatefulWidget {
 
 class _CompletionState extends State<_Completion> {
   bool _detailsOpen = false;
-  bool _bonusOpen = false;
   late int _visibleCompletionBonusCoins = widget.model.completionBonusCoins;
 
   AppModel get model => widget.model;
@@ -900,66 +899,60 @@ class _CompletionState extends State<_Completion> {
     final hasDetails =
         isLevel &&
         (showProgress || earnedBreakdown.isNotEmpty || recent.isNotEmpty);
-    final offerBonus =
-        showProgress && model.canMultiplyCompletion && !_bonusOpen;
     final rewards = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hasDetails || offerBonus)
-          Center(
-            child: Material(
-              color: palette.surface,
-              borderRadius: BorderRadius.circular(24),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: GameTokens.spaceSm,
-                children: [
-                  if (hasDetails)
-                    Semantics(
-                      expanded: _detailsOpen,
-                      child: GameButton(
-                        label: _detailsOpen ? 'Hide details' : 'Reward details',
-                        icon: _detailsOpen
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                        variant: GameButtonVariant.tertiary,
-                        compact: true,
-                        expand: false,
-                        onPressed: () =>
-                            setState(() => _detailsOpen = !_detailsOpen),
-                      ),
-                    ),
-                  if (offerBonus)
-                    GameButton(
-                      label: 'Coin bonus',
-                      icon: Icons.add_circle_outline_rounded,
-                      variant: GameButtonVariant.tertiary,
-                      compact: true,
-                      expand: false,
-                      onPressed: () => setState(() {
-                        _detailsOpen = false;
-                        _bonusOpen = true;
-                      }),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        if (showProgress && _bonusOpen)
+        if (showProgress)
           CompletionBonus(
             model,
             onRewardFlowFinished: _revealCompletionBonus,
             key: ValueKey(id.level),
           ),
+        if (hasDetails)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: GameTokens.spaceXs),
+            child: Center(
+              child: Semantics(
+                expanded: _detailsOpen,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    backgroundColor: palette.surface,
+                    foregroundColor: palette.ink,
+                    textStyle: GameText.label(palette),
+                    minimumSize: const Size(48, 48),
+                  ),
+                  label: Text(_detailsOpen ? 'Hide details' : 'Reward details'),
+                  icon: Icon(
+                    _detailsOpen
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                  ),
+                  onPressed: () => setState(() => _detailsOpen = !_detailsOpen),
+                ),
+              ),
+            ),
+          ),
         if (_detailsOpen && earnedBreakdown.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: GameTokens.spaceXs),
-            child: Text(
-              earnedBreakdown.join(' · '),
-              textAlign: TextAlign.center,
-              style: GameText.numeric(
-                GameText.caption(palette).copyWith(
-                  color: bonusCoins > 0 ? palette.route : palette.mutedInk,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    earnedBreakdown.join(' · '),
+                    textAlign: TextAlign.center,
+                    style: GameText.numeric(
+                      GameText.caption(palette).copyWith(color: palette.ink),
+                    ),
+                  ),
                 ),
               ),
             ),
