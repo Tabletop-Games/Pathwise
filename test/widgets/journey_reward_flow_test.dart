@@ -76,6 +76,8 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.tap(find.text('Coin bonus'));
+    await tester.pump();
     final stats = find.byType(StatGroupCard).first;
     expect(
       find.descendant(of: stats, matching: find.text('+$baseCoins')),
@@ -256,6 +258,8 @@ void main() {
       await tester.tap(find.text('Continue playing'));
       await tester.pump();
       expect(find.byKey(const ValueKey('pathwise-connection')), findsNothing);
+      await tester.tap(find.text('Coin bonus'));
+      await tester.pump();
       final pointer = find.byKey(const ValueKey('multiplier-pointer'));
       final initial = tester.getCenter(pointer);
       await tester.pump(const Duration(milliseconds: 875));

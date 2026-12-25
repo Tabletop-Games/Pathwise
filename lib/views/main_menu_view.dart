@@ -1279,10 +1279,12 @@ class _WheelCardState extends State<_WheelCard> {
       button: true,
       enabled: !widget.unavailable,
       label: 'Fortune Wheel, $status',
+      excludeSemantics: true,
+      onTap: widget.unavailable ? null : widget.onTap,
       child: GameCard(
         selected: ready && !widget.unavailable,
         onTap: widget.unavailable ? null : widget.onTap,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

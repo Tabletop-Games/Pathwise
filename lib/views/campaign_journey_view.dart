@@ -147,7 +147,10 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
           children: [
             Row(
               children: [
-                control(BackButton(color: palette.ink)),
+                if (Navigator.canPop(context))
+                  control(BackButton(color: palette.ink))
+                else
+                  const SizedBox(width: 48),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Material(

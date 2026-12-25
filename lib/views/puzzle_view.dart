@@ -440,20 +440,6 @@ class PuzzleView extends StatelessWidget {
                       child: SizedBox.expand(),
                     ),
                   ),
-                  if (model.completionSaved &&
-                      model.completedThisVisit &&
-                      !MediaQuery.disableAnimationsOf(context))
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: 1),
-                          duration: const Duration(milliseconds: 680),
-                          builder: (_, phase, _) => CustomPaint(
-                            painter: _CompletionBurst(phase, palette),
-                          ),
-                        ),
-                      ),
-                    ),
                   BlockSemantics(
                     child: SafeArea(
                       bottom: false,
@@ -532,35 +518,6 @@ class _AttackHud extends StatelessWidget {
       children: [item('Score', score), item('Solved', solved)],
     );
   }
-}
-
-class _CompletionBurst extends CustomPainter {
-  const _CompletionBurst(this.phase, this.palette);
-
-  final double phase;
-  final BoardPalette palette;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (phase >= 1) return;
-    final center = size.center(Offset.zero);
-    final radius =
-        size.shortestSide * (.24 + .26 * Curves.easeOut.transform(phase));
-    final colors = [palette.route, palette.accent, palette.ink];
-    final paint = Paint();
-    for (var i = 0; i < 24; i++) {
-      final angle = i * math.pi * 2 / 24;
-      final distance = radius * (i.isEven ? 1 : .84);
-      final point =
-          center + Offset(math.cos(angle), math.sin(angle)) * distance;
-      paint.color = colors[i % colors.length].withValues(alpha: 1 - phase);
-      canvas.drawCircle(point, i.isEven ? 3 : 2, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CompletionBurst oldDelegate) =>
-      phase != oldDelegate.phase || palette != oldDelegate.palette;
 }
 
 Future<void> _confirmPuzzleRestart(BuildContext context, AppModel model) async {
@@ -727,6 +684,8 @@ class _Completion extends StatefulWidget {
 }
 
 class _CompletionState extends State<_Completion> {
+  bool _detailsOpen = false;
+  bool _bonusOpen = false;
   late int _visibleCompletionBonusCoins = widget.model.completionBonusCoins;
 
   AppModel get model => widget.model;
@@ -938,10 +897,61 @@ class _CompletionState extends State<_Completion> {
         model.firstCampaignClear && isLevel && model.latestDiscovery != null;
     final showProgress =
         model.firstCampaignClear && isLevel && model.latestDiscovery == null;
+    final hasDetails =
+        isLevel &&
+        (showProgress || earnedBreakdown.isNotEmpty || recent.isNotEmpty);
+    final offerBonus =
+        showProgress && model.canMultiplyCompletion && !_bonusOpen;
     final rewards = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isLevel && earnedBreakdown.isNotEmpty)
+        if (hasDetails || offerBonus)
+          Center(
+            child: Material(
+              color: palette.surface,
+              borderRadius: BorderRadius.circular(24),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: GameTokens.spaceSm,
+                children: [
+                  if (hasDetails)
+                    Semantics(
+                      expanded: _detailsOpen,
+                      child: GameButton(
+                        label: _detailsOpen ? 'Hide details' : 'Reward details',
+                        icon: _detailsOpen
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        variant: GameButtonVariant.tertiary,
+                        compact: true,
+                        expand: false,
+                        onPressed: () =>
+                            setState(() => _detailsOpen = !_detailsOpen),
+                      ),
+                    ),
+                  if (offerBonus)
+                    GameButton(
+                      label: 'Coin bonus',
+                      icon: Icons.add_circle_outline_rounded,
+                      variant: GameButtonVariant.tertiary,
+                      compact: true,
+                      expand: false,
+                      onPressed: () => setState(() {
+                        _detailsOpen = false;
+                        _bonusOpen = true;
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (showProgress && _bonusOpen)
+          CompletionBonus(
+            model,
+            onRewardFlowFinished: _revealCompletionBonus,
+            key: ValueKey(id.level),
+          ),
+        if (_detailsOpen && earnedBreakdown.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: GameTokens.spaceXs),
             child: Text(
@@ -970,16 +980,9 @@ class _CompletionState extends State<_Completion> {
             },
             key: ValueKey(model.latestDiscovery!.number),
           ),
-        if (showProgress) ...[
+        if (showProgress && _detailsOpen)
           MysteryDiscoveryCard(model: model, palette: palette),
-          const SizedBox(height: GameTokens.spaceXs),
-          CompletionBonus(
-            model,
-            onRewardFlowFinished: _revealCompletionBonus,
-            key: ValueKey(id.level),
-          ),
-        ],
-        if (recent.isNotEmpty) ...[
+        if (recent.isNotEmpty && (!isLevel || _detailsOpen)) ...[
           const SizedBox(height: GameTokens.spaceXs),
           _NewAchievements(model: model),
         ],

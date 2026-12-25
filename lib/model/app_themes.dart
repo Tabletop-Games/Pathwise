@@ -331,8 +331,8 @@ final class BoardPalette {
       muted: Color(0xffcbb8b1),
       tile: Color(0xff392b2a),
       covered: Color(0xff57342d),
-      route: Color(0xff8f2d15),
-      onRoute: Color(0xfffff7f1),
+      route: Color(0xffff9966),
+      onRoute: Color(0xff321509),
       accent: Color(0xff69d9c4),
       onAccent: Color(0xff102a26),
       dark: true,
@@ -384,6 +384,8 @@ final class BoardPalette {
       colorScheme: scheme,
       scaffoldBackgroundColor: canvas,
       appBarTheme: AppBarTheme(
+        // Center a 48 dp Back target with 12 dp of space on each side.
+        leadingWidth: 72,
         backgroundColor: canvas,
         foregroundColor: ink,
         scrolledUnderElevation: 0,

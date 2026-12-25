@@ -15,86 +15,42 @@ import 'game_ui.dart';
 // Page header
 // ---------------------------------------------------------------------------
 
-/// [standard] is a title row for a normal screen, [hero] is a large title with
-/// a supporting line for top-level screens, [compact] is a single small line
-/// for screens that already carry their own heading.
-enum GameHeaderVariant { standard, hero, compact }
-
-/// In-body page header. Use it under the app bar, or in place of one on
-/// screens that draw their own chrome. [trailing] is typically a
-/// [BalanceChip].
+/// In-body toolbar for pages that already provide their own safe area.
 class GamePageHeader extends StatelessWidget {
-  const GamePageHeader({
-    required this.title,
-    this.subtitle,
-    this.variant = GameHeaderVariant.standard,
-    this.leading,
-    this.trailing,
-    this.padding = const EdgeInsets.fromLTRB(
-      GameTokens.margin,
-      GameTokens.spaceXs,
-      GameTokens.margin,
-      GameTokens.spaceXs,
-    ),
-    super.key,
-  });
+  const GamePageHeader({required this.title, this.trailing, super.key});
 
   final String title;
-  final String? subtitle;
-  final GameHeaderVariant variant;
-  final Widget? leading;
   final Widget? trailing;
-  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final titleStyle = switch (variant) {
-      GameHeaderVariant.hero => GameText.display(p),
-      GameHeaderVariant.standard => GameText.title(p),
-      GameHeaderVariant.compact => GameText.heading(p),
-    };
-    final sub = subtitle;
-    return Padding(
-      padding: padding,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (leading != null) ...[
-            Material(
-              color: p.surface,
-              shape: CircleBorder(side: BorderSide(color: p.cardEdge)),
-              child: leading!,
+    final style = GameText.title(context.palette);
+    final heading = Text(title, style: style);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Leave room for Back, the filter and a multi-digit balance.
+        final scale = MediaQuery.textScalerOf(context).scale(23) / 23;
+        final stacked = constraints.maxWidth < 200 + title.length * 13 * scale;
+        final bar = AppBar(
+          primary: false,
+          automaticallyImplyLeading: false,
+          leading: pageBackButton(context),
+          titleSpacing: 0,
+          title: stacked ? null : heading,
+          actions: [if (trailing != null) trailing!, const SizedBox(width: 8)],
+        );
+        if (!stacked) return bar;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            bar,
+            Padding(
+              padding: const EdgeInsets.only(bottom: GameTokens.spaceXs),
+              child: Semantics(header: true, child: heading),
             ),
-            const SizedBox(width: GameTokens.spaceXs),
           ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    maxLines: variant == GameHeaderVariant.hero ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: titleStyle,
-                  ),
-                ),
-                if (sub != null) ...[
-                  const SizedBox(height: GameTokens.space2xs),
-                  Text(sub, style: GameText.body(p)),
-                ],
-              ],
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: GameTokens.spaceXs),
-            trailing!,
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -843,12 +799,7 @@ class ResultsScaffold extends StatelessWidget {
                           : 0,
                     ),
                     child: Column(
-                      // Campaign rewards are a single compact stack. Put any
-                      // spare viewport height after that group, rather than
-                      // distributing it between its pieces.
-                      mainAxisAlignment: compactResults
-                          ? MainAxisAlignment.start
-                          : MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         celebration,

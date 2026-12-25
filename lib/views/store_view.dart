@@ -112,16 +112,6 @@ class _StoreViewState extends State<StoreView> {
                   children: [
                     GamePageHeader(
                       title: 'Store',
-                      leading: Navigator.of(context).canPop()
-                          ? IconButton(
-                              tooltip: 'Back',
-                              icon: Icon(
-                                Icons.arrow_back_rounded,
-                                color: palette.ink,
-                              ),
-                              onPressed: () => Navigator.maybePop(context),
-                            )
-                          : null,
                       trailing: BalanceChip(
                         coins: model.coinBalance,
                         onTap: () => _selectCategory(2),

@@ -3,8 +3,61 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
+import 'package:pathwise/views/journey_rewards.dart';
 
 void main() {
+  test('text, route and reward controls remain distinct across all themes', () {
+    final issues = <String>[];
+    for (final theme in PathwiseTheme.values) {
+      final p = BoardPalette.palettes[theme]!;
+      void check(
+        String name,
+        Color ink,
+        Color background, [
+        double minimum = 4.5,
+      ]) {
+        final a = ink.computeLuminance() + .05,
+            b = background.computeLuminance() + .05;
+        final ratio = a > b ? a / b : b / a;
+        if (ratio < minimum)
+          issues.add('${theme.name} $name: ${ratio.toStringAsFixed(2)}');
+      }
+
+      for (final entry in {
+        'surface': p.surface,
+        'canvas': p.canvas,
+        'mid': p.canvasMid,
+        'bottom': p.canvasBottom,
+        'card': p.cardBottom,
+        'card top': p.cardTop,
+        'quiet': p.quiet,
+        'track': p.track,
+      }.entries) {
+        check('ink on ${entry.key}', p.ink, entry.value);
+        check('muted on ${entry.key}', p.mutedInk, entry.value);
+        check('action on ${entry.key}', p.route, entry.value);
+      }
+      check('button bottom', p.onRoute, p.buttonBottom);
+      check('route on tile', p.route, p.tile, 3);
+      check('route on covered tile', p.route, p.covered, 3);
+      for (final multiplier in [2, 3, 4]) {
+        for (final selected in [true, false]) {
+          final style = multiplierColors(p, multiplier, selected: selected);
+          for (final bg in style.gradient) {
+            check('$multiplier× selected=$selected', style.ink, bg);
+            if (!selected)
+              check(
+                '$multiplier× moving',
+                style.ink,
+                Color.alphaBlend(style.tint, bg),
+              );
+          }
+        }
+      }
+    }
+    expect(issues, isEmpty);
+  });
+
   test('every theme has its own color identity', () {
     final identities = <String, PathwiseTheme>{};
     for (final theme in PathwiseTheme.values) {

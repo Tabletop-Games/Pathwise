@@ -233,16 +233,6 @@ class _ProgressionViewState extends State<ProgressionView> {
                   children: [
                     GamePageHeader(
                       title: 'Upgrades',
-                      leading: Navigator.canPop(context)
-                          ? IconButton(
-                              tooltip: 'Back',
-                              icon: Icon(
-                                Icons.arrow_back_rounded,
-                                color: palette.ink,
-                              ),
-                              onPressed: () => Navigator.maybePop(context),
-                            )
-                          : null,
                       trailing: BalanceChip(
                         coins: model.coinBalance,
                         onTap: _openCoinStore,

@@ -46,7 +46,7 @@ import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
 
-/// Renders every screen on the six reference themes and checks that nothing
+/// Renders the screen suite on all 27 themes and checks that nothing
 /// overflows or throws. When `PATHWISE_CAPTURE_DIR` is set it also writes a
 /// PNG per screen and a contact sheet of every path tip, so the output can be
 /// inspected.
@@ -154,9 +154,14 @@ Widget _shell(
       if (cloud != null) ChangeNotifierProvider.value(value: cloud),
     ],
     child: MaterialApp(
+      key: ObjectKey(home),
       debugShowCheckedModeBanner: false,
       theme: BoardPalette.palettes[model.theme]!.theme,
-      home: home,
+      // Present secondary pages on a real stack so their Back controls
+      // participate in layout, semantics and contrast checks.
+      home: const SizedBox.shrink(),
+      initialRoute: '/screen',
+      routes: {'/screen': (_) => home},
     ),
   ),
 );
@@ -184,7 +189,6 @@ Future<void> _screens(
   required Size size,
   double textScale = 1,
   Set<String>? only,
-  bool capture = true,
 }) async {
   await tester.binding.setSurfaceSize(size);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -204,7 +208,7 @@ Future<void> _screens(
   addTearDown(ads.dispose);
   addTearDown(billing.dispose);
   final key = GlobalKey();
-  if (capture && _captureDir != null) {
+  if (_captureDir != null) {
     // Image.asset decodes asynchronously. Warm the same providers before those
     // widgets build so a settled animation frame also has its illustrations.
     final assets = <String>{
@@ -228,10 +232,25 @@ Future<void> _screens(
     });
   }
 
+  Future<void> checkScreen(String name) async {
+    for (final guideline in [
+      androidTapTargetGuideline,
+      labeledTapTargetGuideline,
+      textContrastGuideline,
+    ]) {
+      await expectLater(
+        tester,
+        meetsGuideline(guideline),
+        reason: '$label $name',
+      );
+    }
+    await _snap(tester, key, '$label-$name');
+  }
+
   Future<void> shot(String name) async {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '$label $name');
-    if (capture) await _snap(tester, key, '$label-$name');
+    await checkScreen(name);
   }
 
   Future<void> screen(
@@ -245,6 +264,21 @@ Future<void> _screens(
     await tester.pump(const Duration(milliseconds: 50));
     if (after != null) await after();
     await shot(name);
+    // Dialogs and the connection overlay have their own dismissal flows.
+    if (!const {
+      'theme-preview',
+      'tip-preview',
+      'insufficient',
+      'connection',
+    }.contains(name)) {
+      expect(find.byType(BackButton), findsOneWidget, reason: name);
+      final back = tester.getRect(find.byType(BackButton));
+      expect(back.left, greaterThanOrEqualTo(12), reason: name);
+      expect(back.width, greaterThanOrEqualTo(48), reason: name);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsNothing, reason: name);
+    }
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
     model.dispose();
@@ -266,8 +300,13 @@ Future<void> _screens(
     if (only == null || only.contains('home')) await shot('home');
     if (only == null || only.contains('puzzle')) {
       await tester.tap(find.text('Play level 1'));
-      await tester.pumpAndSettle();
-      await shot('puzzle');
+      // The live puzzle clock keeps scheduling frames. Capture after the
+      // route transition instead of waiting for the clock to go idle.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(find.byType(PuzzleBoard), findsOneWidget);
+      await checkScreen('puzzle');
     }
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
@@ -323,11 +362,18 @@ Future<void> _screens(
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    await _snap(tester, key, '$label-level-completion');
+    await checkScreen('level-completion');
+    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Mystery discovery'), findsNothing);
+    await tester.tap(find.text('Reward details'));
+    await shot('reward-details');
+    expect(find.text('Mystery discovery'), findsOneWidget);
+    await tester.tap(find.text('Coin bonus'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 875));
     await tester.ensureVisible(find.text('Stop'));
     expect(tester.takeException(), isNull);
-    await _snap(tester, key, '$label-multiplier-moving');
+    await checkScreen('multiplier-moving');
     await tester.ensureVisible(find.text('Stop'));
     await tester.tap(find.text('Stop'));
     await shot('multiplier-stopped');
@@ -341,6 +387,9 @@ Future<void> _screens(
     await tester.ensureVisible(watch);
     await tester.tap(watch);
     await shot('multiplier-rewarded');
+    expect(find.textContaining('bonus collected!'), findsOneWidget);
+    await tester.tap(find.text('Reward details'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('bonus coins'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await model.flush();
@@ -362,6 +411,8 @@ Future<void> _screens(
     );
     await reducedModel.open(const PuzzleId.level(1));
     complete(reducedModel);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Coin bonus'));
     await shot('multiplier-reduced-motion');
     expect(find.textContaining('3× your coins'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -921,7 +972,12 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final MapEntry(key: label, value: theme) in _themes.entries) {
+  final screenThemes = {
+    ..._themes,
+    for (final theme in PathwiseTheme.values)
+      if (!_themes.containsValue(theme)) theme.name: theme,
+  };
+  for (final MapEntry(key: label, value: theme) in screenThemes.entries) {
     testWidgets('every screen renders cleanly on the $label theme', (
       tester,
     ) async {
@@ -942,23 +998,6 @@ void main() {
         label: theme.name,
         size: const Size(390, 844),
         only: {'achievements'},
-      );
-    });
-  }
-
-  for (final theme in PathwiseTheme.values.where(
-    (theme) => !_themes.containsValue(theme),
-  )) {
-    testWidgets('Journey and Boosts render on the ${theme.label} theme', (
-      tester,
-    ) async {
-      await _screens(
-        tester,
-        theme: theme,
-        label: theme.name,
-        size: const Size(390, 844),
-        only: {'journey', 'boosts'},
-        capture: false,
       );
     });
   }

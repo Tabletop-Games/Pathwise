@@ -232,14 +232,6 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                   SliverToBoxAdapter(
                     child: GamePageHeader(
                       title: 'Achievements',
-                      leading: IconButton(
-                        tooltip: 'Back',
-                        icon: Icon(
-                          Icons.arrow_back_rounded,
-                          color: palette.ink,
-                        ),
-                        onPressed: () => Navigator.maybePop(context),
-                      ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

@@ -353,6 +353,47 @@ class _MultiplierTrack extends StatelessWidget {
   }
 }
 
+/// Keep the label readable across the whole gradient and moving highlight.
+({List<Color> gradient, Color ink, Color tint}) multiplierColors(
+  BoardPalette palette,
+  int multiplier, {
+  required bool selected,
+}) {
+  final isJackpot = multiplier == 4;
+  final jackpotGold = Color.lerp(
+    palette.accent,
+    const Color(0xFFFFC247),
+    palette.dark ? .55 : .42,
+  )!;
+  final colors = selected
+      ? (isJackpot
+            ? [Color.lerp(jackpotGold, Colors.white, .22)!, jackpotGold]
+            : [palette.buttonTop, palette.buttonBottom])
+      : isJackpot
+      ? [
+          Color.lerp(palette.surface, jackpotGold, palette.dark ? .83 : .68)!,
+          Color.lerp(palette.surface, jackpotGold, palette.dark ? .67 : .44)!,
+        ]
+      : multiplier == 3
+      ? [
+          Color.lerp(palette.surface, palette.route, palette.dark ? .24 : .34)!,
+          Color.lerp(palette.surface, palette.route, palette.dark ? .14 : .18)!,
+        ]
+      : [
+          Color.lerp(palette.cardTop, palette.ink, palette.dark ? .06 : .04)!,
+          Color.lerp(palette.quiet, palette.ink, palette.dark ? .08 : .06)!,
+        ];
+  final labelColor = isJackpot
+      ? const Color(0xff2b1a04)
+      : selected
+      ? palette.onRoute
+      : palette.ink;
+  final tint = (isJackpot ? jackpotGold : palette.route).withValues(
+    alpha: palette.dark ? .14 : .12,
+  );
+  return (gradient: colors, ink: labelColor, tint: tint);
+}
+
 class _MultiplierSegment extends StatelessWidget {
   const _MultiplierSegment({
     required this.multiplier,
@@ -374,44 +415,9 @@ class _MultiplierSegment extends StatelessWidget {
   Widget build(BuildContext context) {
     final selected = stopped && active;
     final isJackpot = multiplier == 4;
-    final jackpotGold = Color.lerp(
-      palette.accent,
-      const Color(0xFFFFC247),
-      palette.dark ? .55 : .42,
-    )!;
-    final colors = selected
-        ? (isJackpot
-              ? [Color.lerp(jackpotGold, Colors.white, .22)!, jackpotGold]
-              : [palette.buttonTop, palette.buttonBottom])
-        : isJackpot
-        ? [
-            Color.lerp(palette.surface, jackpotGold, palette.dark ? .72 : .68)!,
-            Color.lerp(palette.surface, jackpotGold, palette.dark ? .48 : .44)!,
-          ]
-        : multiplier == 3
-        ? [
-            Color.lerp(
-              palette.surface,
-              palette.route,
-              palette.dark ? .24 : .34,
-            )!,
-            Color.lerp(
-              palette.surface,
-              palette.route,
-              palette.dark ? .14 : .18,
-            )!,
-          ]
-        : [
-            Color.lerp(palette.cardTop, palette.ink, palette.dark ? .06 : .04)!,
-            Color.lerp(palette.quiet, palette.ink, palette.dark ? .08 : .06)!,
-          ];
-    final jackpotInk =
-        ThemeData.estimateBrightnessForColor(jackpotGold) == Brightness.dark
-        ? Colors.white
-        : const Color(0xFF2B1A04);
-    final labelColor = selected
-        ? (isJackpot ? jackpotInk : palette.onRoute)
-        : (isJackpot ? jackpotInk : palette.ink);
+    final scheme = multiplierColors(palette, multiplier, selected: selected);
+    final colors = scheme.gradient;
+    final labelColor = scheme.ink;
     final segmentRadius = BorderRadius.horizontal(
       left: isFirst ? const Radius.circular(14) : Radius.zero,
       right: isLast ? const Radius.circular(14) : Radius.zero,
@@ -433,7 +439,7 @@ class _MultiplierSegment extends StatelessWidget {
                 )
               : (!stopped && active)
               ? Border.all(
-                  color: (isJackpot ? jackpotGold : palette.route).withValues(
+                  color: (isJackpot ? labelColor : palette.route).withValues(
                     alpha: .85,
                   ),
                   width: 1.5,
@@ -480,13 +486,7 @@ class _MultiplierSegment extends StatelessWidget {
                 ),
             ],
             if (!stopped && active)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: (isJackpot ? jackpotGold : palette.route).withValues(
-                    alpha: palette.dark ? .22 : .16,
-                  ),
-                ),
-              ),
+              DecoratedBox(decoration: BoxDecoration(color: scheme.tint)),
             Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -977,6 +977,11 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                   if (widget.onSkip != null && !_busy)
                     TextButton(
                       onPressed: widget.onSkip,
+                      style: TextButton.styleFrom(
+                        foregroundColor: palette.ink,
+                        backgroundColor: palette.surface,
+                        minimumSize: const Size(72, 48),
+                      ),
                       child: const Text('Skip'),
                     ),
                 ],
