@@ -50,7 +50,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
   ScrollController? _scroll;
   int? _lastFocusedLevel;
   int? _prefetchedChapter;
-  static const _baseExtent = 88.0;
+  static const _baseExtent = 98.0;
   double _extent = _baseExtent;
 
   // Keep subpixel precision in the scroll offset, including at large text sizes.
@@ -114,7 +114,25 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Journey'),
+        centerTitle: true,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              'assets/art/journey/prop_signpost.webp',
+              width: 32,
+              height: 32,
+            ),
+            const SizedBox(width: 8),
+            const Flexible(
+              child: Text(
+                'Journey',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Recenter on current level',
@@ -366,10 +384,10 @@ class _JourneyNode extends StatelessWidget {
         : 'Level $level';
     final textScale = MediaQuery.textScalerOf(context).scale(20);
     final width = math.max(
-      current ? 78.0 : 70.0,
+      current ? 88.0 : 68.0,
       math.min(130.0, textScale * (level.toString().length * .56 + 1.45)),
     );
-    final height = math.max(current ? 66.0 : 58.0, textScale + 26);
+    final height = math.max(current ? 80.0 : 62.0, textScale + 26);
     final starSize = (15.5 + (textScale - 20).clamp(0.0, 8.0) * 0.35).clamp(
       14.0,
       18.0,
@@ -466,6 +484,26 @@ class _JourneyNode extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    if (!highContrast)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            if (current)
+                              const BoxShadow(
+                                color: Color(0xafffe592),
+                                blurRadius: 16,
+                                spreadRadius: 5,
+                              ),
+                            const BoxShadow(
+                              color: Color(0x67281409),
+                              blurRadius: 7,
+                              offset: Offset(1, 5),
+                              spreadRadius: -3,
+                            ),
+                          ],
+                        ),
+                      ),
                     if (highContrast)
                       CustomPaint(
                         painter: _IsoPlatformPainter(
@@ -502,13 +540,13 @@ class _JourneyNode extends StatelessWidget {
                         onTap: onTap,
                         customBorder: shape,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                          padding: const EdgeInsets.fromLTRB(11, 3, 11, 12),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               if (!playable)
                                 Icon(
-                                  Icons.lock_outline_rounded,
+                                  Icons.lock_rounded,
                                   color: numberInk,
                                   size: 12,
                                 ),
@@ -522,7 +560,7 @@ class _JourneyNode extends StatelessWidget {
                                       TextStyle(
                                         color: numberInk,
                                         fontWeight: FontWeight.w900,
-                                        fontSize: 17,
+                                        fontSize: 20,
                                         height: 1.05,
                                       ),
                                     ),
@@ -541,7 +579,7 @@ class _JourneyNode extends StatelessWidget {
             if (completed)
               Positioned(
                 left: center - (starSize * 3 + 6) / 2,
-                top: (constraints.maxHeight - height) / 2 - 5 + height - 4,
+                top: (constraints.maxHeight + height) / 2 - 19,
                 child: IgnorePointer(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

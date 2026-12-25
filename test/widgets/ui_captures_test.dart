@@ -869,7 +869,7 @@ void main() {
   testWidgets('Journey terrain renders every section and rotates on return', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 900));
+    await tester.binding.setSurfaceSize(const Size(390, 990));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final key = GlobalKey();
     final model = _model(PathwiseTheme.field);
@@ -881,6 +881,8 @@ void main() {
     final cache = GameAssetCache.instance;
     await tester.runAsync(cache.preloadBiomes);
     expect(cache.imageFor(journeyRiverPath), isNotNull);
+    expect(cache.imageFor(journeyTimberPath), isNotNull);
+    expect(cache.imageFor(journeyStonePath), isNotNull);
     await tester.pumpWidget(
       _shell(key, model, ads, billing, const CampaignJourneyView()),
     );

@@ -24,6 +24,22 @@ _ChapterTemplate _templateForChapter(int chapter) {
 /// Deterministic, terrain-driven isometric route geometry. Every chapter starts
 /// and ends at x = 0.50 so adjacent chapters connect without seams.
 double _routeX(int globalSlot) {
+  const length = chapterSize + 2;
+  final local = globalSlot % length;
+  for (final span in _crossingSpans(
+    _templateForChapter(globalSlot ~/ length),
+  )) {
+    if (local == span.startSlot || local == span.endSlot) {
+      final start = globalSlot - local + span.startSlot;
+      final a = _bendX(start), b = _bendX(start + 1);
+      return (a + b) * .5 +
+          (local == span.startSlot ? -1 : 1) * (b - a).clamp(-.035, .035) * .5;
+    }
+  }
+  return _bendX(globalSlot);
+}
+
+double _bendX(int globalSlot) {
   const slotsPerChapter = chapterSize + 2;
   final chapter = globalSlot ~/ slotsPerChapter;
   final slot = globalSlot % slotsPerChapter;
@@ -622,22 +638,18 @@ class _JourneyWorldPainter extends CustomPainter {
       return;
     }
 
-    final brush = Paint();
-    for (var slot = maxSlot - 1; slot >= minSlot; slot--) {
+    // Sample in world space so the ruts and gravel stay fixed while scrolling.
+    final paint = Paint();
+    for (var slot = minSlot; slot < maxSlot; slot++) {
       final y = _slotCenterY(slot, size.height, offset);
-      if (y < -16 || y - extent > size.height + 16) continue;
-      final chapter = slot ~/ _slotsPerChapter;
-      final local = slot % _slotsPerChapter;
-      final spans = _crossingSpans(_templateForChapter(chapter));
-      final reached = slot < reachedSlot;
-      final stone = !reached
-          ? const Color(0xff87959d)
-          : switch (biomeForChapter(chapter)) {
-              BiomeKind.ocean => const Color(0xffedbe7e),
-              BiomeKind.forest => const Color(0xffe4b475),
-              BiomeKind.winter => const Color(0xffb9ddea),
-              BiomeKind.desert => const Color(0xfff0ad66),
-            };
+      if (y < -30 || y - extent > size.height + 30) continue;
+      final biome = biomeForChapter(slot ~/ _slotsPerChapter);
+      final (earth, light) = switch (biome) {
+        BiomeKind.ocean => (const Color(0xffad6129), const Color(0xffffedb7)),
+        BiomeKind.forest => (const Color(0xff734227), const Color(0xffffd788)),
+        BiomeKind.winter => (const Color(0xff577499), const Color(0xfff7ffff)),
+        BiomeKind.desert => (const Color(0xffa04320), const Color(0xffffcf84)),
+      };
       final curve = _buildSmoothSpline(
         slot,
         slot + 1,
@@ -646,82 +658,61 @@ class _JourneyWorldPainter extends CustomPainter {
         offset,
       );
       for (final metric in curve.computeMetrics()) {
-        final count = (metric.length / 15).round();
-        for (var i = count - 1; i >= 0; i--) {
-          final t = (i + .5) / count;
-          if (spans.any(
-            (s) => local + t > s.startSlot - .58 && local + t < s.endSlot + .58,
-          )) {
-            continue;
-          }
-          final tangent = metric.getTangentForOffset(metric.length * t)!;
-          // Leave clear ground under the upper platform's earned stars.
-          if (slot + 1 < reachedSlot &&
-              local < chapterSize &&
-              tangent.position.dy - (y - extent) < 41)
-            continue;
-          final seed = slot * 31 + i * 7;
-          canvas.save();
-          canvas.translate(tangent.position.dx, tangent.position.dy);
-          canvas.rotate(
-            math.atan2(tangent.vector.dx, -tangent.vector.dy) +
-                math.sin(seed) * .095,
+        final left = <Offset>[], right = <Offset>[];
+        const steps = 16;
+        for (var i = 0; i <= steps; i++) {
+          final u = slot + i / steps;
+          final t = metric.getTangentForOffset(metric.length * i / steps)!;
+          final normal = Offset(-t.vector.dy, t.vector.dx);
+          final radius = 19 + 2 * math.sin(5 * u);
+          left.add(t.position - normal * (radius + 1.5 * math.sin(24 * u)));
+          right.add(t.position + normal * (radius + 1.8 * math.sin(18 * u)));
+        }
+        final track = Path()..addPolygon([...left, ...right.reversed], true);
+        canvas.drawPath(
+          track,
+          paint
+            ..color = earth.withValues(alpha: .46)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+        );
+        canvas.drawPath(
+          track,
+          paint
+            ..maskFilter = null
+            ..color = light.withValues(alpha: .66),
+        );
+        canvas.drawPath(
+          curve,
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 23
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
+            ..color = light.withValues(alpha: .52),
+        );
+        paint
+          ..maskFilter = null
+          ..style = PaintingStyle.fill;
+        for (var i = 2; i < steps - 2; i++) {
+          final seed = slot * 17 + i;
+          final edge = seed.isEven ? left[i] : right[i];
+          final point = Offset.lerp(
+            edge,
+            seed.isEven ? right[i] : left[i],
+            .08 + .19 * math.cos(seed * 2.4),
+          )!;
+          final pebble = Rect.fromCenter(
+            center: point,
+            width: 2.8 + 1.6 * math.sin(seed),
+            height: 2,
           );
-          final w = 12 + math.cos(seed) * 2;
-          final slab = Path()
-            ..moveTo(-w + 4, -6)
-            ..lineTo(w - 3, -5.5)
-            ..lineTo(w, -2)
-            ..lineTo(w - 1, 4)
-            ..lineTo(w - 5, 6)
-            ..lineTo(-w + 3, 5)
-            ..lineTo(-w, 2)
-            ..lineTo(-w + 1, -4)
-            ..close();
-          _relief(canvas, brush, slab, stone, 3);
-          canvas.restore();
+          canvas.drawOval(pebble, paint..color = earth.withValues(alpha: .54));
+          canvas.drawOval(
+            pebble.shift(const Offset(0, -1)),
+            paint..color = light.withValues(alpha: .86),
+          );
         }
       }
     }
-  }
-
-  // Side wall, sunlit bevel and face share a silhouette. Light falls from
-  // the upper left, even where the deck turns back on itself.
-  void _relief(
-    Canvas canvas,
-    Paint brush,
-    Path shape,
-    Color face,
-    double depth,
-  ) {
-    final bounds = shape.getBounds();
-    final edge = Color.lerp(face, const Color(0xff271429), .65)!;
-    brush.shader = null;
-    canvas.drawPath(
-      shape.shift(Offset(1, depth + 1)),
-      brush..color = const Color(0x53281718),
-    );
-    canvas.drawPath(shape.shift(Offset(0, depth)), brush..color = edge);
-    canvas.drawPath(
-      shape.shift(Offset(0, depth * .6)),
-      brush..color = Color.lerp(edge, face, .45)!,
-    );
-    canvas.drawPath(shape, brush..color = Color.lerp(face, Colors.white, .57)!);
-    canvas.save();
-    canvas.translate(0, 1);
-    canvas.scale(.94, .83);
-    brush.shader = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.lerp(face, Colors.white, .45)!,
-        face,
-        Color.lerp(face, edge, .32)!,
-      ],
-    ).createShader(bounds);
-    canvas.drawPath(shape, brush);
-    brush.shader = null;
-    canvas.restore();
   }
 
   void _paintBridges(
@@ -741,6 +732,47 @@ class _JourneyWorldPainter extends CustomPainter {
         final gEnd = ch * _slotsPerChapter + span.endSlot;
         if (gEnd < minSlot - 1 || gStart > maxSlot + 1) continue;
 
+        final bridge = highContrast
+            ? null
+            : GameAssetCache.instance.imageFor(
+                span.wood ? journeyTimberPath : journeyStonePath,
+              );
+        if (bridge != null) {
+          final lower = _slotPoint(gStart, size.width, size.height, offset);
+          final upper = _slotPoint(gEnd, size.width, size.height, offset);
+          final axis = lower - upper;
+          final center = (upper + lower) * .5;
+          final deck = Rect.fromCenter(
+            center: Offset.zero,
+            width: 104,
+            height: axis.distance + extent * 1.36,
+          );
+          canvas.save();
+          canvas.translate(center.dx, center.dy);
+          canvas.rotate(math.atan2(-axis.dx, axis.dy));
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              deck.deflate(7).shift(const Offset(4, 9)),
+              const Radius.circular(12),
+            ),
+            Paint()
+              ..color = const Color(0x7628140e)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+          );
+          canvas.drawImageRect(
+            bridge,
+            Rect.fromLTWH(
+              0,
+              0,
+              bridge.width.toDouble(),
+              bridge.height.toDouble(),
+            ),
+            deck,
+            Paint()..filterQuality = FilterQuality.medium,
+          );
+          canvas.restore();
+          continue;
+        }
         final pStart = _slotPoint(gStart - 1, size.width, size.height, offset);
         final pEnd = _slotPoint(gEnd + 1, size.width, size.height, offset);
         final entry = Offset.lerp(
@@ -783,157 +815,6 @@ class _JourneyWorldPainter extends CustomPainter {
             : (span.wood ? const Color(0xff784922) : const Color(0xff6b6963));
         final shadowColor = Colors.black.withValues(alpha: .28);
 
-        if (!highContrast) {
-          final brush = Paint();
-          final line = Paint()
-            ..strokeCap = StrokeCap.round
-            ..style = PaintingStyle.stroke;
-          canvas.drawPath(
-            bridgePath.shift(const Offset(4, 11)),
-            line
-              ..strokeWidth = 58
-              ..color = const Color(0x55201521)
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-          );
-          line
-            ..maskFilter = null
-            ..strokeCap = StrokeCap.butt;
-          canvas.drawPath(
-            bridgePath,
-            line
-              ..strokeWidth = 55
-              ..color = span.wood
-                  ? const Color(0xff562b1a)
-                  : const Color(0xff414454),
-          );
-          for (final metric in bridgePath.computeMetrics()) {
-            final n = (metric.length / (span.wood ? 13 : 18)).round();
-            final pitch = metric.length / n;
-            for (var i = n - 1; i >= 0; i--) {
-              final tan = metric.getTangentForOffset((i + .5) * pitch)!;
-              canvas.save();
-              canvas.translate(tan.position.dx, tan.position.dy);
-              canvas.rotate(math.atan2(tan.vector.dx, -tan.vector.dy));
-              final w = 28 + math.sin(i * 7) * 1.4;
-              final slab = Path()
-                ..addRRect(
-                  RRect.fromRectAndRadius(
-                    Rect.fromCenter(
-                      center: Offset.zero,
-                      width: w * 2,
-                      height: pitch - 2,
-                    ),
-                    const Radius.circular(2),
-                  ),
-                );
-              final face = span.wood
-                  ? (i.isEven
-                        ? const Color(0xffc67535)
-                        : const Color(0xffde9147))
-                  : (i.isEven
-                        ? const Color(0xff919baa)
-                        : const Color(0xffb6bdc8));
-              _relief(canvas, brush, slab, face, 3);
-              if (span.wood) {
-                canvas.drawLine(
-                  Offset(-16, 1),
-                  Offset(7 + math.sin(i) * 8, 1.5),
-                  line
-                    ..strokeWidth = .9
-                    ..color = const Color(0x80542619),
-                );
-                for (final x in [-21.0, 21.0]) {
-                  canvas.drawCircle(
-                    Offset(x, 0),
-                    1.6,
-                    brush..color = const Color(0xff583320),
-                  );
-                  canvas.drawCircle(
-                    Offset(x - .3, -.5),
-                    .85,
-                    brush..color = const Color(0xfff1c489),
-                  );
-                }
-              } else {
-                final x = i.isEven ? 9.0 : -9.0;
-                canvas.drawLine(
-                  Offset(x, -pitch / 2),
-                  Offset(x, pitch / 2),
-                  line
-                    ..strokeWidth = 1.5
-                    ..color = railColor,
-                );
-                for (final x in [-26.0, 26.0]) {
-                  canvas.save();
-                  canvas.translate(x, -4);
-                  _relief(
-                    canvas,
-                    brush,
-                    Path()..addRect(
-                      Rect.fromCenter(
-                        center: Offset.zero,
-                        width: 9,
-                        height: pitch - 1,
-                      ),
-                    ),
-                    const Color(0xffacbfd3),
-                    7,
-                  );
-                  canvas.restore();
-                }
-              }
-              canvas.restore();
-            }
-            if (span.wood) {
-              for (final side in [-1, 1]) {
-                Offset anchor(double t) {
-                  final tan = metric.getTangentForOffset(metric.length * t)!;
-                  return tan.position +
-                      Offset(-tan.vector.dy, tan.vector.dx) * (side * 29.0);
-                }
-
-                for (var j = 0; j < 4; j++) {
-                  final a = anchor(j / 4), b = anchor((j + 1) / 4);
-                  final mid = anchor((j + .5) / 4);
-                  final rope = Path()
-                    ..moveTo(a.dx, a.dy - 11)
-                    ..quadraticBezierTo(mid.dx, mid.dy + 1, b.dx, b.dy - 11);
-                  canvas.drawPath(
-                    rope,
-                    line
-                      ..strokeWidth = 4
-                      ..color = const Color(0xff63301a),
-                  );
-                  canvas.drawPath(
-                    rope.shift(const Offset(0, -.5)),
-                    line
-                      ..strokeWidth = 2
-                      ..color = const Color(0xffffcf74),
-                  );
-                }
-                for (var j = 4; j >= 0; j--) {
-                  final p = anchor(j / 4);
-                  canvas.save();
-                  canvas.translate(p.dx, p.dy - 13);
-                  _relief(
-                    canvas,
-                    brush,
-                    Path()..addOval(const Rect.fromLTWH(-5, -4, 10, 8)),
-                    const Color(0xffd08b48),
-                    9,
-                  );
-                  canvas.drawCircle(
-                    Offset.zero,
-                    2,
-                    brush..color = const Color(0xff99522c),
-                  );
-                  canvas.restore();
-                }
-              }
-            }
-          }
-          continue;
-        }
         // 1. Bridge shadow on river.
         canvas.save();
         canvas.translate(0, 8);

@@ -59,6 +59,8 @@ BiomeKind biomeForChapter(int chapter) =>
 
 /// Each horizontal atlas holds three portrait scenes. Keep the artwork for
 /// each scene together so the painter and the preload cache agree.
+const journeyTimberPath = 'assets/art/journey/bridge_wood.webp';
+const journeyStonePath = 'assets/art/journey/bridge_stone.webp';
 const journeyRiverPath = 'assets/art/journey/river_terrain.webp';
 const journeySceneCount = 3;
 
@@ -139,6 +141,8 @@ String journeyTerrainPath(BiomeKind biome) => switch (biome) {
 
 final journeyPropPaths = <String>{
   journeyRiverPath,
+  journeyTimberPath,
+  journeyStonePath,
   for (final biome in BiomeKind.values)
     for (final scene in journeyScenes(biome)) ...[scene.landmark, scene.prop],
   'assets/art/journey/prop_signpost.webp',
@@ -291,6 +295,8 @@ final class GameAssetCache extends ChangeNotifier {
     };
     final paths = <String>{
       journeyRiverPath,
+      journeyTimberPath,
+      journeyStonePath,
       for (final biome in biomes) journeyTerrainPath(biome),
       'assets/art/journey/iso_ruin_terrace.png',
       for (final biome in biomes)
