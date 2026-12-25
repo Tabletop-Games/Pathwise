@@ -19,6 +19,7 @@ import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/entitlements.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/model/journey.dart' show chapterName;
 import 'package:pathwise/model/path_tips.dart';
 import 'package:pathwise/model/progression.dart';
 import 'package:pathwise/model/user_preferences.dart';
@@ -913,6 +914,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(find.text('  ·  ${chapterName(chapter)}'), findsOneWidget);
         await _snap(tester, key, 'terrain-${biome.name}-$section');
       }
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +12,6 @@ import '../model/journey.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
-import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import 'components/chapter_reward_dialog.dart';
 import 'main_menu_view.dart';
@@ -50,6 +50,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
   ScrollController? _scroll;
   int? _lastFocusedLevel;
   int? _prefetchedChapter;
+  int? _visibleChapter;
   static const _baseExtent = 98.0;
   double _extent = _baseExtent;
 
@@ -66,7 +67,10 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
     _warmScenery(chapterFor(level));
     final scroll = _scroll;
     if (scroll == null || !scroll.hasClients) return;
-    final viewportHeight = scroll.position.viewportDimension;
+    final viewportHeight =
+        scroll.position.viewportDimension +
+        MediaQuery.paddingOf(context).vertical +
+        48;
     final target = _focusedOffset(
       _slotForLevel(math.min(level, _maxLevelForExtent(_extent))),
       viewportHeight,
@@ -86,8 +90,13 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
   void _prefetchScenery() {
     final scroll = _scroll;
     if (scroll == null || !scroll.hasClients) return;
-    final chapter = (scroll.offset / _extent / _slotsPerChapter).floor();
-    _warmScenery(math.max(0, chapter));
+    final center = scroll.offset + scroll.position.viewportDimension * .5;
+    final chapter = math.max(
+      0,
+      (center / (_extent * _slotsPerChapter)).floor(),
+    );
+    _warmScenery(chapter);
+    if (_visibleChapter != chapter) setState(() => _visibleChapter = chapter);
   }
 
   void _warmScenery(int chapter) {
@@ -112,62 +121,122 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
     final highest = model.highestUnlocked;
     final treasureCount = model.pendingChapterChests.length;
 
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: Row(
+    if (_lastFocusedLevel != highest) _visibleChapter = null;
+    final chapter = _visibleChapter ?? chapterFor(highest);
+    final location = chapter == chapterFor(highest)
+        ? 'Level $highest'
+        : 'Chapter ${chapter + 1}';
+    final clears = model.chapterClears(chapter);
+    final insets = MediaQuery.paddingOf(context);
+    final bottom = insets.bottom;
+    final panel = palette.surface.withValues(alpha: highContrast ? 1 : .97);
+    Widget control(Widget child) => Material(
+      color: panel,
+      shape: CircleBorder(side: BorderSide(color: palette.cardEdge)),
+      elevation: 4,
+      shadowColor: Colors.black54,
+      child: child,
+    );
+    final controls = SafeArea(
+      bottom: false,
+      minimum: const EdgeInsets.symmetric(horizontal: 12),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(
-              'assets/art/journey/prop_signpost.webp',
-              width: 32,
-              height: 32,
-            ),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Text(
-                'Journey',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Recenter on current level',
-            icon: const Icon(Icons.my_location),
-            onPressed: () => _focusLevel(model.highestUnlocked),
-          ),
-        ],
-      ),
-      body: Material(
-        color: palette.canvas,
-        child: SafeArea(
-          child: Column(
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 550),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    GameTokens.margin,
-                    GameTokens.space2xs,
-                    GameTokens.margin,
-                    GameTokens.spaceXs,
-                  ),
-                  child: GameProgressBar(
-                    value:
-                        model.chapterClears(chapterFor(highest)) / chapterSize,
-                    label:
-                        'Chapter ${chapterFor(highest) + 1} · ${chapterName(chapterFor(highest))}',
-                    valueLabel:
-                        'Level $highest · ${model.chapterClears(chapterFor(highest))} / $chapterSize',
+            Row(
+              children: [
+                control(BackButton(color: palette.ink)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Material(
+                    elevation: 5,
+                    shadowColor: Colors.black54,
+                    color: panel,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      side: BorderSide(color: palette.cardEdge),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 7, 14, 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Journey',
+                                style: TextStyle(
+                                  fontFamily: 'Bricolage',
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -.4,
+                                  color: palette.ink,
+                                  height: 1.1,
+                                ),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  '  ·  ${chapterName(chapter)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.mutedInk,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$location   ·   $clears / $chapterSize',
+                            semanticsLabel:
+                                'Chapter ${chapter + 1}, current level $highest, $clears of $chapterSize cleared',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GameText.numeric(
+                              TextStyle(
+                                fontSize: 12.5,
+                                height: 1.1,
+                                fontWeight: FontWeight.w700,
+                                color: palette.ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          LinearProgressIndicator(
+                            value: clears / chapterSize,
+                            minHeight: 4,
+                            borderRadius: BorderRadius.circular(3),
+                            color: palette.route,
+                            backgroundColor: palette.quiet,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              if (treasureCount > 0)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 550),
+                const SizedBox(width: 8),
+                control(
+                  IconButton(
+                    tooltip: 'Recenter on current level',
+                    icon: Icon(Icons.my_location, color: palette.ink),
+                    onPressed: () => _focusLevel(model.highestUnlocked),
+                  ),
+                ),
+              ],
+            ),
+            if (treasureCount > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Material(
+                  color: panel,
+                  elevation: 3,
+                  borderRadius: BorderRadius.circular(20),
                   child: ListTile(
                     minTileHeight: 56,
                     leading: SemanticAssetImage(
@@ -184,86 +253,124 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                     onTap: () => showChapterTreasures(context),
                   ),
                 ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 550),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final oldExtent = _extent;
-                        final scaler = MediaQuery.textScalerOf(context);
-                        _extent =
-                            _baseExtent +
-                            math.max(0.0, scaler.scale(16) - 16) * 3;
-                        final refocus =
-                            _lastFocusedLevel != null &&
-                            _lastFocusedLevel != highest;
-                        _lastFocusedLevel = highest;
-                        final previous = _scroll;
-                        if (previous == null ||
-                            refocus ||
-                            oldExtent != _extent) {
-                          final anchor =
-                              !refocus && previous?.hasClients == true
-                              ? previous!.offset * _extent / oldExtent
-                              : _focusedOffset(
-                                  _slotForLevel(
-                                    math.min(
-                                      highest,
-                                      _maxLevelForExtent(_extent),
-                                    ),
-                                  ),
-                                  constraints.maxHeight,
-                                );
-                          _scroll = ScrollController(
-                            initialScrollOffset: anchor,
-                            keepScrollOffset: false,
-                          )..addListener(_prefetchScenery);
-                          _warmScenery(chapterFor(highest));
-                          if (previous != null) {
-                            previous.removeListener(_prefetchScenery);
-                            WidgetsBinding.instance.addPostFrameCallback(
-                              (_) => previous.dispose(),
-                            );
-                          }
-                        }
-                        return Stack(
-                          children: [
-                            Positioned.fill(
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: _JourneyWorldPainter(
-                                    scroll: _scroll!,
-                                    extent: _extent,
-                                    palette: palette,
-                                    highContrast: highContrast,
-                                    highestUnlocked: highest,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            ListView.builder(
-                              key: ObjectKey(_scroll),
-                              padding: EdgeInsets.zero,
-                              reverse: true,
-                              itemExtent: _extent,
-                              controller: _scroll,
-                              itemBuilder: (context, index) => _buildStop(
-                                context,
-                                model,
-                                palette,
-                                highContrast,
-                                index,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
               ),
-            ],
+          ],
+        ),
+      ),
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      child: Scaffold(
+        backgroundColor: palette.canvas,
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 550),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final oldExtent = _extent;
+                final scaler = MediaQuery.textScalerOf(context);
+                _extent =
+                    _baseExtent + math.max(0.0, scaler.scale(16) - 16) * 3;
+                final refocus =
+                    _lastFocusedLevel != null && _lastFocusedLevel != highest;
+                _lastFocusedLevel = highest;
+                final previous = _scroll;
+                if (previous == null || refocus || oldExtent != _extent) {
+                  final anchor = !refocus && previous?.hasClients == true
+                      ? previous!.offset * _extent / oldExtent
+                      : _focusedOffset(
+                          _slotForLevel(
+                            math.min(highest, _maxLevelForExtent(_extent)),
+                          ),
+                          constraints.maxHeight,
+                        );
+                  _scroll = ScrollController(
+                    initialScrollOffset: anchor,
+                    keepScrollOffset: false,
+                  )..addListener(_prefetchScenery);
+                  _warmScenery(chapterFor(highest));
+                  if (previous != null) {
+                    previous.removeListener(_prefetchScenery);
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => previous.dispose(),
+                    );
+                  }
+                }
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _JourneyWorldPainter(
+                            scroll: _scroll!,
+                            bottomInset: bottom,
+                            extent: _extent,
+                            palette: palette,
+                            highContrast: highContrast,
+                            highestUnlocked: highest,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Keep the scenery edge to edge, but start the interactive
+                    // layer below the system icons. The reverse list retains
+                    // its bottom origin, so the trail and stops stay aligned.
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: insets.top + 48,
+                        bottom: bottom,
+                      ),
+                      child: ListView.builder(
+                        key: ObjectKey(_scroll),
+                        padding: EdgeInsets.zero,
+                        reverse: true,
+                        itemExtent: _extent,
+                        controller: _scroll,
+                        itemBuilder: (context, index) => _buildStop(
+                          context,
+                          model,
+                          palette,
+                          highContrast,
+                          index,
+                        ),
+                      ),
+                    ),
+                    for (final top in [true, false])
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: top ? 0 : null,
+                        bottom: top ? null : 0,
+                        height: top ? insets.top + 44 : insets.bottom + 12,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: top
+                                    ? Alignment.topCenter
+                                    : Alignment.bottomCenter,
+                                end: top
+                                    ? Alignment.bottomCenter
+                                    : Alignment.topCenter,
+                                colors: const [
+                                  Color(0xad0d211e),
+                                  Color(0x690d211e),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(top: 0, left: 0, right: 0, child: controls),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -559,8 +666,18 @@ class _JourneyNode extends StatelessWidget {
                                     style: GameText.numeric(
                                       TextStyle(
                                         color: numberInk,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 20,
+                                        fontFamily: 'Bricolage',
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -.5,
+                                        fontSize: current ? 26 : 21,
+                                        shadows: [
+                                          Shadow(
+                                            offset: const Offset(0, 1),
+                                            color: playable && !current
+                                                ? Colors.white54
+                                                : Colors.black45,
+                                          ),
+                                        ],
                                         height: 1.05,
                                       ),
                                     ),
