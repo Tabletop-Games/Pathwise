@@ -57,12 +57,78 @@ String biomeAssetPath(BiomeKind biome) => switch (biome) {
 BiomeKind biomeForChapter(int chapter) =>
     BiomeKind.values[chapter % BiomeKind.values.length];
 
-String journeyLandmarkPath(BiomeKind biome) => switch (biome) {
-  BiomeKind.ocean => 'assets/art/journey/iso_ocean_cove.png',
-  BiomeKind.forest => 'assets/art/journey/iso_forest_grove.png',
-  BiomeKind.winter => 'assets/art/journey/iso_winter_glacier.png',
-  BiomeKind.desert => 'assets/art/journey/iso_desert_mesa.png',
+/// Each horizontal atlas holds three portrait scenes. Keep the artwork for
+/// each scene together so the painter and the preload cache agree.
+const journeyRiverPath = 'assets/art/journey/river_terrain.webp';
+const journeySceneCount = 3;
+
+typedef JourneyScene = ({String landmark, String prop});
+
+List<JourneyScene> journeyScenes(BiomeKind biome) => switch (biome) {
+  BiomeKind.ocean => const [
+    (
+      landmark: 'assets/art/journey/iso_ocean_cove.png',
+      prop: 'assets/art/journey/prop_ocean_shells.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_ocean_boat.webp',
+      prop: 'assets/art/journey/prop_ocean_palm.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_ocean_beacon.webp',
+      prop: 'assets/art/journey/prop_ocean_shells.webp',
+    ),
+  ],
+  BiomeKind.forest => const [
+    (
+      landmark: 'assets/art/journey/iso_forest_grove.png',
+      prop: 'assets/art/journey/prop_forest_mushroom.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_forest_cottage.webp',
+      prop: 'assets/art/journey/prop_forest_rocks.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_forest_mill.webp',
+      prop: 'assets/art/journey/prop_forest_trees.png',
+    ),
+  ],
+  BiomeKind.winter => const [
+    (
+      landmark: 'assets/art/journey/iso_winter_glacier.png',
+      prop: 'assets/art/journey/prop_winter_pine.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_winter_snowman.webp',
+      prop: 'assets/art/journey/prop_winter_ice.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_winter_cabin.webp',
+      prop: 'assets/art/journey/prop_winter_sled.webp',
+    ),
+  ],
+  BiomeKind.desert => const [
+    (
+      landmark: 'assets/art/journey/iso_desert_mesa.png',
+      prop: 'assets/art/journey/prop_desert_plant.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_desert_temple.webp',
+      prop: 'assets/art/journey/prop_desert_cactus.webp',
+    ),
+    (
+      landmark: 'assets/art/journey/iso_desert_oasis.webp',
+      prop: 'assets/art/journey/prop_desert_plant.webp',
+    ),
+  ],
 };
+
+String journeyLandmarkPath(BiomeKind biome) =>
+    journeyScenes(biome).first.landmark;
+
+/// Rotate the panels on successive visits to the same biome.
+int journeySceneIndex(int chapter, int section) =>
+    (section + chapter ~/ BiomeKind.values.length) % journeySceneCount;
 
 String journeyTerrainPath(BiomeKind biome) => switch (biome) {
   BiomeKind.ocean => 'assets/art/journey/ocean_terrain.webp',
@@ -71,24 +137,17 @@ String journeyTerrainPath(BiomeKind biome) => switch (biome) {
   BiomeKind.desert => 'assets/art/journey/desert_terrain.webp',
 };
 
-const journeyPropPaths = <String>[
-  'assets/art/journey/prop_forest_trees.png',
-  'assets/art/journey/prop_forest_rocks.webp',
-  'assets/art/journey/prop_winter_pine.webp',
-  'assets/art/journey/prop_winter_ice.webp',
-  'assets/art/journey/prop_ocean_palm.webp',
-  'assets/art/journey/prop_desert_cactus.webp',
+final journeyPropPaths = <String>{
+  journeyRiverPath,
+  for (final biome in BiomeKind.values)
+    for (final scene in journeyScenes(biome)) ...[scene.landmark, scene.prop],
   'assets/art/journey/prop_signpost.webp',
   'assets/art/journey/iso_platform_completed.png',
   'assets/art/journey/iso_platform_current.png',
   'assets/art/journey/iso_platform_locked.png',
   'assets/art/journey/iso_pedestal.png',
   'assets/art/journey/iso_ruin_terrace.png',
-  'assets/art/journey/iso_ocean_cove.png',
-  'assets/art/journey/iso_forest_grove.png',
-  'assets/art/journey/iso_winter_glacier.png',
-  'assets/art/journey/iso_desert_mesa.png',
-];
+};
 
 String tipAssetPath(PathTip tip) => 'assets/art/tips/${tip.name}.webp';
 
@@ -231,29 +290,14 @@ final class GameAssetCache extends ChangeNotifier {
         if (index >= 0) BiomeKind.values[index % BiomeKind.values.length],
     };
     final paths = <String>{
+      journeyRiverPath,
       for (final biome in biomes) journeyTerrainPath(biome),
-      'assets/art/journey/prop_forest_rocks.webp',
       'assets/art/journey/iso_ruin_terrace.png',
       for (final biome in biomes)
-        ...switch (biome) {
-          BiomeKind.ocean => [
-            'assets/art/journey/prop_ocean_palm.webp',
-            'assets/art/journey/iso_ocean_cove.png',
-          ],
-          BiomeKind.forest => [
-            'assets/art/journey/prop_forest_trees.png',
-            'assets/art/journey/iso_forest_grove.png',
-          ],
-          BiomeKind.winter => [
-            'assets/art/journey/prop_winter_pine.webp',
-            'assets/art/journey/prop_winter_ice.webp',
-            'assets/art/journey/iso_winter_glacier.png',
-          ],
-          BiomeKind.desert => [
-            'assets/art/journey/prop_desert_cactus.webp',
-            'assets/art/journey/iso_desert_mesa.png',
-          ],
-        },
+        for (final scene in journeyScenes(biome)) ...[
+          scene.landmark,
+          scene.prop,
+        ],
     };
     return Future.wait(paths.map(_ensureLoaded));
   }

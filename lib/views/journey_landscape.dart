@@ -239,7 +239,7 @@ class _JourneyWorldPainter extends CustomPainter {
   final int highestUnlocked;
 
   static const int _slotsPerChapter = chapterSize + 2;
-  static const int _rowsPerScene = 9;
+  static const int _rowsPerScene = _slotsPerChapter ~/ journeySceneCount;
 
   double _scrollOffset() => scroll.hasClients ? scroll.offset : 0.0;
 
@@ -327,109 +327,79 @@ class _JourneyWorldPainter extends CustomPainter {
   ) {
     final firstSceneIndex = minSlot ~/ _rowsPerScene;
     final lastSceneIndex = maxSlot ~/ _rowsPerScene;
-    final overlap = extent * .85;
+    final overlap = extent * .65;
 
-    void drawSceneBand(int sceneIndex, Rect clipRect) {
-      final chapter = sceneIndex ~/ 3;
-      final scene = sceneIndex % 3;
-      final startSlot = sceneIndex * _rowsPerScene;
-      final endSlot = startSlot + _rowsPerScene - 1;
-      final topY = _slotBottomY(endSlot, size.height, offset) - extent;
-      final bottomY = _slotBottomY(startSlot, size.height, offset);
+    // Draw from the bottom up. Only the feathered join needs a layer, and
+    // its position is fixed in map coordinates even during a fast scroll.
+    for (var index = firstSceneIndex; index <= lastSceneIndex; index++) {
+      final bottom = _slotBottomY(index * _rowsPerScene, size.height, offset);
+      final top = bottom - extent * _rowsPerScene;
+      if (bottom + overlap < 0 || top - overlap > size.height) continue;
+      final chapter = index ~/ journeySceneCount;
+      final biome = biomeForChapter(chapter);
+      final ground = _biomeColors(biome).ground;
       final frame = Rect.fromLTRB(
         0,
-        topY - overlap,
+        top - overlap,
         size.width,
-        bottomY + overlap,
+        bottom + overlap,
       );
-      final sceneBiome = biomeForChapter(chapter);
-      final colors = _biomeColors(sceneBiome);
-
-      canvas.save();
-      canvas.clipRect(clipRect, doAntiAlias: false);
-      canvas.drawRect(clipRect, Paint()..color = colors.ground);
-      if (!highContrast) {
-        final image = GameAssetCache.instance.imageFor(
-          journeyTerrainPath(sceneBiome),
-        );
-        if (image != null) {
-          final cropBounds = Rect.fromLTWH(
-            0,
-            0,
-            image.width.toDouble(),
-            image.height.toDouble(),
-          );
-          final crop = applyBoxFit(
-            BoxFit.cover,
-            cropBounds.size,
-            frame.size,
-          ).source;
-          final alignment = Alignment(
-            const [-.35, .35, .0][(chapter + scene) % 3],
-            0,
-          );
-          canvas.drawImageRect(
-            image,
-            alignment.inscribe(crop, cropBounds),
-            frame,
-            Paint()..filterQuality = FilterQuality.medium,
-          );
-          canvas.drawRect(
-            clipRect,
-            Paint()
-              ..color = colors.ground.withValues(
-                alpha: palette.dark ? .24 : .08,
-              ),
-          );
-        }
+      final image = highContrast
+          ? null
+          : GameAssetCache.instance.imageFor(journeyTerrainPath(biome));
+      if (image == null) {
+        canvas.drawRect(frame, Paint()..color = ground);
+        continue;
       }
-      canvas.restore();
-    }
 
-    for (var s = firstSceneIndex; s <= lastSceneIndex; s++) {
-      final startSlot = s * _rowsPerScene;
-      final endSlot = startSlot + _rowsPerScene - 1;
-      final topY = _slotBottomY(endSlot, size.height, offset) - extent;
-      final bottomY = _slotBottomY(startSlot, size.height, offset);
-      if (bottomY + overlap < 0 || topY - overlap > size.height) continue;
-      drawSceneBand(
-        s,
-        Rect.fromLTRB(0, topY - overlap, size.width, bottomY + overlap),
-      );
-    }
-
-    if (highContrast) return;
-
-    // Smooth gradient blend across visible scene/chapter boundaries.
-    for (var s = firstSceneIndex; s < lastSceneIndex; s++) {
-      final boundarySlot = (s + 1) * _rowsPerScene;
-      final boundaryY = _slotBottomY(boundarySlot, size.height, offset);
-      final blendRect = Rect.fromLTRB(
+      // Keep both illustrated margins on tall phones. On wider layouts
+      // crop vertically. Inset the source to exclude neighbouring panels.
+      final panel = journeySceneIndex(chapter, index % journeySceneCount);
+      final width = image.width / journeySceneCount;
+      final bounds = Rect.fromLTWH(
+        panel * width,
         0,
-        boundaryY - overlap,
-        size.width,
-        boundaryY + overlap,
+        width,
+        image.height.toDouble(),
+      ).deflate(4);
+      final height = math.min(
+        bounds.height,
+        bounds.width * frame.height / frame.width,
       );
-      if (blendRect.bottom < 0 || blendRect.top > size.height) continue;
-      // Paint lower scene across the full blend strip, then fade upper scene in.
-      drawSceneBand(s, blendRect);
-      canvas.saveLayer(blendRect, Paint());
-      drawSceneBand(s + 1, blendRect);
+      final src = Alignment.center.inscribe(Size(bounds.width, height), bounds);
+      final texture = Paint()..filterQuality = FilterQuality.low;
+      final tint = Paint()
+        ..color = ground.withValues(alpha: palette.dark ? .25 : .055);
+
+      void drawPart(Rect clip) {
+        canvas.save();
+        canvas.clipRect(clip, doAntiAlias: false);
+        if (biome == BiomeKind.ocean && panel == 1) {
+          canvas.translate(size.width, 0);
+          canvas.scale(-1, 1);
+        }
+        canvas.drawImageRect(image, src, frame, texture);
+        canvas.drawRect(clip, tint);
+        canvas.restore();
+      }
+
+      if (index == 0 || bottom - overlap >= size.height) {
+        drawPart(frame);
+        continue;
+      }
+      final join = Rect.fromLTRB(0, bottom - overlap, size.width, frame.bottom);
+      drawPart(Rect.fromLTRB(0, frame.top, size.width, join.top));
+      canvas.saveLayer(join, Paint());
+      drawPart(join);
       canvas.drawRect(
-        blendRect,
+        join,
         Paint()
           ..blendMode = BlendMode.dstIn
           ..shader = const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Colors.white,
-              Colors.white,
-              Colors.transparent,
-              Colors.transparent,
-            ],
-            stops: [0, .12, .88, 1],
-          ).createShader(blendRect),
+            colors: [Colors.white, Colors.transparent],
+          ).createShader(join),
       );
       canvas.restore();
     }
@@ -469,7 +439,11 @@ class _JourneyWorldPainter extends CustomPainter {
             final t = i / steps;
             final x = t * size.width;
             final wave = math.sin(t * math.pi * 2.2 + phase) * 11.0;
-            final y = centerY - (halfH + extraHalfH) + wave;
+            final y =
+                centerY -
+                (halfH + extraHalfH) +
+                wave +
+                math.sin(t * 21 + phase) * 4;
             if (i == 0) {
               path.moveTo(x, y);
             } else {
@@ -480,75 +454,72 @@ class _JourneyWorldPainter extends CustomPainter {
             final t = i / steps;
             final x = t * size.width;
             final wave = math.sin(t * math.pi * 2.2 + phase) * 11.0;
-            final y = centerY + (halfH + extraHalfH) + wave;
+            final y =
+                centerY +
+                (halfH + extraHalfH) +
+                wave +
+                math.cos(t * 16 - phase) * 4;
             path.lineTo(x, y);
           }
           path.close();
           return path;
         }
 
-        // 1. Organic riverbank edge.
         canvas.drawPath(
-          riverBand(11),
-          Paint()..color = colors.bank.withValues(alpha: .78),
+          riverBand(5),
+          Paint()..color = colors.bank.withValues(alpha: .52),
         );
-        // 2. Deep water body with subtle vertical depth gradient.
         final waterPath = riverBand(0);
+        final water = GameAssetCache.instance.imageFor(journeyRiverPath);
+        final band = Rect.fromLTRB(0, topY - 16, size.width, bottomY + 16);
+        if (water == null) {
+          canvas.drawPath(
+            waterPath,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [colors.water, colors.waterLight, colors.water],
+              ).createShader(band),
+          );
+        } else {
+          final h = water.height / BiomeKind.values.length;
+          final strip = Rect.fromLTWH(
+            0,
+            biome.index * h,
+            water.width.toDouble(),
+            h,
+          ).deflate(6);
+          // The three glacial bridges expose different parts of the ice shelf.
+          final section = span.startSlot ~/ _rowsPerScene;
+          final source = biome == BiomeKind.winter
+              ? Alignment(
+                  section - 1.0,
+                  0,
+                ).inscribe(Size(strip.width * .62, strip.height), strip)
+              : strip;
+          canvas.save();
+          canvas.clipPath(waterPath);
+          canvas.drawImageRect(
+            water,
+            source,
+            band,
+            Paint()..filterQuality = FilterQuality.low,
+          );
+          if (palette.dark)
+            canvas.drawRect(
+              band,
+              Paint()..color = colors.water.withValues(alpha: .32),
+            );
+          canvas.restore();
+        }
         canvas.drawPath(
           waterPath,
           Paint()
-            ..shader =
-                LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [colors.water, colors.waterLight, colors.water],
-                ).createShader(
-                  Rect.fromLTRB(0, topY - 12, size.width, bottomY + 12),
-                ),
-        );
-        // 3. Soft current shimmer ribbon along mid-stream.
-        final currentPath = Path();
-        for (var i = 0; i <= 24; i++) {
-          final t = i / 24;
-          final x = t * size.width;
-          final y = centerY + math.sin(t * math.pi * 2.2 + phase) * 11.0;
-          if (i == 0) {
-            currentPath.moveTo(x, y);
-          } else {
-            currentPath.lineTo(x, y);
-          }
-        }
-        canvas.drawPath(
-          currentPath,
-          Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = halfH * .38
-            ..strokeCap = StrokeCap.round
-            ..color = colors.foam.withValues(alpha: .16),
+            ..strokeWidth = 2
+            ..color = colors.foam.withValues(alpha: .65),
         );
-
-        // 4. Subtle shoreline foam lines along top and bottom banks.
-        Path bankLine(double dy) {
-          final p = Path();
-          for (var i = 0; i <= 24; i++) {
-            final t = i / 24;
-            final x = t * size.width;
-            final y = centerY + dy + math.sin(t * math.pi * 2.2 + phase) * 11.0;
-            if (i == 0) {
-              p.moveTo(x, y);
-            } else {
-              p.lineTo(x, y);
-            }
-          }
-          return p;
-        }
-
-        final foamPaint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0
-          ..color = colors.foam.withValues(alpha: .35);
-        canvas.drawPath(bankLine(-halfH + 2), foamPaint);
-        canvas.drawPath(bankLine(halfH - 2), foamPaint);
       }
     }
   }
@@ -936,63 +907,52 @@ class _JourneyWorldPainter extends CustomPainter {
       final stopX = _routeX(globalSlot);
       final onRight = stopX <= .52;
       final sideX = onRight ? size.width * .80 : size.width * .20;
-      final altX = onRight ? size.width * .15 : size.width * .85;
       final centerY = _slotCenterY(globalSlot, size.height, offset);
+      final section = position ~/ _rowsPerScene;
+      final panel = journeySceneIndex(chapter, section);
+      final scenes = journeyScenes(biome);
+      final scene = scenes[panel];
 
-      // Large multi-level biome landmarks (unclipped across rows).
-      if (position == 5 || position == 17 || position == 22) {
-        final landmarkPath = journeyLandmarkPath(biome);
-        drawSprite(landmarkPath, Offset(sideX, centerY), 132);
+      // Move landmarks away from bridges and keep adjacent sections apart.
+      final landmarkSlot = switch (template) {
+        _ChapterTemplate.glacialBridge => const [4, 16, 20],
+        _ChapterTemplate.canyonPass => const [5, 16, 22],
+        _ChapterTemplate.ruinTerrace => const [5, 14, 23],
+        _ => const [5, 15, 22],
+      }[section];
+      if (position == landmarkSlot) {
+        final diameter = math.min(126.0, size.width * .34);
+        drawSprite(scene.landmark, Offset(sideX, centerY), diameter);
         continue;
       }
-
-      if (template == _ChapterTemplate.ruinTerrace &&
-          (position == 10 || position == 20)) {
+      if (template == _ChapterTemplate.ruinTerrace && position == 10) {
         drawSprite(
           'assets/art/journey/iso_ruin_terrace.png',
           Offset(sideX, centerY),
-          110,
+          90,
         );
         continue;
       }
 
-      // Avoid placing small props right next to a hero landmark row.
-      if (position == 4 ||
-          position == 6 ||
-          position == 16 ||
-          position == 18 ||
-          position == 21 ||
-          position == 23) {
-        continue;
-      }
-
-      final hash = (globalSlot * 37 + chapter * 13) % 5;
-      if (hash < 2) {
-        final propPath = switch (biome) {
-          BiomeKind.forest =>
-            hash == 0
-                ? 'assets/art/journey/prop_forest_trees.png'
-                : 'assets/art/journey/prop_forest_rocks.webp',
-          BiomeKind.winter =>
-            hash == 0
-                ? 'assets/art/journey/prop_winter_pine.webp'
-                : 'assets/art/journey/prop_winter_ice.webp',
-          BiomeKind.ocean =>
-            hash == 0
-                ? 'assets/art/journey/prop_ocean_palm.webp'
-                : 'assets/art/journey/prop_forest_rocks.webp',
-          BiomeKind.desert =>
-            hash == 0
-                ? 'assets/art/journey/prop_desert_cactus.webp'
-                : 'assets/art/journey/prop_forest_rocks.webp',
-        };
-        drawSprite(propPath, Offset(sideX, centerY), 54);
-        if (template == _ChapterTemplate.forestClearing &&
-            hash == 0 &&
-            (stopX - .5).abs() < .18) {
-          drawSprite(propPath, Offset(altX, centerY + 6), 44);
-        }
-      }
+      // Small clusters flank the route. Keep them out of the transition
+      // strips and never repeat the same prop above and below a landmark.
+      final distance = position - landmarkSlot;
+      if (distance.abs() != 3 || position % _rowsPerScene == 0) continue;
+      final companion = scenes[(panel + 1) % journeySceneCount].prop;
+      final alternate = companion == scene.prop
+          ? scenes[(panel + 2) % journeySceneCount].prop
+          : companion;
+      final prop = distance < 0 ? scene.prop : alternate;
+      final inset = biome == BiomeKind.ocean
+          ? .26
+          : distance < 0
+          ? .22
+          : .17;
+      drawSprite(
+        prop,
+        Offset(size.width * (onRight ? 1 - inset : inset), centerY),
+        distance < 0 ? 48 : 58,
+      );
     }
   }
 

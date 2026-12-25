@@ -866,6 +866,57 @@ void main() {
     billing.dispose();
   });
 
+  testWidgets('Journey terrain renders every section and rotates on return', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 756));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final key = GlobalKey();
+    final model = _model(PathwiseTheme.field);
+    final ads = AdService();
+    final billing = BillingService(persist: (_) async => true);
+    addTearDown(model.dispose);
+    addTearDown(ads.dispose);
+    addTearDown(billing.dispose);
+    final cache = GameAssetCache.instance;
+    await tester.runAsync(cache.preloadBiomes);
+    expect(cache.imageFor(journeyRiverPath), isNotNull);
+    await tester.pumpWidget(
+      _shell(key, model, ads, billing, const CampaignJourneyView()),
+    );
+    await tester.pumpAndSettle();
+    final list = tester.widget<ListView>(find.byType(ListView).first);
+    final scroll = list.controller!;
+    final landmarks = <String>{};
+    for (final biome in BiomeKind.values) {
+      final chapter = biome.index;
+      final atlas = cache.imageFor(journeyTerrainPath(biome))!;
+      expect(atlas.width * 2, atlas.height * journeySceneCount);
+      for (var section = 0; section < journeySceneCount; section++) {
+        final panel = journeySceneIndex(chapter, section);
+        expect(
+          journeySceneIndex(chapter + BiomeKind.values.length, section),
+          (panel + 1) % journeySceneCount,
+        );
+        final scene = journeyScenes(biome)[panel];
+        expect(landmarks.add(scene.landmark), isTrue);
+        expect(cache.imageFor(scene.landmark), isNotNull);
+        expect(cache.imageFor(scene.prop), isNotNull);
+        final center = (chapter * 27 + section * 9 + 4.5) * list.itemExtent!;
+        scroll.jumpTo(
+          (center - scroll.position.viewportDimension / 2).clamp(
+            0.0,
+            double.infinity,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await _snap(tester, key, 'terrain-${biome.name}-$section');
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final MapEntry(key: label, value: theme) in _themes.entries) {
     testWidgets('every screen renders cleanly on the $label theme', (
       tester,
