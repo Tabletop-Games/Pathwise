@@ -393,7 +393,6 @@ class _MainMenuViewState extends State<MainMenuView>
                       _CounterChip(
                         key: const ValueKey('streak-chip'),
                         art: streakPresentation.flameAsset,
-                        muted: streakPresentation.flameMuted,
                         palette: palette,
                         value: '${model.streak.count}',
                         label: recoveryDay == null
@@ -893,12 +892,10 @@ class _CounterChip extends StatelessWidget {
     required this.value,
     required this.label,
     required this.onTap,
-    this.muted = false,
     super.key,
   });
 
   final SemanticAsset art;
-  final bool muted;
   final BoardPalette palette;
   final String value, label;
   final VoidCallback onTap;
@@ -927,34 +924,10 @@ class _CounterChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (muted)
-                  ColorFiltered(
-                    colorFilter: const ColorFilter.matrix([
-                      .2126,
-                      .7152,
-                      .0722,
-                      0,
-                      0,
-                      .2126,
-                      .7152,
-                      .0722,
-                      0,
-                      0,
-                      .2126,
-                      .7152,
-                      .0722,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      1,
-                      0,
-                    ]),
-                    child: SemanticAssetImage(art, size: 20),
-                  )
-                else
-                  SemanticAssetImage(art, size: 20),
+                SemanticAssetImage(
+                  art,
+                  size: art == SemanticAsset.hint ? 20 : 25,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   value,
@@ -996,31 +969,7 @@ class _StreakRecoveryCard extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     child: Row(
       children: [
-        ColorFiltered(
-          colorFilter: const ColorFilter.matrix([
-            .2126,
-            .7152,
-            .0722,
-            0,
-            0,
-            .2126,
-            .7152,
-            .0722,
-            0,
-            0,
-            .2126,
-            .7152,
-            .0722,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-          ]),
-          child: const SemanticAssetImage(SemanticAsset.streakFlame, size: 44),
-        ),
+        const SemanticAssetImage(SemanticAsset.streakRekindling, size: 48),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

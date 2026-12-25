@@ -7,6 +7,8 @@ import '../../model/native_achievements.dart';
 /// finished bundled illustration.
 enum SemanticAsset {
   // Streaks and daily play.
+  streakEmbers('assets/art/ui/embers.webp'),
+  streakRekindling('assets/art/ui/rekindle.webp'),
   streakFlame('assets/art/ui/flame.webp'),
   freeze('assets/art/ui/freeze.webp'),
   dailyChallenge('assets/art/ui/daily.webp'),

@@ -141,7 +141,7 @@ class StreakView extends StatelessWidget {
                         children: [
                           const SemanticAssetImage(
                             SemanticAsset.freeze,
-                            size: 44,
+                            size: 50,
                           ),
                           const SizedBox(width: GameTokens.spaceSm),
                           Expanded(
@@ -264,33 +264,7 @@ class _Hero extends StatelessWidget {
       padding: const EdgeInsets.only(top: GameTokens.spaceSm),
       child: Column(
         children: [
-          ColorFiltered(
-            colorFilter: vm.flameMuted
-                ? const ColorFilter.matrix([
-                    .2126,
-                    .7152,
-                    .0722,
-                    0,
-                    0,
-                    .2126,
-                    .7152,
-                    .0722,
-                    0,
-                    0,
-                    .2126,
-                    .7152,
-                    .0722,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    0,
-                  ])
-                : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
-            child: SemanticAssetImage(flame, size: 84),
-          ),
+          SemanticAssetImage(flame, size: 100),
           const SizedBox(height: GameTokens.spaceXs),
           Semantics(
             label:

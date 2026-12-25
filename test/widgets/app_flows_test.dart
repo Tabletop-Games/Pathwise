@@ -988,7 +988,13 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('streak-chip')),
-          matching: find.byType(ColorFiltered),
+          matching: find.byWidgetPredicate((widget) {
+            if (widget is! Image) return false;
+            final provider = widget.image;
+            return provider is ResizeImage &&
+                provider.imageProvider ==
+                    AssetImage(SemanticAsset.streakRekindling.path);
+          }),
         ),
         findsOneWidget,
       );

@@ -73,14 +73,12 @@ class StreakViewModel {
     return StreakPresentationState.active;
   }
 
-  SemanticAsset get flameAsset =>
-      presentationState == StreakPresentationState.frozen
-      ? SemanticAsset.freeze
-      : SemanticAsset.streakFlame;
-
-  bool get flameMuted =>
-      presentationState == StreakPresentationState.recovering ||
-      presentationState == StreakPresentationState.lost;
+  SemanticAsset get flameAsset => switch (presentationState) {
+    StreakPresentationState.lost => SemanticAsset.streakEmbers,
+    StreakPresentationState.recovering => SemanticAsset.streakRekindling,
+    StreakPresentationState.active => SemanticAsset.streakFlame,
+    StreakPresentationState.frozen => SemanticAsset.freeze,
+  };
 
   /// The last seven days ending today, from the real streak history.
   List<StreakDay> get week {
