@@ -50,7 +50,8 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
   ScrollController? _scroll;
   int? _lastFocusedLevel;
   int? _prefetchedChapter;
-  double _extent = 72;
+  static const _baseExtent = 88.0;
+  double _extent = _baseExtent;
 
   // Keep subpixel precision in the scroll offset, including at large text sizes.
   static int _maxLevelForExtent(double extent) =>
@@ -173,7 +174,9 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                       builder: (context, constraints) {
                         final oldExtent = _extent;
                         final scaler = MediaQuery.textScalerOf(context);
-                        _extent = 72 + math.max(0.0, scaler.scale(16) - 16) * 3;
+                        _extent =
+                            _baseExtent +
+                            math.max(0.0, scaler.scale(16) - 16) * 3;
                         final refocus =
                             _lastFocusedLevel != null &&
                             _lastFocusedLevel != highest;

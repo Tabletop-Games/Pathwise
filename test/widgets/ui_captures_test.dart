@@ -869,7 +869,7 @@ void main() {
   testWidgets('Journey terrain renders every section and rotates on return', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 756));
+    await tester.binding.setSurfaceSize(const Size(390, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final key = GlobalKey();
     final model = _model(PathwiseTheme.field);
