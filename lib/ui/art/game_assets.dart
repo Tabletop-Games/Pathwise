@@ -165,29 +165,29 @@ AchievementGroup achievementGroupFor(AchievementMetric metric) =>
       AchievementMetric.crates => AchievementGroup.supplies,
     };
 
-/// Normalized visible vertical bounds `(top, bottom)` inside each 192x192 tip
-/// PNG (excluding transparent padding) so bottom-to-top discovery reveals map
+/// Normalized visible vertical bounds `(top, bottom)` inside each 200x200 tip
+/// WebP (excluding transparent padding) so bottom-to-top discovery reveals map
 /// directly to the visible collectible height.
 const tipVisibleVerticalBounds = <PathTip, (double, double)>{
-  PathTip.classic: (0.040, 0.960),
-  PathTip.bee: (0.010, 0.990),
-  PathTip.cat: (0.104, 0.896),
-  PathTip.crystal: (0.010, 0.990),
-  PathTip.dog: (0.135, 0.865),
-  PathTip.dragon: (0.042, 0.958),
+  PathTip.classic: (0.050, 0.945),
+  PathTip.bee: (0.015, 0.980),
+  PathTip.cat: (0.080, 0.920),
+  PathTip.crystal: (0.050, 0.950),
+  PathTip.dog: (0.070, 0.930),
+  PathTip.dragon: (0.015, 0.985),
   PathTip.flame: (0.010, 0.990),
-  PathTip.fox: (0.052, 0.948),
-  PathTip.frog: (0.047, 0.953),
-  PathTip.ghost: (0.010, 0.990),
-  PathTip.panda: (0.073, 0.927),
-  PathTip.penguin: (0.036, 0.964),
-  PathTip.phoenix: (0.010, 0.990),
-  PathTip.rabbit: (0.010, 0.990),
-  PathTip.robot: (0.057, 0.943),
-  PathTip.rocket: (0.010, 0.990),
-  PathTip.star: (0.010, 0.990),
-  PathTip.turtle: (0.010, 0.990),
-  PathTip.ufo: (0.083, 0.917),
+  PathTip.fox: (0.010, 0.990),
+  PathTip.frog: (0.090, 0.910),
+  PathTip.ghost: (0.045, 0.950),
+  PathTip.panda: (0.010, 0.980),
+  PathTip.penguin: (0.050, 0.950),
+  PathTip.phoenix: (0.010, 0.985),
+  PathTip.rabbit: (0.020, 0.975),
+  PathTip.robot: (0.010, 0.985),
+  PathTip.rocket: (0.030, 0.970),
+  PathTip.star: (0.035, 0.955),
+  PathTip.turtle: (0.060, 0.935),
+  PathTip.ufo: (0.090, 0.905),
 };
 
 /// Asynchronous decoded [ui.Image] cache for high-frequency [CustomPainter]s

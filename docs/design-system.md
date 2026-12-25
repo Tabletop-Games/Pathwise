@@ -6,7 +6,7 @@ The rules for how Pathwise looks and behaves live in the repository skill [`.age
 
 A polished, illustrated mobile puzzle game: a large board and a campaign path in front, quiet flat surfaces behind, and dimensional collectible and scenery artwork carrying the colour. Bricolage Grotesque is the only typeface. Every colour comes from the equipped theme.
 
-Achievements, Research and Boosts establish the illustration standard. Their existing badges and artwork are approved. Other objects use natural shading and material-specific edges. Path tips use more vivid colours and expressive silhouettes and must read clearly at the board tip’s actual size. Journey retains its illustrated environmental identity. Functional icons follow the equipped palette.
+The achievement collection sets the illustration standard. Apply warm upper-left light, material-specific edges and a readable silhouette across resources, upgrades and scenery. Coin packs share the compass rose, boosts share the lightning bolt, and the frozen streak encases the active flame. Path tips use more vivid colours and expressive silhouettes and must read clearly at the board tip’s actual size. Recalculate `tipVisibleVerticalBounds` from the first and last rows with at least half opacity when changing a tip. Journey keeps the terrain quiet behind its illustrated landmarks and numbered platforms. Functional icons follow the equipped palette.
 
 ## Where things are
 

@@ -112,11 +112,17 @@ void main() {
         final width = image.width;
         final height = image.height;
         var visiblePixels = 0;
+        int? firstRow;
+        var lastRow = 0;
         for (var y = 0; y < height; y++) {
           for (var x = 0; x < width; x++) {
             final border = x < 2 || x >= width - 2 || y < 2 || y >= height - 2;
             final alpha = data.getUint8((y * width + x) * 4 + 3);
-            if (alpha >= 128) visiblePixels++;
+            if (alpha >= 128) {
+              firstRow ??= y;
+              lastRow = y;
+              visiblePixels++;
+            }
             if (!border) continue;
             expect(
               alpha,
@@ -126,6 +132,22 @@ void main() {
           }
         }
         expect(visiblePixels, greaterThan(0), reason: file.path);
+        if (file.path.replaceAll('\\', '/').startsWith('assets/art/tips/')) {
+          final tip = PathTip.values.byName(
+            file.uri.pathSegments.last.split('.').first,
+          );
+          final (top, bottom) = tipVisibleVerticalBounds[tip]!;
+          expect(
+            top,
+            closeTo(firstRow! / height, 1 / height),
+            reason: tip.name,
+          );
+          expect(
+            bottom,
+            closeTo((lastRow + 1) / height, 1 / height),
+            reason: tip.name,
+          );
+        }
         image.dispose();
         codec.dispose();
       }

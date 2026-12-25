@@ -191,9 +191,6 @@ Future<void> _screens(
     tester.binding.setSurfaceSize(null);
     tester.platformDispatcher.clearTextScaleFactorTestValue();
   });
-  await tester.runAsync(
-    () => rootBundle.loadString('assets/data/fortune-prizes.json'),
-  );
   if (only == null || only.contains('journey')) {
     final cache = GameAssetCache.instance;
     await tester.runAsync(cache.preloadBiomes);
@@ -541,6 +538,9 @@ Future<void> _screens(
 
 void main() {
   setUpAll(() async {
+    // The wheel can open before the theme captures. Warm its cached future
+    // outside any one widget test's fake clock.
+    await rootBundle.loadString('assets/data/fortune-prizes.json');
     final font = File('assets/fonts/BricolageGrotesque.ttf');
     if (font.existsSync()) {
       final loader = FontLoader('Bricolage')
@@ -705,6 +705,15 @@ void main() {
       storage: MemoryStorage(),
       debugTools: true,
       snapshot: {
+        // Fund the research purchase shown in the artwork captures.
+        'ledger': [
+          {
+            'id': 'fixture',
+            'label': 'Fixture',
+            'amount': 95,
+            'at': '2026-11-23T00:00:00Z',
+          },
+        ],
         'progressionBoot': 7,
         'progression': {
           'inventory': {Boost.doubleTen.name: 1},
@@ -728,6 +737,10 @@ void main() {
     Future<void> mount(Widget view) async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(_shell(key, model, ads, billing, view));
+      if (view is FortuneView) {
+        await tester.runAsync(loadFortuneCatalog);
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
     }
 
