@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../logic/achievement_sync.dart';
-import '../logic/play_games.dart';
 import '../logic/social_sharing.dart';
 import '../model/app_model.dart';
 import '../model/economy.dart';
@@ -14,6 +13,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import 'leaderboards_view.dart';
 import 'store_view.dart';
 
 class PlayGamesView extends StatefulWidget {
@@ -272,6 +272,16 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              icon: const Icon(Icons.leaderboard_outlined),
+                              label: const Text('Leaderboards'),
+                              onPressed: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(builder: (_) => const LeaderboardsView()),
+                              ),
+                            ),
+                          ),
                           _Overview(
                             earned: earnedCount,
                             total: all.length,
@@ -710,24 +720,6 @@ class _SyncFooter extends StatelessWidget {
                       : () => run(() async {
                           await sync.refresh();
                           return '';
-                        }),
-                ),
-              for (final board in PlayGames.boards.entries)
-                GameButton(
-                  variant: GameButtonVariant.secondary,
-                  compact: true,
-                  expand: false,
-                  label: board.key,
-                  onPressed: busy
-                      ? null
-                      : () => run(() async {
-                          if (!await PlayGames.isSignedIn() &&
-                              !await PlayGames.signIn()) {
-                            return 'Sign in to Play Games to view this leaderboard.';
-                          }
-                          return await PlayGames.openLeaderboard(board.value)
-                              ? ''
-                              : 'Leaderboard unavailable.';
                         }),
                 ),
             ],

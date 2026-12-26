@@ -92,6 +92,10 @@ class AppModel extends ChangeNotifier
         }
       }
     }
+    if (snapshot['rankedDay'] == todayKey && snapshot['rankedTime'] is int) {
+      _rankedDay = todayKey;
+      _rankedTime = snapshot['rankedTime'] as int;
+    }
     streak.reconcile(todayKey);
     for (final entry in _map(snapshot['dailyCheckpoints']).entries) {
       final data = _map(entry.value);
@@ -2050,6 +2054,10 @@ class AppModel extends ChangeNotifier
   String get todayKey => dayKey(_today());
 
   int? recentStreakDay;
+  String? _rankedDay;
+  int _rankedTime = 0;
+  int get rankedDailyTime => _rankedDay == todayKey ? _rankedTime : 0;
+
   int? dailyRunMilliseconds;
   int? dailyRunHints;
   bool dailyImprovedBest = false;
@@ -2449,6 +2457,14 @@ class AppModel extends ChangeNotifier
       final improved = previous == null || time < previous.milliseconds;
       newBest = improved;
       if (id.mode == PlayMode.daily) {
+        // The regular best may include hints or Clear on an earlier stage.
+        if (id.value == todayKey && time > 0 && totalHints == 0 && !_usedClear &&
+            stages.length == dailyCheckpointCount - 1 &&
+            stages.every((stage) => stage.unassisted) &&
+            (rankedDailyTime <= 0 || time < rankedDailyTime)) {
+          _rankedDay = id.value as String;
+          _rankedTime = time;
+        }
         dailyRunMilliseconds = time;
         dailyRunHints = totalHints;
         dailyImprovedBest = previous != null && improved;
@@ -2929,6 +2945,8 @@ class AppModel extends ChangeNotifier
     'hintEvents': _hintEvents.toList(),
     'attack': attack?.toJson(),
     'attackMinutes': _attackMinutes,
+    'rankedDay': _rankedDay,
+    'rankedTime': _rankedTime,
     'dailyCheckpoints': {
       for (final entry in _dailyCheckpoints.entries)
         entry.key: {
