@@ -967,6 +967,14 @@ void main() {
 
   test('Journey repeats its 36 chapter compositions after 900 levels', () {
     expect(journeyCycleChapters * chapterSize, 900);
+    expect(JourneyPanel.values, hasLength(9));
+    for (var column = 0; column < journeySceneCount; column++) {
+      final treatments = JourneyPanel.values
+          .where((p) => p.column == column)
+          .map((p) => (p.mirrored, p.zoom, p.focusY))
+          .toSet();
+      expect(treatments, hasLength(3));
+    }
     for (final biome in BiomeKind.values) {
       final layouts = <String>{};
       final trails = <JourneyTrail>{};

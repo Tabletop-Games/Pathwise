@@ -142,7 +142,8 @@ String journeyLandmarkPath(int level) {
 }
 
 // Nine visits per biome, four biomes and 25 levels per chapter.
-const journeyVariants = 9;
+const journeyViewsPerBackground = 3;
+const journeyVariants = journeySceneCount * journeyViewsPerBackground;
 final journeyCycleChapters = journeyVariants * BiomeKind.values.length;
 
 enum JourneyTrail {
@@ -167,9 +168,6 @@ enum JourneyPanel {
   bWest(1, mirrored: true),
   cWest(2, mirrored: true),
   aTop(0, zoom: 1.15, focusY: -1),
-  bTop(1, zoom: 1.12, focusY: -1),
-  cTop(2, zoom: 1.14, focusY: -1),
-  aFoot(0, mirrored: true, zoom: 1.12, focusY: 1),
   bFoot(1, mirrored: true, zoom: 1.15, focusY: 1),
   cFoot(2, mirrored: true, zoom: 1.12, focusY: 1);
 
@@ -203,23 +201,23 @@ const _layouts = <BiomeKind, List<JourneyLayout>>{
   BiomeKind.ocean: [
     JourneyLayout(.shorelineCove, .a, .bWest, .c),
     JourneyLayout(.lowFord, .b, .cWest, .aWest),
-    JourneyLayout(.steppedRidge, .c, .aFoot, .b),
-    JourneyLayout(.highTraverse, .aWest, .cTop, .bFoot),
+    JourneyLayout(.steppedRidge, .c, .aTop, .b),
+    JourneyLayout(.highTraverse, .aWest, .cFoot, .bFoot),
     JourneyLayout(.forestClearing, .bFoot, .a, .cWest),
     JourneyLayout(.canyonPass, .cWest, .b, .a),
-    JourneyLayout(.twinFalls, .aTop, .bTop, .cFoot),
+    JourneyLayout(.twinFalls, .aTop, .bFoot, .cFoot),
     JourneyLayout(.ruinTerrace, .bWest, .c, .aTop),
-    JourneyLayout(.glacialBridge, .cTop, .aWest, .bTop),
+    JourneyLayout(.glacialBridge, .cFoot, .aWest, .bWest),
   ],
   // Fern glade, tree roots, mill stream. Frame the stream beside crossings.
   BiomeKind.forest: [
     JourneyLayout(.ruinTerrace, .a, .b, .c),
     JourneyLayout(.forestClearing, .b, .c, .aTop),
     JourneyLayout(.twinFalls, .c, .aWest, .bFoot),
-    JourneyLayout(.steppedRidge, .bTop, .a, .cWest),
+    JourneyLayout(.steppedRidge, .bFoot, .a, .cWest),
     JourneyLayout(.lowFord, .cWest, .bFoot, .a),
-    JourneyLayout(.highTraverse, .aFoot, .cTop, .b),
-    JourneyLayout(.glacialBridge, .cFoot, .aFoot, .bWest),
+    JourneyLayout(.highTraverse, .aTop, .cWest, .b),
+    JourneyLayout(.glacialBridge, .cFoot, .aTop, .bWest),
     JourneyLayout(.shorelineCove, .aWest, .bWest, .cFoot),
     JourneyLayout(.canyonPass, .bWest, .cFoot, .aWest),
   ],
@@ -227,23 +225,23 @@ const _layouts = <BiomeKind, List<JourneyLayout>>{
   BiomeKind.winter: [
     JourneyLayout(.glacialBridge, .a, .b, .c),
     JourneyLayout(.steppedRidge, .cWest, .aTop, .bWest),
-    JourneyLayout(.highTraverse, .b, .cTop, .aFoot),
-    JourneyLayout(.forestClearing, .aWest, .c, .bTop),
+    JourneyLayout(.highTraverse, .b, .cFoot, .aTop),
+    JourneyLayout(.forestClearing, .aWest, .c, .bFoot),
     JourneyLayout(.twinFalls, .bFoot, .a, .cWest),
     JourneyLayout(.ruinTerrace, .c, .bWest, .a),
     JourneyLayout(.lowFord, .aTop, .bFoot, .cFoot),
-    JourneyLayout(.canyonPass, .cTop, .aWest, .b),
+    JourneyLayout(.canyonPass, .cFoot, .aWest, .b),
     JourneyLayout(.shorelineCove, .bWest, .cWest, .aWest),
   ],
   // Cactus ledges, fallen columns, oasis. Place the upper pool near stone spans.
   BiomeKind.desert: [
     JourneyLayout(.canyonPass, .a, .b, .c),
     JourneyLayout(.ruinTerrace, .b, .c, .aWest),
-    JourneyLayout(.shorelineCove, .c, .aFoot, .b),
-    JourneyLayout(.twinFalls, .bWest, .a, .cTop),
+    JourneyLayout(.shorelineCove, .c, .aTop, .b),
+    JourneyLayout(.twinFalls, .bWest, .a, .cFoot),
     JourneyLayout(.steppedRidge, .aTop, .cWest, .bFoot),
-    JourneyLayout(.glacialBridge, .cFoot, .bTop, .a),
-    JourneyLayout(.forestClearing, .bTop, .cFoot, .aTop),
+    JourneyLayout(.glacialBridge, .cFoot, .bWest, .a),
+    JourneyLayout(.forestClearing, .bFoot, .cFoot, .aTop),
     JourneyLayout(.lowFord, .cWest, .aWest, .bWest),
     JourneyLayout(.highTraverse, .aWest, .bFoot, .cWest),
   ],

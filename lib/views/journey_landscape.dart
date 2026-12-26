@@ -1047,7 +1047,8 @@ class _JourneyWorldPainter extends CustomPainter {
         JourneyTrail.canyonPass => const [5, 16, 22],
         JourneyTrail.ruinTerrace => const [5, 14, 23],
         JourneyTrail.lowFord => const [3, 12, 21],
-        JourneyTrail.highTraverse => const [6, 12, 21],
+        // The reflected mill stream is on the right at the upper bend.
+        JourneyTrail.highTraverse => const [6, 14, 21],
         JourneyTrail.twinFalls => const [7, 12, 21],
         _ => const [5, 15, 22],
       }[section];
