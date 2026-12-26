@@ -881,7 +881,7 @@ class _CompletionState extends State<_Completion> {
         children: [
           if (!largeText)
             SemanticAssetImage.path(
-              journeyLandmarkPath(biomeForChapter(chapterFor(id.level))),
+              journeyLandmarkPath(id.level),
               size: MediaQuery.sizeOf(context).height < 600
                   ? 32
                   : MediaQuery.sizeOf(context).height < 680

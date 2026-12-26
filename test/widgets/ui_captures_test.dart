@@ -1001,6 +1001,8 @@ void main() {
         );
         final scene = journeyScenes(biome)[panel];
         expect(landmarks.add(scene.landmark), isTrue);
+        if (biome == BiomeKind.ocean)
+          expect(journeyLandmarkPath(section * 9 + 4), scene.landmark);
         expect(cache.imageFor(scene.landmark), isNotNull);
         expect(cache.imageFor(scene.prop), isNotNull);
         final center = (chapter * 27 + section * 9 + 4.5) * list.itemExtent!;
@@ -1016,6 +1018,14 @@ void main() {
         await _snap(tester, key, 'terrain-${biome.name}-$section');
       }
     }
+    // Chapter 49 bends toward the opposite shore from chapter 1.
+    scroll.jumpTo(
+      (48 * 27 + 5.5) * list.itemExtent! -
+          scroll.position.viewportDimension / 2,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1205'), findsOneWidget);
+    await _snap(tester, key, 'coast-chapter-49');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

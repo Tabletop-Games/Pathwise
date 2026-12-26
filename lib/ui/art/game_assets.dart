@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../logic/mechanic_tutorials.dart';
+import '../../model/journey.dart' show chapterFor, chapterSize;
 import '../../model/native_achievements.dart';
 import '../../model/path_tips.dart';
 import '../../model/progression.dart';
@@ -70,6 +71,8 @@ const journeyTimberPath = 'assets/art/journey/bridge_wood.webp';
 const journeyStonePath = 'assets/art/journey/bridge_stone.webp';
 const journeyRiverPath = 'assets/art/journey/river_terrain.webp';
 const journeySceneCount = 3;
+const journeyPalmPath = 'assets/art/journey/prop_ocean_palm.webp';
+const journeyShellsPath = 'assets/art/journey/prop_ocean_shells.webp';
 
 typedef JourneyScene = ({String landmark, String prop});
 
@@ -77,15 +80,12 @@ List<JourneyScene> journeyScenes(BiomeKind biome) => switch (biome) {
   BiomeKind.ocean => const [
     (
       landmark: 'assets/art/journey/iso_ocean_cove.png',
-      prop: 'assets/art/journey/prop_ocean_shells.webp',
+      prop: journeyShellsPath,
     ),
-    (
-      landmark: 'assets/art/journey/iso_ocean_boat.webp',
-      prop: 'assets/art/journey/prop_ocean_palm.webp',
-    ),
+    (landmark: 'assets/art/journey/iso_ocean_boat.webp', prop: journeyPalmPath),
     (
       landmark: 'assets/art/journey/iso_ocean_beacon.webp',
-      prop: 'assets/art/journey/prop_ocean_shells.webp',
+      prop: journeyShellsPath,
     ),
   ],
   BiomeKind.forest => const [
@@ -132,8 +132,14 @@ List<JourneyScene> journeyScenes(BiomeKind biome) => switch (biome) {
   ],
 };
 
-String journeyLandmarkPath(BiomeKind biome) =>
-    journeyScenes(biome).first.landmark;
+String journeyLandmarkPath(int level) {
+  final chapter = chapterFor(level);
+  final biome = biomeForChapter(chapter);
+  if (biome != BiomeKind.ocean) return journeyScenes(biome).first.landmark;
+  final slot = level - chapter * chapterSize;
+  final section = slot ~/ ((chapterSize + 2) ~/ journeySceneCount);
+  return journeyScenes(biome)[journeySceneIndex(chapter, section)].landmark;
+}
 
 /// Rotate the panels on successive visits to the same biome.
 int journeySceneIndex(int chapter, int section) =>
@@ -308,7 +314,7 @@ final class GameAssetCache extends ChangeNotifier {
       'assets/art/journey/iso_ruin_terrace.png',
       for (final biome in biomes)
         for (final scene in journeyScenes(biome)) ...[
-          scene.landmark,
+          if (biome != BiomeKind.ocean) scene.landmark,
           scene.prop,
         ],
     };

@@ -409,8 +409,10 @@ class _JourneyWorldPainter extends CustomPainter {
       drawPart(Rect.fromLTRB(0, frame.top, size.width, join.top));
       canvas.saveLayer(join, Paint());
       drawPart(join);
+      // Extend the mask past fractional edge pixels so no strip of the
+      // unmasked upper panel survives at the bottom of the blend.
       canvas.drawRect(
-        join,
+        join.inflate(1),
         Paint()
           ..blendMode = BlendMode.dstIn
           ..shader = const LinearGradient(
@@ -971,6 +973,29 @@ class _JourneyWorldPainter extends CustomPainter {
         _ChapterTemplate.ruinTerrace => const [5, 14, 23],
         _ => const [5, 15, 22],
       }[section];
+      // The coastal illustrations include their own waterline. Keep them
+      // on results, and let the painted beach supply the surf and tide pools.
+      if (biome == BiomeKind.ocean) {
+        if (position != landmarkSlot) continue;
+        // Panel 0 has surf on the left, panel 2 on the right. Panel 1
+        // has dry sand on both sides through the middle of the scene.
+        final inlandRight = switch (panel) {
+          0 => true,
+          2 => false,
+          _ => onRight,
+        };
+        if (inlandRight != onRight) continue;
+        final x = size.width * (onRight ? .76 : .24);
+        final palm = panel != 1;
+        final diameter = math.min(palm ? 84.0 : 52.0, size.width * .21);
+        if ((stopX * size.width - x).abs() < diameter / 2 + 44) continue;
+        drawSprite(
+          palm ? journeyPalmPath : journeyShellsPath,
+          Offset(x, centerY),
+          diameter,
+        );
+        continue;
+      }
       if (position == landmarkSlot) {
         final diameter = math.min(126.0, size.width * .34);
         drawSprite(scene.landmark, Offset(sideX, centerY), diameter);
@@ -994,11 +1019,7 @@ class _JourneyWorldPainter extends CustomPainter {
           ? scenes[(panel + 2) % journeySceneCount].prop
           : companion;
       final prop = distance < 0 ? scene.prop : alternate;
-      final inset = biome == BiomeKind.ocean
-          ? .26
-          : distance < 0
-          ? .22
-          : .17;
+      final inset = distance < 0 ? .22 : .17;
       drawSprite(
         prop,
         Offset(size.width * (onRight ? 1 - inset : inset), centerY),
