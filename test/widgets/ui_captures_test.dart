@@ -26,6 +26,7 @@ import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_art.dart';
 import 'package:pathwise/ui/game_components.dart';
+import 'package:pathwise/ui/game_ui.dart' show AtmosphericBackdrop;
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/economy_navigation.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
@@ -550,6 +551,10 @@ Future<void> _screens(
     await shot('settings-cloud-entry');
     await tester.tap(find.byKey(const ValueKey('cloud-save-entry')));
     await shot('cloud-save');
+    expect(
+      tester.getRect(find.byType(AtmosphericBackdrop)).bottom,
+      size.height,
+    );
     final stopSync = find.text('Stop cloud sync on this device');
     await tester.ensureVisible(stopSync);
     await tester.tap(stopSync);
@@ -558,6 +563,13 @@ Future<void> _screens(
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(cloud.signedIn, isTrue);
+    await cloud.signOut();
+    await shot('cloud-save-signed-out');
+    expect(find.text('Sign in to back up progress'), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(AtmosphericBackdrop)).bottom,
+      size.height,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     cloud.dispose();
     model.dispose();

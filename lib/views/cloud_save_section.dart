@@ -49,11 +49,13 @@ Future<void> openCloudSave(BuildContext context) =>
             leading: pageBackButton(context),
             title: const Text('Cloud save'),
           ),
-          body: const AtmosphericBackdrop(
-            child: SafeArea(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(GameTokens.spaceMd),
-                child: CloudSaveSection(),
+          body: const SizedBox.expand(
+            child: AtmosphericBackdrop(
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(GameTokens.spaceMd),
+                  child: CloudSaveSection(),
+                ),
               ),
             ),
           ),
