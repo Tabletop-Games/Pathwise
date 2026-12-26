@@ -1,26 +1,6 @@
 part of 'campaign_journey_view.dart';
 
-enum _ChapterTemplate {
-  shorelineCove,
-  forestClearing,
-  steppedRidge,
-  canyonPass,
-  glacialBridge,
-  ruinTerrace,
-}
-
-_ChapterTemplate _templateForChapter(int chapter) {
-  chapter %= journeyCycleChapters;
-  const templates = _ChapterTemplate.values;
-  final raw = (chapter * 5 + (chapter ~/ 3)) % templates.length;
-  if (chapter > 0) {
-    final prev = ((chapter - 1) * 5 + ((chapter - 1) ~/ 3)) % templates.length;
-    if (raw == prev) {
-      return templates[(raw + 1) % templates.length];
-    }
-  }
-  return templates[raw];
-}
+JourneyTrail _templateForChapter(int chapter) => journeyLayout(chapter).trail;
 
 /// Deterministic, terrain-driven isometric route geometry. Every chapter starts
 /// and ends at x = 0.50 so adjacent chapters connect without seams.
@@ -48,7 +28,7 @@ double _bendX(int globalSlot) {
 
   final template = _templateForChapter(chapter);
   return switch (template) {
-    _ChapterTemplate.shorelineCove => const <double>[
+    JourneyTrail.shorelineCove => const <double>[
       .50,
       .38,
       .28,
@@ -76,7 +56,7 @@ double _bendX(int globalSlot) {
       .44,
       .50,
     ][slot],
-    _ChapterTemplate.forestClearing => const <double>[
+    JourneyTrail.forestClearing => const <double>[
       .50,
       .60,
       .70,
@@ -104,7 +84,7 @@ double _bendX(int globalSlot) {
       .58,
       .50,
     ][slot],
-    _ChapterTemplate.steppedRidge => const <double>[
+    JourneyTrail.steppedRidge => const <double>[
       .50,
       .36,
       .24,
@@ -132,7 +112,7 @@ double _bendX(int globalSlot) {
       .44,
       .50,
     ][slot],
-    _ChapterTemplate.canyonPass => const <double>[
+    JourneyTrail.canyonPass => const <double>[
       .50,
       .64,
       .74,
@@ -160,7 +140,7 @@ double _bendX(int globalSlot) {
       .50,
       .50,
     ][slot],
-    _ChapterTemplate.glacialBridge => const <double>[
+    JourneyTrail.glacialBridge => const <double>[
       .50,
       .50,
       .38,
@@ -188,7 +168,7 @@ double _bendX(int globalSlot) {
       .50,
       .50,
     ][slot],
-    _ChapterTemplate.ruinTerrace => const <double>[
+    JourneyTrail.ruinTerrace => const <double>[
       .50,
       .34,
       .26,
@@ -216,29 +196,118 @@ double _bendX(int globalSlot) {
       .50,
       .50,
     ][slot],
+    JourneyTrail.lowFord => const <double>[
+      .50,
+      .40,
+      .34,
+      .37,
+      .48,
+      .61,
+      .68,
+      .68,
+      .60,
+      .47,
+      .36,
+      .30,
+      .29,
+      .35,
+      .45,
+      .57,
+      .66,
+      .71,
+      .70,
+      .62,
+      .50,
+      .39,
+      .32,
+      .33,
+      .40,
+      .50,
+    ][slot],
+    JourneyTrail.highTraverse => const <double>[
+      .50,
+      .60,
+      .65,
+      .61,
+      .51,
+      .40,
+      .31,
+      .29,
+      .35,
+      .48,
+      .59,
+      .68,
+      .69,
+      .60,
+      .47,
+      .36,
+      .32,
+      .32,
+      .42,
+      .55,
+      .65,
+      .71,
+      .68,
+      .58,
+      .48,
+      .50,
+    ][slot],
+    JourneyTrail.twinFalls => const <double>[
+      .50,
+      .43,
+      .37,
+      .37,
+      .46,
+      .58,
+      .69,
+      .72,
+      .64,
+      .51,
+      .40,
+      .31,
+      .28,
+      .33,
+      .44,
+      .56,
+      .65,
+      .65,
+      .56,
+      .44,
+      .34,
+      .30,
+      .35,
+      .45,
+      .54,
+      .50,
+    ][slot],
   };
 }
 
 typedef _CrossingSpan = ({int startSlot, int endSlot, bool wood});
 
-List<_CrossingSpan> _crossingSpans(_ChapterTemplate template) =>
-    switch (template) {
-      _ChapterTemplate.shorelineCove => const [
-        (startSlot: 11, endSlot: 12, wood: true),
-      ],
-      _ChapterTemplate.forestClearing => const [
-        (startSlot: 11, endSlot: 12, wood: true),
-      ],
-      _ChapterTemplate.glacialBridge => const [
-        (startSlot: 6, endSlot: 7, wood: false),
-        (startSlot: 12, endSlot: 13, wood: false),
-        (startSlot: 23, endSlot: 24, wood: false),
-      ],
-      _ChapterTemplate.canyonPass => const [
-        (startSlot: 13, endSlot: 14, wood: false),
-      ],
-      _ => const [],
-    };
+List<_CrossingSpan> _crossingSpans(JourneyTrail template) => switch (template) {
+  JourneyTrail.shorelineCove => const [
+    (startSlot: 11, endSlot: 12, wood: true),
+  ],
+  JourneyTrail.forestClearing => const [
+    (startSlot: 11, endSlot: 12, wood: true),
+  ],
+  JourneyTrail.glacialBridge => const [
+    (startSlot: 6, endSlot: 7, wood: false),
+    (startSlot: 12, endSlot: 13, wood: false),
+    (startSlot: 23, endSlot: 24, wood: false),
+  ],
+  JourneyTrail.canyonPass => const [(startSlot: 13, endSlot: 14, wood: false)],
+  JourneyTrail.lowFord => const [(startSlot: 6, endSlot: 7, wood: true)],
+  JourneyTrail.highTraverse => const [
+    (startSlot: 16, endSlot: 17, wood: false),
+  ],
+  JourneyTrail.twinFalls => const [
+    (startSlot: 2, endSlot: 3, wood: false),
+    (startSlot: 16, endSlot: 17, wood: true),
+  ],
+  _ => const [],
+};
 
 class _JourneyWorldPainter extends CustomPainter {
   _JourneyWorldPainter({
@@ -376,7 +445,7 @@ class _JourneyWorldPainter extends CustomPainter {
       final panel = journeyPanel(chapter, index % journeySceneCount);
       final width = image.width / journeySceneCount;
       final bounds = Rect.fromLTWH(
-        panel.index * width,
+        panel.column * width,
         0,
         width,
         image.height.toDouble(),
@@ -968,15 +1037,18 @@ class _JourneyWorldPainter extends CustomPainter {
       final centerY = _slotCenterY(globalSlot, size.height, offset);
       final section = position ~/ _rowsPerScene;
       final view = journeyPanel(chapter, section);
-      final panel = view.index;
+      final panel = view.column;
       final scenes = journeyScenes(biome);
       final scene = scenes[panel];
 
       // Move landmarks away from bridges and keep adjacent sections apart.
       final landmarkSlot = switch (template) {
-        _ChapterTemplate.glacialBridge => const [4, 16, 20],
-        _ChapterTemplate.canyonPass => const [5, 16, 22],
-        _ChapterTemplate.ruinTerrace => const [5, 14, 23],
+        JourneyTrail.glacialBridge => const [4, 16, 20],
+        JourneyTrail.canyonPass => const [5, 16, 22],
+        JourneyTrail.ruinTerrace => const [5, 14, 23],
+        JourneyTrail.lowFord => const [3, 12, 21],
+        JourneyTrail.highTraverse => const [6, 12, 21],
+        JourneyTrail.twinFalls => const [7, 12, 21],
         _ => const [5, 15, 22],
       }[section];
       // The coastal illustrations include their own waterline. Keep them
@@ -1007,7 +1079,9 @@ class _JourneyWorldPainter extends CustomPainter {
         drawSprite(scene.landmark, Offset(sideX, centerY), diameter);
         continue;
       }
-      if (template == _ChapterTemplate.ruinTerrace && position == 10) {
+      if (biome != BiomeKind.winter &&
+          template == JourneyTrail.ruinTerrace &&
+          position == 10) {
         drawSprite(
           'assets/art/journey/iso_ruin_terrace.png',
           Offset(sideX, centerY),

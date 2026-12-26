@@ -138,33 +138,124 @@ String journeyLandmarkPath(int level) {
   if (biome != BiomeKind.ocean) return journeyScenes(biome).first.landmark;
   final slot = level - chapter * chapterSize;
   final section = slot ~/ ((chapterSize + 2) ~/ journeySceneCount);
-  return journeyScenes(biome)[journeyPanel(chapter, section).index].landmark;
+  return journeyScenes(biome)[journeyPanel(chapter, section).column].landmark;
 }
 
 // Nine visits per biome, four biomes and 25 levels per chapter.
 const journeyVariants = 9;
 final journeyCycleChapters = journeyVariants * BiomeKind.values.length;
 
-typedef JourneyPanel = ({int index, bool mirrored, double zoom, double focusY});
-
-/// Read bottom to top. Use each painting once per chapter and give each
-/// section three distinct views of it over a full cycle.
-JourneyPanel journeyPanel(int chapter, int section) {
-  final visit = chapter ~/ BiomeKind.values.length % journeyVariants;
-  final rotation = visit % journeySceneCount;
-  final reverse = visit >= 3 && visit < 6;
-  final index = (rotation + (reverse ? -section : section)) % journeySceneCount;
-  final close = visit >= 6;
-  final ocean = biomeForChapter(chapter) == BiomeKind.ocean;
-  // The tide-pool panel is normally reflected to face the opening beach.
-  final mirror = reverse || (close && section == 1);
-  return (
-    index: index,
-    mirrored: mirror != (ocean && index == 1),
-    zoom: close ? 1.16 : 1.0,
-    focusY: close ? const [-.8, .6, -.35][index] : 0.0,
-  );
+enum JourneyTrail {
+  shorelineCove,
+  forestClearing,
+  steppedRidge,
+  canyonPass,
+  glacialBridge,
+  ruinTerrace,
+  lowFord,
+  highTraverse,
+  twinFalls,
 }
+
+/// The three columns of each atlas, with framing anchored to the painted
+/// details. Reflections affect the terrain only, never labels or buildings.
+enum JourneyPanel {
+  a(0),
+  b(1),
+  c(2),
+  aWest(0, mirrored: true),
+  bWest(1, mirrored: true),
+  cWest(2, mirrored: true),
+  aTop(0, zoom: 1.15, focusY: -1),
+  bTop(1, zoom: 1.12, focusY: -1),
+  cTop(2, zoom: 1.14, focusY: -1),
+  aFoot(0, mirrored: true, zoom: 1.12, focusY: 1),
+  bFoot(1, mirrored: true, zoom: 1.15, focusY: 1),
+  cFoot(2, mirrored: true, zoom: 1.12, focusY: 1);
+
+  const JourneyPanel(
+    this.column, {
+    this.mirrored = false,
+    this.zoom = 1,
+    this.focusY = 0,
+  });
+  final int column;
+  final bool mirrored;
+  final double zoom;
+  final double focusY;
+}
+
+class JourneyLayout {
+  const JourneyLayout(this.trail, this.base, this.middle, this.summit);
+  final JourneyTrail trail;
+  final JourneyPanel base, middle, summit;
+  JourneyPanel panel(int section) => switch (section) {
+    0 => base,
+    1 => middle,
+    2 => summit,
+    _ => throw RangeError.index(section, [base, middle, summit]),
+  };
+}
+
+/// Each row follows the trail from its entrance to the chapter treasure.
+const _layouts = <BiomeKind, List<JourneyLayout>>{
+  // Beach, tide pools, dunes. Keep broad surf on the outside of bends.
+  BiomeKind.ocean: [
+    JourneyLayout(.shorelineCove, .a, .bWest, .c),
+    JourneyLayout(.lowFord, .b, .cWest, .aWest),
+    JourneyLayout(.steppedRidge, .c, .aFoot, .b),
+    JourneyLayout(.highTraverse, .aWest, .cTop, .bFoot),
+    JourneyLayout(.forestClearing, .bFoot, .a, .cWest),
+    JourneyLayout(.canyonPass, .cWest, .b, .a),
+    JourneyLayout(.twinFalls, .aTop, .bTop, .cFoot),
+    JourneyLayout(.ruinTerrace, .bWest, .c, .aTop),
+    JourneyLayout(.glacialBridge, .cTop, .aWest, .bTop),
+  ],
+  // Fern glade, tree roots, mill stream. Frame the stream beside crossings.
+  BiomeKind.forest: [
+    JourneyLayout(.ruinTerrace, .a, .b, .c),
+    JourneyLayout(.forestClearing, .b, .c, .aTop),
+    JourneyLayout(.twinFalls, .c, .aWest, .bFoot),
+    JourneyLayout(.steppedRidge, .bTop, .a, .cWest),
+    JourneyLayout(.lowFord, .cWest, .bFoot, .a),
+    JourneyLayout(.highTraverse, .aFoot, .cTop, .b),
+    JourneyLayout(.glacialBridge, .cFoot, .aFoot, .bWest),
+    JourneyLayout(.shorelineCove, .aWest, .bWest, .cFoot),
+    JourneyLayout(.canyonPass, .bWest, .cFoot, .aWest),
+  ],
+  // Pines, frozen pools, crystal banks. Alternate open snow and ice crossings.
+  BiomeKind.winter: [
+    JourneyLayout(.glacialBridge, .a, .b, .c),
+    JourneyLayout(.steppedRidge, .cWest, .aTop, .bWest),
+    JourneyLayout(.highTraverse, .b, .cTop, .aFoot),
+    JourneyLayout(.forestClearing, .aWest, .c, .bTop),
+    JourneyLayout(.twinFalls, .bFoot, .a, .cWest),
+    JourneyLayout(.ruinTerrace, .c, .bWest, .a),
+    JourneyLayout(.lowFord, .aTop, .bFoot, .cFoot),
+    JourneyLayout(.canyonPass, .cTop, .aWest, .b),
+    JourneyLayout(.shorelineCove, .bWest, .cWest, .aWest),
+  ],
+  // Cactus ledges, fallen columns, oasis. Place the upper pool near stone spans.
+  BiomeKind.desert: [
+    JourneyLayout(.canyonPass, .a, .b, .c),
+    JourneyLayout(.ruinTerrace, .b, .c, .aWest),
+    JourneyLayout(.shorelineCove, .c, .aFoot, .b),
+    JourneyLayout(.twinFalls, .bWest, .a, .cTop),
+    JourneyLayout(.steppedRidge, .aTop, .cWest, .bFoot),
+    JourneyLayout(.glacialBridge, .cFoot, .bTop, .a),
+    JourneyLayout(.forestClearing, .bTop, .cFoot, .aTop),
+    JourneyLayout(.lowFord, .cWest, .aWest, .bWest),
+    JourneyLayout(.highTraverse, .aWest, .bFoot, .cWest),
+  ],
+};
+
+JourneyLayout journeyLayout(int chapter) {
+  final visit = chapter ~/ BiomeKind.values.length;
+  return _layouts[biomeForChapter(chapter)]![visit % journeyVariants];
+}
+
+JourneyPanel journeyPanel(int chapter, int section) =>
+    journeyLayout(chapter).panel(section);
 
 String journeyTerrainPath(BiomeKind biome) => switch (biome) {
   BiomeKind.ocean => 'assets/art/journey/ocean_terrain.webp',

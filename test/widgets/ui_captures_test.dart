@@ -969,6 +969,7 @@ void main() {
     expect(journeyCycleChapters * chapterSize, 900);
     for (final biome in BiomeKind.values) {
       final layouts = <String>{};
+      final trails = <JourneyTrail>{};
       final views = List.generate(journeySceneCount, (_) => <JourneyPanel>{});
       for (var visit = 0; visit < journeyVariants; visit++) {
         final chapter = biome.index + visit * BiomeKind.values.length;
@@ -976,8 +977,13 @@ void main() {
           journeySceneCount,
           (i) => journeyPanel(chapter, i),
         );
-        expect(panels.map((p) => p.index), unorderedEquals([0, 1, 2]));
+        expect(panels.map((p) => p.column), unorderedEquals([0, 1, 2]));
         expect(layouts.add(panels.join()), isTrue);
+        expect(trails.add(journeyLayout(chapter).trail), isTrue);
+        expect(
+          journeyLayout(chapter + journeyCycleChapters),
+          same(journeyLayout(chapter)),
+        );
         for (final (i, panel) in panels.indexed) {
           expect(views[i].add(panel), isTrue);
           expect(journeyPanel(chapter + journeyCycleChapters, i), panel);
@@ -1016,7 +1022,7 @@ void main() {
       for (var visit = 0; visit < journeyVariants; visit++) {
         final chapter = visit * BiomeKind.values.length + biome.index;
         for (var section = 0; section < journeySceneCount; section++) {
-          final panel = journeyPanel(chapter, section).index;
+          final panel = journeyPanel(chapter, section).column;
           final scene = journeyScenes(biome)[panel];
           if (visit == 0) {
             expect(landmarks.add(scene.landmark), isTrue);
