@@ -138,12 +138,33 @@ String journeyLandmarkPath(int level) {
   if (biome != BiomeKind.ocean) return journeyScenes(biome).first.landmark;
   final slot = level - chapter * chapterSize;
   final section = slot ~/ ((chapterSize + 2) ~/ journeySceneCount);
-  return journeyScenes(biome)[journeySceneIndex(chapter, section)].landmark;
+  return journeyScenes(biome)[journeyPanel(chapter, section).index].landmark;
 }
 
-/// Rotate the panels on successive visits to the same biome.
-int journeySceneIndex(int chapter, int section) =>
-    (section + chapter ~/ BiomeKind.values.length) % journeySceneCount;
+// Nine visits per biome, four biomes and 25 levels per chapter.
+const journeyVariants = 9;
+final journeyCycleChapters = journeyVariants * BiomeKind.values.length;
+
+typedef JourneyPanel = ({int index, bool mirrored, double zoom, double focusY});
+
+/// Read bottom to top. Use each painting once per chapter and give each
+/// section three distinct views of it over a full cycle.
+JourneyPanel journeyPanel(int chapter, int section) {
+  final visit = chapter ~/ BiomeKind.values.length % journeyVariants;
+  final rotation = visit % journeySceneCount;
+  final reverse = visit >= 3 && visit < 6;
+  final index = (rotation + (reverse ? -section : section)) % journeySceneCount;
+  final close = visit >= 6;
+  final ocean = biomeForChapter(chapter) == BiomeKind.ocean;
+  // The tide-pool panel is normally reflected to face the opening beach.
+  final mirror = reverse || (close && section == 1);
+  return (
+    index: index,
+    mirrored: mirror != (ocean && index == 1),
+    zoom: close ? 1.16 : 1.0,
+    focusY: close ? const [-.8, .6, -.35][index] : 0.0,
+  );
+}
 
 String journeyTerrainPath(BiomeKind biome) => switch (biome) {
   BiomeKind.ocean => 'assets/art/journey/ocean_terrain.webp',

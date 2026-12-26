@@ -10,6 +10,7 @@ enum _ChapterTemplate {
 }
 
 _ChapterTemplate _templateForChapter(int chapter) {
+  chapter %= journeyCycleChapters;
   const templates = _ChapterTemplate.values;
   final raw = (chapter * 5 + (chapter ~/ 3)) % templates.length;
   if (chapter > 0) {
@@ -372,10 +373,10 @@ class _JourneyWorldPainter extends CustomPainter {
 
       // Keep both illustrated margins on tall phones. On wider layouts
       // crop vertically. Inset the source to exclude neighbouring panels.
-      final panel = journeySceneIndex(chapter, index % journeySceneCount);
+      final panel = journeyPanel(chapter, index % journeySceneCount);
       final width = image.width / journeySceneCount;
       final bounds = Rect.fromLTWH(
-        panel * width,
+        panel.index * width,
         0,
         width,
         image.height.toDouble(),
@@ -384,7 +385,10 @@ class _JourneyWorldPainter extends CustomPainter {
         bounds.height,
         bounds.width * frame.height / frame.width,
       );
-      final src = Alignment.center.inscribe(Size(bounds.width, height), bounds);
+      final src = Alignment(
+        0,
+        panel.focusY,
+      ).inscribe(Size(bounds.width / panel.zoom, height / panel.zoom), bounds);
       final texture = Paint()..filterQuality = FilterQuality.low;
       final tint = Paint()
         ..color = ground.withValues(alpha: palette.dark ? .25 : .055);
@@ -392,7 +396,7 @@ class _JourneyWorldPainter extends CustomPainter {
       void drawPart(Rect clip) {
         canvas.save();
         canvas.clipRect(clip, doAntiAlias: false);
-        if (biome == BiomeKind.ocean && panel == 1) {
+        if (panel.mirrored) {
           canvas.translate(size.width, 0);
           canvas.scale(-1, 1);
         }
@@ -450,7 +454,7 @@ class _JourneyWorldPainter extends CustomPainter {
             _slotCenterY(gStart, size.height, offset) + extent * .42;
         final centerY = (topY + bottomY) * .5;
         final halfH = (bottomY - topY) * .5;
-        final phase = (ch * 1.7 + span.startSlot * .5);
+        final phase = (ch % journeyCycleChapters) * 1.7 + span.startSlot * .5;
 
         Path riverBand(double extraHalfH) {
           const steps = 24;
@@ -697,7 +701,8 @@ class _JourneyWorldPainter extends CustomPainter {
           ..maskFilter = null
           ..style = PaintingStyle.fill;
         for (var i = 2; i < steps - 2; i++) {
-          final seed = slot * 17 + i;
+          final seed =
+              (slot % (journeyCycleChapters * _slotsPerChapter)) * 17 + i;
           final edge = seed.isEven ? left[i] : right[i];
           final point = Offset.lerp(
             edge,
@@ -962,7 +967,8 @@ class _JourneyWorldPainter extends CustomPainter {
       final sideX = onRight ? size.width * .80 : size.width * .20;
       final centerY = _slotCenterY(globalSlot, size.height, offset);
       final section = position ~/ _rowsPerScene;
-      final panel = journeySceneIndex(chapter, section);
+      final view = journeyPanel(chapter, section);
+      final panel = view.index;
       final scenes = journeyScenes(biome);
       final scene = scenes[panel];
 
@@ -980,8 +986,8 @@ class _JourneyWorldPainter extends CustomPainter {
         // Panel 0 has surf on the left, panel 2 on the right. Panel 1
         // has dry sand on both sides through the middle of the scene.
         final inlandRight = switch (panel) {
-          0 => true,
-          2 => false,
+          0 => !view.mirrored,
+          2 => view.mirrored,
           _ => onRight,
         };
         if (inlandRight != onRight) continue;

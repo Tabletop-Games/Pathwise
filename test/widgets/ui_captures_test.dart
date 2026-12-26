@@ -19,7 +19,7 @@ import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/entitlements.dart';
 import 'package:pathwise/model/game_state.dart';
-import 'package:pathwise/model/journey.dart' show chapterName;
+import 'package:pathwise/model/journey.dart' show chapterName, chapterSize;
 import 'package:pathwise/model/path_tips.dart';
 import 'package:pathwise/model/progression.dart';
 import 'package:pathwise/model/user_preferences.dart';
@@ -965,6 +965,27 @@ void main() {
     billing.dispose();
   });
 
+  test('Journey repeats its 36 chapter compositions after 900 levels', () {
+    expect(journeyCycleChapters * chapterSize, 900);
+    for (final biome in BiomeKind.values) {
+      final layouts = <String>{};
+      final views = List.generate(journeySceneCount, (_) => <JourneyPanel>{});
+      for (var visit = 0; visit < journeyVariants; visit++) {
+        final chapter = biome.index + visit * BiomeKind.values.length;
+        final panels = List.generate(
+          journeySceneCount,
+          (i) => journeyPanel(chapter, i),
+        );
+        expect(panels.map((p) => p.index), unorderedEquals([0, 1, 2]));
+        expect(layouts.add(panels.join()), isTrue);
+        for (final (i, panel) in panels.indexed) {
+          expect(views[i].add(panel), isTrue);
+          expect(journeyPanel(chapter + journeyCycleChapters, i), panel);
+        }
+      }
+    }
+  });
+
   testWidgets('Journey terrain renders every section and rotates on return', (
     tester,
   ) async {
@@ -990,32 +1011,45 @@ void main() {
     final scroll = list.controller!;
     final landmarks = <String>{};
     for (final biome in BiomeKind.values) {
-      final chapter = biome.index;
       final atlas = cache.imageFor(journeyTerrainPath(biome))!;
       expect(atlas.width * 2, atlas.height * journeySceneCount);
-      for (var section = 0; section < journeySceneCount; section++) {
-        final panel = journeySceneIndex(chapter, section);
-        expect(
-          journeySceneIndex(chapter + BiomeKind.values.length, section),
-          (panel + 1) % journeySceneCount,
-        );
-        final scene = journeyScenes(biome)[panel];
-        expect(landmarks.add(scene.landmark), isTrue);
-        if (biome == BiomeKind.ocean)
-          expect(journeyLandmarkPath(section * 9 + 4), scene.landmark);
-        expect(cache.imageFor(scene.landmark), isNotNull);
-        expect(cache.imageFor(scene.prop), isNotNull);
-        final center = (chapter * 27 + section * 9 + 4.5) * list.itemExtent!;
-        scroll.jumpTo(
-          (center - scroll.position.viewportDimension / 2).clamp(
-            0.0,
-            double.infinity,
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(find.text(chapterName(chapter)), findsOneWidget);
-        await _snap(tester, key, 'terrain-${biome.name}-$section');
+      for (var visit = 0; visit < journeyVariants; visit++) {
+        final chapter = visit * BiomeKind.values.length + biome.index;
+        for (var section = 0; section < journeySceneCount; section++) {
+          final panel = journeyPanel(chapter, section).index;
+          final scene = journeyScenes(biome)[panel];
+          if (visit == 0) {
+            expect(landmarks.add(scene.landmark), isTrue);
+            expect(cache.imageFor(scene.landmark), isNotNull);
+            expect(cache.imageFor(scene.prop), isNotNull);
+          }
+          final rows = (chapterSize + 2) ~/ journeySceneCount;
+          final middle = rows * section + rows ~/ 2;
+          if (biome == BiomeKind.ocean) {
+            expect(
+              journeyLandmarkPath(chapter * chapterSize + middle),
+              scene.landmark,
+            );
+          }
+          final center =
+              (chapter * (chapterSize + 2) + middle + .5) * list.itemExtent!;
+          scroll.jumpTo(
+            (center - scroll.position.viewportDimension / 2).clamp(
+              0.0,
+              double.infinity,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text(chapterName(chapter)), findsOneWidget);
+          await _snap(
+            tester,
+            key,
+            visit == 0
+                ? 'terrain-${biome.name}-$section'
+                : 'terrain-${biome.name}-$visit-$section',
+          );
+        }
       }
     }
     // Chapter 49 bends toward the opposite shore from chapter 1.
