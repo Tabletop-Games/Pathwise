@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/ui/art/semantic_asset.dart';
 
@@ -33,7 +34,7 @@ void main(List<String> args) {
         item.incremental ? 'True' : 'False',
         item.incremental ? item.target : '',
         item.hidden ? 'Hidden' : 'Revealed',
-        20,
+        economy.playGamesAchievementXp(item),
         index + 1,
       ].join(','),
     );

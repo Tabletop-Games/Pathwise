@@ -48,12 +48,29 @@ class EconomyRules {
   int get exitsPerInterstitial => 5;
   int get rewardedAdCoins => 20;
   int nativeAchievementCoins(NativeAchievement item) {
-    final earlierMilestones = nativeAchievements
-        .where(
-          (other) => other.metric == item.metric && other.target < item.target,
-        )
-        .length;
-    return 10 * (earlierMilestones + 1);
+    final family = nativeAchievements
+        .where((other) => other.metric == item.metric)
+        .toList();
+    final position = family.indexOf(item);
+    if (position < 0) return 10;
+    return ((position + 1) * 10).clamp(10, 200);
+  }
+
+  int playGamesAchievementXp(NativeAchievement item) {
+    final totalXp = nativeAchievements.fold<int>(
+      0,
+      (total, achievement) => total + _baseAchievementXp(achievement),
+    );
+    final scale = 1950 / totalXp;
+    return (_baseAchievementXp(item) * scale / 5).round().clamp(1, 40) * 5;
+  }
+
+  int _baseAchievementXp(NativeAchievement item) {
+    final family = nativeAchievements
+        .where((other) => other.metric == item.metric)
+        .toList();
+    final position = family.indexOf(item);
+    return position < 0 ? 5 : 5 + position * 5;
   }
 
   int get rewardedAdsPerDay => 6;
