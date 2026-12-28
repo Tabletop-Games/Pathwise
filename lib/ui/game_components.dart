@@ -666,6 +666,7 @@ class ResultNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(14) > 19;
     final perLine = large ? 1 : 2;
+    final inline = !large && secondary.length == 2 && centeredAction != null;
     final lines = <List<Widget>>[
       for (var i = 0; i < secondary.length; i += perLine)
         secondary.sublist(i, (i + perLine).clamp(0, secondary.length)),
@@ -688,12 +689,16 @@ class ResultNavigation extends StatelessWidget {
               children: [
                 for (var i = 0; i < line.length; i++) ...[
                   if (i > 0) const SizedBox(width: GameTokens.gap),
+                  if (inline && i == 1) ...[
+                    centeredAction!,
+                    const SizedBox(width: GameTokens.gap),
+                  ],
                   Expanded(child: line[i]),
                 ],
               ],
             ),
         ],
-        if (centeredAction case final action?) ...[
+        if (centeredAction case final action? when !inline) ...[
           const SizedBox(height: GameTokens.gap),
           Center(child: action),
         ],
@@ -837,17 +842,9 @@ class ResultsScaffold extends StatelessWidget {
                   child: compactResults
                       ? DecoratedBox(
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                p.surface.withValues(alpha: 0),
-                                p.surface,
-                                p.surface,
-                              ],
-                              stops: const [0, .50, 1],
-                            ),
+                            color: p.surface,
                             borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: p.cardEdge),
                           ),
                           child: navigation,
                         )

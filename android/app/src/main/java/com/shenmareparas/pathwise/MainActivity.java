@@ -27,10 +27,13 @@ import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 import android.util.Base64;
-import java.io.File;
-import java.io.FileOutputStream;
+import android.content.res.AssetFileDescriptor;
+import android.media.AudioFocusRequest;
 import java.io.IOException;
-import java.io.InputStream;
+import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.ArrayDeque;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
@@ -312,26 +315,13 @@ public class MainActivity extends FlutterActivity {
                     if (assets != null) {
                         ensureSoundPool();
                         final var loader = FlutterInjector.instance().flutterLoader();
-                        final File cacheDir = new File(getCacheDir(), "sfx");
-                        if (!cacheDir.exists()) {
-                            cacheDir.mkdirs();
-                        }
                         for (String asset : assets) {
                             if (soundIds.containsKey(asset)) continue;
-                            try {
-                                String key = loader.getLookupKeyForAsset(asset);
-                                File outFile = new File(cacheDir, new File(asset).getName());
-                                if (!outFile.exists() || outFile.length() == 0) {
-                                    try (InputStream in = getAssets().open(key);
-                                         FileOutputStream out = new FileOutputStream(outFile)) {
-                                        byte[] buf = new byte[4096];
-                                        int read;
-                                        while ((read = in.read(buf)) != -1) {
-                                            out.write(buf, 0, read);
-                                        }
-                                    }
-                                }
-                                int id = soundPool.load(outFile.getAbsolutePath(), 1);
+                            String key = loader.getLookupKeyForAsset(asset);
+                            // Read uncompressed WAVs directly from this APK. A filename-only
+                            // disk cache would keep playing previous versions after updates.
+                            try (AssetFileDescriptor fd = getAssets().openFd(key)) {
+                                int id = soundPool.load(fd, 1);
                                 if (id != 0) {
                                     soundIds.put(asset, id);
                                 }
@@ -352,20 +342,27 @@ public class MainActivity extends FlutterActivity {
                             float vol = volArg == null ? 0.75f : volArg.floatValue();
                             float rate = rateArg == null ? 1.0f : rateArg.floatValue();
                             int prio = prioArg == null ? 1 : prioArg;
-                            soundPool.play(id, vol, vol, prio, 0, rate);
+                            if (beginEffect()) {
+                                int stream = soundPool.play(id, vol, vol, prio, 0, rate);
+                                if (stream != 0) {
+                                    if (streams.size() == 16) soundPool.stop(streams.removeFirst());
+                                    streams.addLast(stream);
+                                }
+                            }
                         }
                     }
                     result.success(null);
                     break;
                 case "pauseAll":
-                    if (soundPool != null) soundPool.autoPause();
+                    endEffects();
                     result.success(null);
                     break;
                 case "resumeAll":
-                    if (soundPool != null) soundPool.autoResume();
+                    // Discard stale effects. Only a new play event should make sound.
                     result.success(null);
                     break;
                 case "dispose":
+                    endEffects();
                     if (soundPool != null) {
                         soundPool.release();
                         soundPool = null;
@@ -379,12 +376,81 @@ public class MainActivity extends FlutterActivity {
         });
     }
 
+    private final Handler audioHandler = new Handler(Looper.getMainLooper());
+    private final ArrayDeque<Integer> streams = new ArrayDeque<>();
+    private final Runnable releaseFocus = this::endEffects;
+    private final AudioManager.OnAudioFocusChangeListener focusListener = this::focusChanged;
+    private AudioFocusRequest focusRequest;
+    private boolean focused;
+    private boolean interrupted;
+    private boolean resumed;
+
+    private void stopStreams() {
+        if (soundPool != null) {
+            for (int stream : streams) soundPool.stop(stream);
+        }
+        streams.clear();
+    }
+
+    private void endEffects() {
+        audioHandler.removeCallbacks(releaseFocus);
+        stopStreams();
+        if (focused || interrupted) {
+            AudioManager manager = getSystemService(AudioManager.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.abandonAudioFocusRequest(focusRequest);
+            } else {
+                manager.abandonAudioFocus(focusListener);
+            }
+        }
+        focused = interrupted = false;
+    }
+
+    private void focusChanged(int change) {
+        if (!focused && !interrupted) return;
+        if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            endEffects();
+        } else if (change < 0) {
+            interrupted = true;
+            focused = false;
+            stopStreams();
+            audioHandler.removeCallbacks(releaseFocus);
+        } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+            // Release this short-lived request. Never replay the interrupted tail.
+            endEffects();
+        }
+    }
+
+    private boolean beginEffect() {
+        if (!resumed || interrupted) return false;
+        if (!focused) {
+            AudioManager manager = getSystemService(AudioManager.class);
+            int result = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? manager.requestAudioFocus(focusRequest)
+                    : manager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC,
+                            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            focused = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            if (!focused) return false;
+        }
+        // Share focus across rapid moves, then release after the longest one-shot.
+        audioHandler.removeCallbacks(releaseFocus);
+        audioHandler.postDelayed(releaseFocus, 1100);
+        return true;
+    }
+
     private void ensureSoundPool() {
         if (soundPool != null) return;
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(attrs)
+                    .setWillPauseWhenDucked(true)
+                    .setOnAudioFocusChangeListener(focusListener, audioHandler)
+                    .build();
+        }
         soundPool = new SoundPool.Builder()
                 .setMaxStreams(4)
                 .setAudioAttributes(attrs)
@@ -532,18 +598,20 @@ public class MainActivity extends FlutterActivity {
 
     @Override
     protected void onPause() {
-        if (soundPool != null) soundPool.autoPause();
+        resumed = false;
+        endEffects();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (soundPool != null) soundPool.autoResume();
+        resumed = true;
     }
 
     @Override
     protected void onDestroy() {
+        endEffects();
         if (soundPool != null) {
             soundPool.release();
             soundPool = null;

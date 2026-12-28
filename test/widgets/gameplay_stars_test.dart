@@ -6,6 +6,7 @@ import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/logic/star_rating.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/puzzle_view.dart';
@@ -15,6 +16,52 @@ import '../support/fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'campaign scenery follows the active chapter in both directions',
+    (tester) async {
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {'highestUnlocked': 101, 'onboardingDone': true},
+        loader: (_) async => fixture(),
+      );
+      final ads = AdService();
+      final billing = BillingService(persist: (_) async => true);
+      addTearDown(model.dispose);
+      addTearDown(ads.dispose);
+      addTearDown(billing.dispose);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: model),
+            ChangeNotifierProvider.value(value: ads),
+            ChangeNotifierProvider.value(value: billing),
+          ],
+          child: const MaterialApp(home: PuzzleView()),
+        ),
+      );
+      for (final (level, expected) in [
+        (25, BiomeKind.ocean),
+        (26, BiomeKind.forest),
+        (51, BiomeKind.winter),
+        (76, BiomeKind.desert),
+        (101, BiomeKind.ocean),
+        (26, BiomeKind.forest),
+        (25, BiomeKind.ocean),
+      ]) {
+        await model.open(PuzzleId.level(level));
+        await tester.pump();
+        expect(
+          tester
+              .widget<AtmosphericBackdrop>(find.byType(AtmosphericBackdrop))
+              .biome,
+          expected,
+          reason: 'Level $level',
+        );
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   group(
     'Part F: Star depletion bar, immediate timer, and simplified completion',
@@ -89,9 +136,15 @@ void main() {
         'PuzzleView shows star depletion bar and simplified completion screen',
         (tester) async {
           const solution = [0, 1, 2, 5, 4, 3, 6, 7, 8];
+          await tester.binding.setSurfaceSize(const Size(380, 770));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
           final app = AppModel(
             storage: MemoryStorage(),
-            snapshot: {'highestUnlocked': 10, 'onboardingDone': true},
+            snapshot: {
+              'journey': {'clears': 9},
+              'highestUnlocked': 10,
+              'onboardingDone': true,
+            },
             loader: (_) async =>
                 VerifiedPuzzle(Puzzle(3, [0, 2, 4, 8]), solution),
           );
@@ -139,7 +192,7 @@ void main() {
           expect(_journeyButton(), findsOneWidget);
           final replay = find.widgetWithText(GameButton, 'Replay');
           final journey = _journeyButton();
-          final share = find.widgetWithText(GameButton, 'Share milestone');
+          final share = find.byTooltip('Share milestone');
           for (final button in [replay, journey]) {
             expect(
               tester.widget<GameButton>(button).variant,
@@ -152,11 +205,15 @@ void main() {
             tester.getCenter(share).dx,
             tester.getCenter(find.byType(ResultNavigation)).dx,
           );
-          expect(
-            tester.getTopLeft(share).dy,
-            greaterThan(tester.getBottomLeft(replay).dy),
-          );
+          expect(tester.getCenter(share).dy, tester.getCenter(replay).dy);
 
+          for (final label in ['Reward details', 'Hide details']) {
+            expect(find.text('Skip').hitTestable(), findsOneWidget);
+            expect(find.text('Next level').hitTestable(), findsOneWidget);
+            expect(find.text('Level complete!').hitTestable(), findsOneWidget);
+            await tester.tap(find.text(label));
+            await tester.pump();
+          }
           await tester.pumpWidget(const SizedBox.shrink());
           app.dispose();
           ads.dispose();

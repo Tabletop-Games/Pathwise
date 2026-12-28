@@ -43,6 +43,16 @@ Future<void> openPuzzle(
 }) async {
   final model = context.read<AppModel>();
   final ads = context.read<AdService>();
+  if (!fromJourney &&
+      id.mode == PlayMode.levels &&
+      !replay &&
+      id.level == model.highestUnlocked &&
+      id.level > 1 &&
+      (id.level - 1) % chapterSize == 0 &&
+      model.chapterReady(chapterFor(id.level) - 1)) {
+    await _openJourney(context);
+    return;
+  }
   final vm = HomeViewModel(model: model, ads: ads);
   if (!vm.canOpenPuzzle(id)) return;
   if (timeAttack) {
@@ -70,7 +80,12 @@ Future<void> openPuzzle(
         if (returning) return;
         returning = true;
         try {
-          await CampaignJourneyView.prepare(routeContext);
+          if (model.chapterCompletedThisVisit) {
+            // The chest covers the map while terrain finishes decoding.
+            unawaited(CampaignJourneyView.prepare(routeContext));
+          } else {
+            await CampaignJourneyView.prepare(routeContext);
+          }
           if (!routeContext.mounted || !puzzle.isCurrent) return;
           if (fromJourney) {
             navigator.pop();

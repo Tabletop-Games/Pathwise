@@ -499,6 +499,10 @@ Future<void> _screens(
       _shell(key, model, ads, billing, const CampaignJourneyView()),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Claim treasure').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(find.text('26'), findsNothing);
     await shot('journey-current-chapter');
     expect(find.text('Treasure ready · tap to open'), findsOneWidget);
     await shot('journey-ready-chest');
@@ -1006,7 +1010,10 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 990));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final key = GlobalKey();
-    final model = _model(PathwiseTheme.field);
+    final model = AppModel(
+      storage: MemoryStorage(),
+      snapshot: {'highestUnlocked': 1225},
+    );
     final ads = AdService();
     final billing = BillingService(persist: (_) async => true);
     addTearDown(model.dispose);

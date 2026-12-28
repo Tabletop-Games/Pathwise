@@ -13,6 +13,7 @@ class TutorialGuideCard extends StatelessWidget {
     required this.instruction,
     required this.palette,
     required this.illustration,
+    this.cueIcon,
     super.key,
   });
 
@@ -21,12 +22,77 @@ class TutorialGuideCard extends StatelessWidget {
   final String instruction;
   final BoardPalette palette;
   final Widget illustration;
+  final IconData? cueIcon;
 
   @override
   Widget build(BuildContext context) {
     final instructionStyle = GameText.label(palette);
     final scaledFontSize = MediaQuery.textScalerOf(context)
         .scale(instructionStyle.fontSize ?? 14);
+    if (cueIcon case final icon?) {
+      return Column(
+        children: [
+          illustration,
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: GameText.display(palette),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            explanation,
+            textAlign: TextAlign.center,
+            style: GameText.body(palette),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, box) {
+              // Keep the board still as the instruction changes mid-drag.
+              final lines =
+                  (48 *
+                          scaledFontSize /
+                          (box.maxWidth - 64).clamp(1.0, double.infinity))
+                      .ceil()
+                      .clamp(2, 6);
+              return Container(
+                constraints: BoxConstraints(
+                  minHeight: scaledFontSize * 1.14 * lines + 14,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.route,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, color: palette.onRoute, size: 22),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          instruction,
+                          style: instructionStyle.copyWith(
+                            color: palette.onRoute,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      );
+    }
     // Reserve the same three lines throughout practice, so changing guidance
     // never shifts the board while a pointer is down.
     final instructionHeight = math.max(48.0, scaledFontSize * 1.5 * 3 + 16);

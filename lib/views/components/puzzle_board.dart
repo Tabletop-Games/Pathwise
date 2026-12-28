@@ -17,6 +17,9 @@ import '../../ui/game_components.dart';
 import '../../ui/game_ui.dart';
 import 'tip_art.dart';
 
+part 'board_feedback.dart';
+part 'board_pieces.dart';
+
 class LevelOneBoardPreview extends StatelessWidget {
   const LevelOneBoardPreview({
     required this.palette,
@@ -138,12 +141,58 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     _rejection.forward(from: 0);
   }
 
+  late final _cueClock = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  _BoardCue? _cue;
+
+  void _signal(_CueKind kind, int cell, {int? other, Offset? outward}) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _cue = _BoardCue(kind, cell, other, outward);
+    _cueClock.duration = Duration(
+      milliseconds: kind == _CueKind.portal ? 520 : 380,
+    );
+    _cueClock.forward(from: 0);
+  }
+
   void _attempt(int cell) {
     final controls = widget.model;
     final from = controls.tip;
+    if (cell == _rejectedCell) return;
     _showRejection(cell);
+    final before = controls.path.length;
     controls.step(cell);
-    if (controls.tip != from) _clearRejection();
+    final tip = controls.tip;
+    if (tip == from || tip == null || from == null) return;
+    _clearRejection();
+    final route = controls.path;
+    final puzzle = widget.puzzle;
+    if (controls.complete) {
+      _signal(_CueKind.finish, tip);
+    } else if (route.length < before) {
+      // Never trace a straight line across a portal when undoing a jump.
+      _signal(_CueKind.rewind, from, other: cell);
+    } else {
+      for (var i = before; i < route.length; i++) {
+        final added = route[i];
+        if (puzzle.isPortalJump(route[i - 1], added)) {
+          _signal(_CueKind.portal, route[i - 1], other: added);
+          return;
+        }
+        if (added == puzzle.gate?.$1) {
+          _signal(_CueKind.unlock, added, other: puzzle.gate!.$2);
+          return;
+        }
+        if (added == puzzle.gate?.$2) {
+          _signal(_CueKind.pass, added);
+          return;
+        }
+      }
+      if (puzzle.iceTiles.contains(cell)) {
+        _signal(_CueKind.slide, from, other: tip);
+      }
+    }
   }
 
   void _clearRejection() {
@@ -177,6 +226,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
   @override
   void initState() {
     super.initState();
+    _lastRouteLen = widget.model.path.length;
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -192,9 +242,13 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     }
   }
 
-  void _pulseTip({required bool checkpoint}) {
+  void _pulseTip({required bool checkpoint, required bool retract}) {
     if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
-    _springScaleVel = math.min(5.5, _springScaleVel + (checkpoint ? 4.8 : 3.2));
+    _springScaleVel = retract
+        ? -3.6
+        : checkpoint
+        ? 5.2
+        : 2.6;
     _springTarget ??= TipTracker.rest(
       widget.puzzle,
       widget.model.path,
@@ -230,11 +284,10 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       return;
     }
     if (snapTip) {
-      final dtHint = 1 / 60.0;
-      final instantVel = (target.tip - _springTip!) / dtHint;
-      _springVel = Offset.lerp(_springVel, instantVel, 0.35)!;
       _springTip = target.tip;
       _animatedVisual.value = (tip: _springTip!, scale: _springScale);
+      // Drag position is direct. Only pulses and release need a ticker.
+      return;
     }
     _springTicker ??= createTicker(_onSpringTick);
     if (!_springTicker!.isActive) {
@@ -403,8 +456,27 @@ class _PuzzleBoardState extends State<PuzzleBoard>
   void _move(PointerMoveEvent event, double side) {
     if (_pointer != event.pointer) return;
     final target = event.localPosition / side;
-    final start = _previous!;
+    var start = _previous!;
+    if (_cell(start) == null && _cell(target) != null) {
+      // Resume at the actual edge intersection. Clamping both coordinates
+      // would invent moves along the rim while the finger is off the board.
+      double entry(double a, double b) {
+        if (a < 0) return -a / (b - a);
+        if (a >= _size) return (_size - a) / (b - a);
+        return 0;
+      }
+
+      final t = math.max(
+        entry(start.dx, target.dx),
+        entry(start.dy, target.dy),
+      );
+      start = Offset.lerp(start, target, math.min(1.0, t + 1e-8))!;
+    }
     final delta = target - start;
+    // Keep a small commitment zone on both sides of a seam. Only the
+    // traversal cursor waits there. The visual tip follows the raw pointer.
+    final inset = math.min(.09, 5 / side);
+    var cursor = target;
     // Inspect boundary crossings in geometric order so fast drags can cross
     // multiple cells in one event without skipping cells or fabricating turns.
     if (_cell(start) != null) {
@@ -425,19 +497,58 @@ class _PuzzleBoardState extends State<PuzzleBoard>
         // A corner hit supplies no orthogonal direction.
         if ((tx - ty).abs() < 1e-8) break;
         final prior = y * _size + x;
-        if (tx < ty) {
+        final horizontal = tx < ty;
+        if (horizontal) {
           x += xDirection;
           tx += xStep;
         } else {
           y += yDirection;
           ty += yStep;
         }
-        if (x < 0 || y < 0 || x >= _size || y >= _size) break;
-        if (prior == widget.model.tip) _attempt(y * _size + x);
+        if (x < 0 || y < 0 || x >= _size || y >= _size) {
+          if (prior == widget.model.tip) {
+            _signal(
+              _CueKind.edge,
+              prior,
+              outward: horizontal
+                  ? Offset(xDirection.toDouble(), 0)
+                  : Offset(0, yDirection.toDouble()),
+            );
+          }
+          break;
+        }
+        if (prior != widget.model.tip) continue;
+        final next = y * _size + x;
+        if (next == endCell) {
+          final direction = horizontal ? xDirection : yDirection;
+          final edge = (horizontal ? x : y) + (direction < 0 ? 1 : 0);
+          final depth =
+              ((horizontal ? target.dx : target.dy) - edge) * direction;
+          if (depth < inset) {
+            // Resume on the original side, even if the next event crosses
+            // several cells. Never defer intermediate crossings in a swipe.
+            final inside = edge - direction * 1e-6;
+            cursor = horizontal
+                ? Offset(inside, target.dy)
+                : Offset(target.dx, inside);
+            break;
+          }
+        }
+        _attempt(next);
       }
     }
-    if (_cell(target) != _rejectedCell) _rejectedCell = null;
-    _previous = target;
+    // Overshooting the wall or skimming back along its edge is one impact.
+    final from = _attemptFrom;
+    if (_rejectedCell != null && from != null && _cell(target) == from) {
+      final offset = target - TipTracker.centerOf(widget.puzzle, from);
+      final normal =
+          TipTracker.centerOf(widget.puzzle, _rejectedCell!) -
+          TipTracker.centerOf(widget.puzzle, from);
+      if (offset.dx * normal.dx + offset.dy * normal.dy < .5 - inset * 2) {
+        _clearRejection();
+      }
+    }
+    _previous = cursor;
     _track(target);
   }
 
@@ -456,6 +567,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     _animatedVisual.dispose();
     _visual.dispose();
     _trim.dispose();
+    _cueClock.dispose();
     _rejection.dispose();
     _checkpointPulse.dispose();
     _completePulse.dispose();
@@ -470,6 +582,8 @@ class _PuzzleBoardState extends State<PuzzleBoard>
       _settle();
     }
     if (oldWidget.puzzle != widget.puzzle) {
+      _cueClock.stop();
+      _cue = null;
       _pointer = null;
       _previous = null;
       _settle();
@@ -495,9 +609,13 @@ class _PuzzleBoardState extends State<PuzzleBoard>
           tipCell != widget.puzzle.start &&
           tipCell != _pulsedCheckpointCell;
       if (_lastRouteLen != null &&
-          path.length > _lastRouteLen! &&
+          path.length != _lastRouteLen! &&
+          (_pointer != null || path.length > _lastRouteLen!) &&
           !widget.model.complete) {
-        _pulseTip(checkpoint: isNewCheckpoint);
+        _pulseTip(
+          checkpoint: isNewCheckpoint,
+          retract: path.length < _lastRouteLen!,
+        );
       }
       _lastRouteLen = path.length;
       if (isNewCheckpoint && !MediaQuery.disableAnimationsOf(context)) {
@@ -560,6 +678,12 @@ class _PuzzleBoardState extends State<PuzzleBoard>
                       rejectedMove: () => _rejectedMove,
                       highlightedWalls: () => _highlightedWalls,
                       trim: _trim,
+                      cueClock:
+                          widget.puzzle.gate != null ||
+                              widget.puzzle.portal != null
+                          ? _cueClock
+                          : null,
+                      cue: () => _cue,
                       checkpointPulse: _checkpointPulse,
                       pulsedCheckpointCell: () => _pulsedCheckpointCell,
                       completePulse: _completePulse,
@@ -576,6 +700,8 @@ class _PuzzleBoardState extends State<PuzzleBoard>
                         palette: widget.palette,
                         tipStyle: widget.tipStyle,
                         route: path,
+                        cueClock: _cueClock,
+                        cue: () => _cue,
                         visual: _visual,
                         animatedVisual: _animatedVisual,
                         rejection: _rejection,
@@ -590,6 +716,9 @@ class _PuzzleBoardState extends State<PuzzleBoard>
                     painter: _RejectionPainter(
                       puzzle: widget.puzzle,
                       animation: _rejection,
+                      cueClock: _cueClock,
+                      cue: () => _cue,
+                      next: model.nextCheckpoint,
                       issue: () => _rejectedMove,
                       attemptFrom: () => _attemptFrom,
                       attemptTarget: () => _attemptTarget,
@@ -700,6 +829,9 @@ void _paintTile(
   List<_Mark> marks, {
   bool visited = false,
   bool checkpoint = false,
+  double opening = 1,
+  double impact = 0,
+  double phase = 0,
   double rejectionTint = 0,
 }) {
   final base = Color.lerp(
@@ -730,42 +862,45 @@ void _paintTile(
     Rect.fromCenter(center: center, width: .94, height: .94),
     const Radius.circular(.17),
   );
+  final painted = !highContrast && _slab(canvas, center, base, palette);
   canvas.save();
-  canvas.clipRRect(tile);
-  canvas.drawRect(
-    tile.outerRect,
-    Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          topColor,
-          base,
-          bottomColor,
-          highContrast
-              ? bottomColor
-              : Color.lerp(bottomColor, Colors.black, .12)!,
-        ],
-        stops: const [0, .48, .945, .96],
-      ).createShader(tile.outerRect),
-  );
-  canvas.drawRRect(
-    tile.deflate(.0125),
-    Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Colors.white.withValues(
-            alpha: highContrast ? .14 : (palette.dark ? .11 : .34),
-          ),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-        stops: const [0.0, 0.45],
-      ).createShader(tile.outerRect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .025,
-  );
+  if (!painted) {
+    canvas.clipRRect(tile);
+    canvas.drawRect(
+      tile.outerRect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            topColor,
+            base,
+            bottomColor,
+            highContrast
+                ? bottomColor
+                : Color.lerp(bottomColor, Colors.black, .12)!,
+          ],
+          stops: const [0, .48, .945, .96],
+        ).createShader(tile.outerRect),
+    );
+    canvas.drawRRect(
+      tile.deflate(.0125),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(
+              alpha: highContrast ? .14 : (palette.dark ? .11 : .34),
+            ),
+            Colors.white.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.45],
+        ).createShader(tile.outerRect)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .025,
+    );
+  }
   for (final (index, mark) in marks.indexed) {
     final color = hue(mark.kind);
     final single = marks.length == 1;
@@ -799,6 +934,11 @@ void _paintTile(
       canvas.scale(.57);
     } else {
       canvas.scale(.82);
+    }
+    if (!highContrast &&
+        _piece(canvas, mark.kind, opening, impact, phase, visited)) {
+      canvas.restore();
+      continue;
     }
     final ink = Paint()
       ..color = color.withValues(alpha: .78)
@@ -861,6 +1001,7 @@ void _paintTile(
     canvas.restore();
   }
   canvas.restore();
+  if (painted) return;
   canvas.drawRRect(
     tile.deflate(.008),
     Paint()
@@ -923,14 +1064,18 @@ void _paintWall(
   bool continuous = false,
 }) {
   final (start, end) = _wallEndpoints(a, b, halfLength: continuous ? .50 : .44);
-  canvas.drawLine(
-    start,
-    end,
-    Paint()
-      ..color = palette.ink
-      ..strokeWidth = .075
-      ..strokeCap = StrokeCap.round,
-  );
+  if (palette == BoardPalette.palettes[PathwiseTheme.signal]) {
+    canvas.drawLine(
+      start,
+      end,
+      Paint()
+        ..color = palette.ink
+        ..strokeWidth = .087
+        ..strokeCap = StrokeCap.round,
+    );
+  } else {
+    _masonry(canvas, start, end, palette);
+  }
 }
 
 class BoardRulesButton extends StatelessWidget {
@@ -1041,7 +1186,8 @@ class BoardRulesButton extends StatelessWidget {
 }
 
 class _RuleSample extends CustomPainter {
-  const _RuleSample(this.palette, this.marks);
+  _RuleSample(this.palette, this.marks)
+    : super(repaint: GameAssetCache.instance);
   final BoardPalette palette;
   final List<List<_Mark>> marks;
 
@@ -1081,6 +1227,8 @@ class _BoardPainter extends CustomPainter {
     this.rejectedMove,
     this.highlightedWalls,
     this.trim,
+    this.cueClock,
+    this.cue,
     this.checkpointPulse,
     this.pulsedCheckpointCell,
     this.completePulse,
@@ -1093,6 +1241,7 @@ class _BoardPainter extends CustomPainter {
            GameAssetCache.instance,
            if (rejection != null) rejection,
            if (trim != null) trim,
+           if (cueClock != null) cueClock,
            if (checkpointPulse != null) checkpointPulse,
            if (completePulse != null) completePulse,
          ]),
@@ -1100,6 +1249,8 @@ class _BoardPainter extends CustomPainter {
 
   /// Present only while the tip retracts along the trail.
   final ValueNotifier<({int cell, Offset tip})?>? trim;
+  final AnimationController? cueClock;
+  final _BoardCue? Function()? cue;
   final AnimationController? checkpointPulse;
   final int? Function()? pulsedCheckpointCell;
   final AnimationController? completePulse;
@@ -1140,16 +1291,29 @@ class _BoardPainter extends CustomPainter {
                       puzzle.portalPartner(move.from) != null)
               ? move.from
               : move.target);
-    final shake = reducedMotion
-        ? 0.0
-        : math.sin(progress * math.pi * 6) * (1 - progress) * 4 / side;
+    final active = !reducedMotion && cueClock?.isAnimating == true
+        ? cue?.call()
+        : null;
+    final phase = active == null ? 0.0 : cueClock!.value;
+    final recoil = math.sin(progress * math.pi * 4) * pulse;
+    // Yield once in the direction of impact, then settle in place.
+    var nudge = Offset.zero;
+    if (!reducedMotion && move != null && target != null) {
+      final axis = _center(move.target) - _center(move.from);
+      final phase = math.min(1.0, progress * 1.6);
+      final amount =
+          math.sin(phase * math.pi * 2) *
+          (1 - phase) *
+          math.min(.045, 3 / side);
+      if (axis.distance > 0) nudge = axis / axis.distance * amount;
+    }
     for (var cell = 0; cell < puzzle.area; cell++) {
       final tile = RRect.fromRectAndRadius(
         Rect.fromCenter(center: _center(cell), width: .94, height: .94),
         const Radius.circular(.17),
       );
       canvas.save();
-      if (cell == target) canvas.translate(shake, 0);
+      if (cell == target) canvas.translate(nudge.dx, nudge.dy);
       _paintTile(
         canvas,
         _center(cell),
@@ -1157,13 +1321,22 @@ class _BoardPainter extends CustomPainter {
         _marksAt(puzzle, cell, visited).toList(),
         visited: visited.contains(cell),
         checkpoint: puzzle.numbers[cell] != 0,
-        rejectionTint: cell == target ? pulse : 0,
+        opening: active?.kind == _CueKind.unlock
+            ? Curves.easeOutBack.transform(phase)
+            : 1,
+        impact: cell == target && !reducedMotion ? recoil : 0,
+        phase: active?.kind == _CueKind.portal
+            ? 1 - Curves.easeInOut.transform(phase)
+            : 0,
+        rejectionTint: cell == target ? pulse * .64 : 0,
       );
-      if (cell == target) {
+      if (cell == target &&
+          (reducedMotion ||
+              palette == BoardPalette.palettes[PathwiseTheme.signal])) {
         canvas.drawRRect(
           tile.deflate(.025),
           Paint()
-            ..color = palette.ink.withValues(alpha: pulse)
+            ..color = palette.rejection.withValues(alpha: pulse * .72)
             ..strokeWidth = .045
             ..style = PaintingStyle.stroke,
         );
@@ -1268,7 +1441,7 @@ class _BoardPainter extends CustomPainter {
     for (final (index, cell) in puzzle.checkpoints.indexed) {
       final number = index + 1;
       final isVisited = visited.contains(cell);
-      final position = _center(cell) + Offset(cell == target ? shake : 0, 0);
+      final position = _center(cell) + (cell == target ? nudge : Offset.zero);
       final highlighted = cell == hint || (!complete && cell == route.last);
       final pending = showNextCheckpoint && number == next && !highlighted;
       final cpScale = cell == pulsedCell ? 1.0 + 0.14 * cpWave : 1.0;
@@ -1294,11 +1467,23 @@ class _BoardPainter extends CustomPainter {
           Paint()..color = Color.lerp(fill.color, Colors.black, .28)!,
         );
       }
-      canvas.drawCircle(position, .275 * cpScale, fill);
+      final r = .275 * cpScale;
+      canvas.drawCircle(position, r, fill);
+      if (palette != BoardPalette.palettes[PathwiseTheme.signal]) {
+        _medallion(
+          canvas,
+          position,
+          r,
+          palette,
+          fill.color,
+          highlighted,
+          isVisited,
+        );
+      }
       if (pending) {
         canvas.drawCircle(
           position,
-          .274,
+          palette == BoardPalette.palettes[PathwiseTheme.signal] ? r : r * .93,
           Paint()
             ..color = palette.route
             ..strokeWidth = .034
@@ -1310,7 +1495,7 @@ class _BoardPainter extends CustomPainter {
           text: '$number',
           style: TextStyle(
             fontFamily: 'Bricolage',
-            fontSize: 34,
+            fontSize: number >= 10 ? 29 : 34,
             fontWeight: FontWeight.w800,
             color: highlighted
                 ? palette.onAccent
@@ -1321,7 +1506,7 @@ class _BoardPainter extends CustomPainter {
       )..layout();
       canvas.save();
       canvas.translate(position.dx, position.dy);
-      canvas.scale(.01);
+      canvas.scale(.01 * cpScale);
       text.paint(canvas, -Offset(text.width / 2, text.height / 2));
       canvas.restore();
       text.dispose();
@@ -1358,7 +1543,8 @@ List<(Color, double)> _routeLayers(BoardPalette palette) {
   final highContrast = palette == BoardPalette.palettes[PathwiseTheme.signal];
   return [
     (palette.route.withValues(alpha: highContrast ? .10 : .16), .33),
-    (palette.route, .25),
+    if (!highContrast) (Color.lerp(palette.route, Colors.black, .27)!, .264),
+    (palette.route, highContrast ? .25 : .235),
   ];
 }
 
@@ -1389,9 +1575,10 @@ void _paintRouteLine(
   StrokeCap cap = StrokeCap.round,
   bool avoidStartOverlap = false,
 }) {
-  for (final (index, (color, width)) in _routeLayers(palette).indexed) {
+  final layers = _routeLayers(palette);
+  for (final (index, (color, width)) in layers.indexed) {
     canvas.save();
-    if (avoidStartOverlap && index == 0) {
+    if (avoidStartOverlap && index < layers.length - 1) {
       canvas.clipPath(
         Path()
           ..fillType = PathFillType.evenOdd
@@ -1462,6 +1649,8 @@ class _TipPainter extends CustomPainter {
     required this.palette,
     required this.tipStyle,
     required this.route,
+    required this.cueClock,
+    required this.cue,
     required this.visual,
     required this.animatedVisual,
     required this.rejection,
@@ -1469,6 +1658,7 @@ class _TipPainter extends CustomPainter {
     required this.reduced,
   }) : super(
          repaint: Listenable.merge([
+           if (puzzle.portal != null) cueClock,
            visual,
            animatedVisual,
            rejection,
@@ -1480,6 +1670,8 @@ class _TipPainter extends CustomPainter {
   final BoardPalette palette;
   final PathTip tipStyle;
   final List<int> route;
+  final AnimationController cueClock;
+  final _BoardCue? Function() cue;
   final ValueNotifier<TipVisual?> visual;
   final ValueNotifier<({Offset tip, double scale})?> animatedVisual;
   final AnimationController rejection;
@@ -1491,8 +1683,8 @@ class _TipPainter extends CustomPainter {
     // The rejection layer draws the tip only while an active rejection animates.
     if (rejection.isAnimating &&
         !reduced &&
-        rejectedMove() != null &&
-        rejectedMove()!.reason != MoveRejection.wall)
+        (rejectedMove()?.reason == MoveRejection.checkpoint ||
+            rejectedMove()?.reason == MoveRejection.finish))
       return;
     final v =
         visual.value ??
@@ -1500,14 +1692,58 @@ class _TipPainter extends CustomPainter {
     final anim = reduced ? null : animatedVisual.value;
     canvas.save();
     canvas.scale(size.width / puzzle.size);
+    final jump = cueClock.isAnimating && !reduced ? cue() : null;
+    if (jump?.kind == _CueKind.portal &&
+        jump!.other == v.cell &&
+        v.extension < .04 &&
+        puzzle.numbers[v.cell] == 0) {
+      // A moving finger always wins over the handoff animation.
+      final t = cueClock.value;
+      if (t < .70) {
+        final entering = t < .29;
+        final progress = entering ? t / .29 : (t - .29) / .41;
+        final scale = entering
+            ? 1 - Curves.easeIn.transform(progress)
+            : Curves.easeOutBack.transform(progress);
+        final center = TipTracker.centerOf(
+          puzzle,
+          entering ? jump.cell : v.cell,
+        );
+        if (scale > .015)
+          paintPathTip(
+            canvas,
+            center,
+            tipRadiusOf(tipStyle) * scale,
+            tipStyle,
+            palette,
+          );
+        canvas.restore();
+        return;
+      }
+    }
+    var position = anim?.tip ?? v.tip;
+    var scale = anim?.scale ?? 1.0;
+    final hit = rejection.isAnimating && !reduced ? rejectedMove() : null;
+    if (hit?.reason == MoveRejection.wall && hit!.from == v.cell && !v.trim) {
+      final normal = TipTracker.centerOf(puzzle, hit.target) - v.center;
+      final d = position - v.center;
+      final reach = d.dx * normal.dx + d.dy * normal.dy;
+      if (reach > 0) {
+        final phase = math.min(1.0, rejection.value * 2.5);
+        final kick = math.sin(math.pi * phase) * (1 - phase);
+        final limit = puzzle.numbers[v.cell] == 0 ? .115 : .045;
+        position -= normal * math.min(reach, limit * kick);
+        scale = math.min(scale, 1.0) - .19 * kick;
+      }
+    }
     paintTip(
       canvas,
       puzzle,
       palette,
       tipStyle,
       v,
-      drawTip: anim?.tip,
-      tipScale: anim?.scale ?? 1.0,
+      drawTip: position,
+      tipScale: scale,
     );
     canvas.restore();
   }
@@ -1528,6 +1764,9 @@ class _RejectionPainter extends CustomPainter {
     required this.puzzle,
     required this.animation,
     required this.issue,
+    required this.cueClock,
+    required this.cue,
+    required this.next,
     required this.attemptFrom,
     required this.attemptTarget,
     required this.routeColor,
@@ -1535,9 +1774,18 @@ class _RejectionPainter extends CustomPainter {
     required this.palette,
     required this.tipStyle,
     required this.reducedMotion,
-  }) : super(repaint: Listenable.merge([animation, GameAssetCache.instance]));
+  }) : super(
+         repaint: Listenable.merge([
+           animation,
+           cueClock,
+           GameAssetCache.instance,
+         ]),
+       );
   final Puzzle puzzle;
   final AnimationController animation;
+  final AnimationController cueClock;
+  final _BoardCue? Function() cue;
+  final int next;
   final RejectedMove? Function() issue;
   final int? Function() attemptFrom, attemptTarget;
   final Color routeColor, tipColor;
@@ -1547,14 +1795,20 @@ class _RejectionPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (reducedMotion) return;
+    final effects = _BoardEffects(
+      canvas,
+      puzzle,
+      palette,
+      size.width / puzzle.size,
+    );
+    if (cueClock.isAnimating) cue()?.paint(effects, cueClock.value);
     final move = issue();
     final origin = attemptFrom(), destination = attemptTarget();
     if (move == null ||
-        move.reason == MoveRejection.wall ||
         origin == null ||
         destination == null ||
-        !animation.isAnimating ||
-        reducedMotion)
+        !animation.isAnimating)
       return;
     final side = size.width / puzzle.size;
     Offset center(int cell) => Offset(
@@ -1563,6 +1817,32 @@ class _RejectionPainter extends CustomPainter {
     );
     final from = center(origin), to = center(destination);
     final t = animation.value;
+    if (move.reason == MoveRejection.wall) {
+      // A glint splits along the struck face. Use the actual wall, which
+      // can be several tiles from the finger after a forced ice slide.
+      final a = center(move.from), b = center(move.target);
+      final contact = (a + b) / 2;
+      final axis = (b - a) / side;
+      final tangent = Offset(-axis.dy, axis.dx);
+      final phase = Curves.easeOutCubic.transform(math.min(1.0, t * 1.55));
+      final stroke = Paint()
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = (side * .038).clamp(1.6, 4.0)
+        ..color = Colors.white.withValues(alpha: 1 - phase * phase);
+      for (final sign in [-1, 1]) {
+        final direction = tangent * (sign * side);
+        canvas.drawLine(
+          contact + direction * (.34 * phase),
+          contact + direction * (.13 + .27 * phase),
+          stroke,
+        );
+      }
+      return;
+    }
+    effects.blocked(move, next, t);
+    if (move.reason != MoveRejection.checkpoint &&
+        move.reason != MoveRejection.finish)
+      return;
     final segment = t < .18
         ? Curves.easeOut.transform(t / .18)
         : t < .44
@@ -1570,8 +1850,7 @@ class _RejectionPainter extends CustomPainter {
         : t < .66
         ? 0.16 * math.sin(((t - .44) / .22) * math.pi)
         : 0.0;
-    // Wall collisions paint in the board layer. Keep checkpoint numbers
-    // unobscured for the other rejected moves that reach this painter.
+    // Stop short of the destination number.
     final distance = puzzle.numbers[destination] != 0 ? .72 : 1.0;
     final checkpoint = puzzle.numbers[origin] != 0;
     final end = segment * distance;
@@ -1608,6 +1887,7 @@ class _RejectionPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RejectionPainter oldDelegate) =>
       oldDelegate.puzzle != puzzle ||
+      oldDelegate.next != next ||
       oldDelegate.routeColor != routeColor ||
       oldDelegate.tipColor != tipColor ||
       oldDelegate.tipStyle != tipStyle ||

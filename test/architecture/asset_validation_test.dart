@@ -22,6 +22,48 @@ String _libSource() => [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'checkpoint medallions stay centered when the route changes state',
+    () async {
+      for (final asset in [
+        SemanticAsset.boardIvory,
+        SemanticAsset.boardGold,
+        SemanticAsset.boardJade,
+      ]) {
+        final codec = await ui.instantiateImageCodec(
+          await File(asset.path).readAsBytes(),
+        );
+        final image = (await codec.getNextFrame()).image;
+        codec.dispose();
+        try {
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          // Check the visible rim, ignoring translucent fringe and shadows.
+          for (final horizontal in [true, false]) {
+            final length = horizontal ? image.width : image.height;
+            final middle = (horizontal ? image.height : image.width) ~/ 2;
+            final opaque = List.generate(length, (i) => i).where((i) {
+              final pixel = horizontal
+                  ? middle * image.width + i
+                  : i * image.width + middle;
+              return bytes.getUint8(pixel * 4 + 3) >= 180;
+            });
+            expect(opaque.first, greaterThan(4), reason: asset.path);
+            expect(opaque.last, lessThan(length - 5), reason: asset.path);
+            expect(
+              (opaque.first + opaque.last) / 2,
+              closeTo((length - 1) / 2, 1.5),
+              reason: asset.path,
+            );
+          }
+        } finally {
+          image.dispose();
+        }
+      }
+    },
+  );
+
   test('every tip has artwork and the tips folder holds nothing else', () {
     final expected = {for (final tip in PathTip.values) tipAssetPath(tip)};
     final found = {

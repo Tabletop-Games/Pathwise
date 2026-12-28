@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +45,49 @@ class CampaignJourneyView extends StatefulWidget {
   State<CampaignJourneyView> createState() => _CampaignJourneyViewState();
 }
 
-class _CampaignJourneyViewState extends State<CampaignJourneyView> {
+class _CampaignJourneyViewState extends State<CampaignJourneyView>
+    with SingleTickerProviderStateMixin {
+  final _world = _WorldCache();
+  late final _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  );
+  int? _gate;
+  int? _offered;
+  bool _opening = false;
+
+  void _showGate() {
+    final scroll = _scroll;
+    if (scroll != null && scroll.hasClients) {
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+    }
+  }
+
+  Future<void> _unlock(int chapter) async {
+    if (!mounted || _gate != chapter || _opening) return;
+    _opening = true;
+    _showGate();
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (!reduced) {
+      try {
+        await _reveal.forward(from: 0).orCancel;
+      } on TickerCanceled {
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _gate = null;
+      _opening = false;
+      _lastFocusedLevel = context.read<AppModel>().highestUnlocked;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reveal.reset();
+      _focusLevel(context.read<AppModel>().highestUnlocked);
+    });
+  }
+
   static const _slotsPerChapter = chapterSize + 2;
 
   ScrollController? _scroll;
@@ -74,7 +117,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
     final target = _focusedOffset(
       _slotForLevel(math.min(level, _maxLevelForExtent(_extent))),
       viewportHeight,
-    );
+    ).clamp(0.0, scroll.position.maxScrollExtent).toDouble();
     if (MediaQuery.disableAnimationsOf(context) ||
         (target - scroll.offset).abs() > viewportHeight * 2.5) {
       scroll.jumpTo(target);
@@ -107,6 +150,8 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
 
   @override
   void dispose() {
+    _reveal.dispose();
+    _world.clear();
     _scroll?.dispose();
     super.dispose();
   }
@@ -118,7 +163,31 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
     final highContrast =
         model.theme == PathwiseTheme.signal ||
         MediaQuery.highContrastOf(context);
-    final highest = model.highestUnlocked;
+    final frontier = chapterFor(model.highestUnlocked);
+    final previousChapter = frontier - 1;
+    if (frontier > 0 &&
+        model.highestUnlocked == frontier * chapterSize + 1 &&
+        model.chapterReady(previousChapter)) {
+      _gate = previousChapter;
+    }
+    final gate = _gate;
+    if (gate != null && ModalRoute.isCurrentOf(context) == true) {
+      if (model.chapterClaimed(gate) && !_opening) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _unlock(gate));
+      } else if (_offered != gate && !model.storageError) {
+        _offered = gate;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              !model.chapterReady(gate) ||
+              ModalRoute.isCurrentOf(context) != true)
+            return;
+          _showGate();
+          showChapterReward(context, gate);
+        });
+      }
+    }
+    final highest = gate == null ? model.highestUnlocked : chapterEnd(gate);
+    final limit = (chapterFor(highest) + 1) * _slotsPerChapter;
     final treasureCount = model.pendingChapterChests.length;
 
     if (_lastFocusedLevel != highest) _visibleChapter = null;
@@ -227,7 +296,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                   IconButton(
                     tooltip: 'Recenter on current level',
                     icon: Icon(Icons.my_location, color: palette.ink),
-                    onPressed: () => _focusLevel(model.highestUnlocked),
+                    onPressed: () => _focusLevel(highest),
                   ),
                 ),
               ],
@@ -308,6 +377,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                       child: RepaintBoundary(
                         child: CustomPaint(
                           painter: _JourneyWorldPainter(
+                            cache: _world,
                             scroll: _scroll!,
                             bottomInset: bottom,
                             extent: _extent,
@@ -330,15 +400,25 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                         key: ObjectKey(_scroll),
                         padding: EdgeInsets.zero,
                         reverse: true,
+                        physics: const ClampingScrollPhysics(),
+                        itemCount: limit + 2,
+                        scrollCacheExtent: ScrollCacheExtent.pixels(
+                          _extent * 2,
+                        ),
                         itemExtent: _extent,
                         controller: _scroll,
-                        itemBuilder: (context, index) => _buildStop(
-                          context,
-                          model,
-                          palette,
-                          highContrast,
-                          index,
-                        ),
+                        itemBuilder: (context, index) {
+                          // Reserve the two rows above the chest. The clouds
+                          // paint outside this clipped viewport, behind the HUD.
+                          if (index >= limit) return const SizedBox.shrink();
+                          return _buildStop(
+                            context,
+                            model,
+                            palette,
+                            highContrast,
+                            index,
+                          );
+                        },
                       ),
                     ),
                     for (final top in [true, false])
@@ -368,6 +448,49 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView> {
                           ),
                         ),
                       ),
+                    AnimatedBuilder(
+                      animation: _scroll!,
+                      builder: (context, _) {
+                        final scroll = _scroll!;
+                        final offset = scroll.hasClients
+                            ? scroll.offset
+                            : scroll.initialScrollOffset;
+                        final edge =
+                            constraints.maxHeight -
+                            bottom -
+                            limit * _extent +
+                            offset;
+                        if (edge <= 0) return const SizedBox.shrink();
+                        // Bleed the artwork past the screen edge, above the terrain
+                        // scrim. Keep the lock anchored to the playable viewport.
+                        final inset = insets.top + 48 + 12;
+                        final height = inset + 2 * _extent;
+                        return Positioned(
+                          left: 0,
+                          right: 0,
+                          height: height,
+                          top: edge - height,
+                          child: IgnorePointer(
+                            child: AnnotatedRegion<SystemUiOverlayStyle>(
+                              value:
+                                  (palette.dark
+                                          ? SystemUiOverlayStyle.light
+                                          : SystemUiOverlayStyle.dark)
+                                      .copyWith(
+                                        statusBarColor: Colors.transparent,
+                                        systemStatusBarContrastEnforced: false,
+                                      ),
+                              child: _CloudGate(
+                                chapter: chapterFor(highest) + 1,
+                                animation: _reveal,
+                                palette: palette,
+                                inset: inset,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     Positioned(top: 0, left: 0, right: 0, child: controls),
                   ],
                 );
@@ -650,43 +773,32 @@ class _JourneyNode extends StatelessWidget {
                         customBorder: shape,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(11, 3, 11, 12),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (!playable)
-                                Icon(
-                                  Icons.lock_rounded,
-                                  color: numberInk,
-                                  size: 12,
-                                ),
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    '$level',
-                                    maxLines: 1,
-                                    style: GameText.numeric(
-                                      TextStyle(
-                                        color: numberInk,
-                                        fontFamily: 'Bricolage',
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -.5,
-                                        fontSize: current ? 26 : 21,
-                                        shadows: [
-                                          Shadow(
-                                            offset: const Offset(0, 1),
-                                            color: playable && !current
-                                                ? Colors.white54
-                                                : Colors.black45,
-                                          ),
-                                        ],
-                                        height: 1.05,
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '$level',
+                                maxLines: 1,
+                                style: GameText.numeric(
+                                  TextStyle(
+                                    color: numberInk,
+                                    fontFamily: 'Bricolage',
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -.5,
+                                    fontSize: current ? 26 : 21,
+                                    shadows: [
+                                      Shadow(
+                                        offset: const Offset(0, 1),
+                                        color: playable && !current
+                                            ? Colors.white54
+                                            : Colors.black45,
                                       ),
-                                    ),
+                                    ],
+                                    height: 1.05,
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

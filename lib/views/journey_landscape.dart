@@ -311,6 +311,7 @@ List<_CrossingSpan> _crossingSpans(JourneyTrail template) => switch (template) {
 
 class _JourneyWorldPainter extends CustomPainter {
   _JourneyWorldPainter({
+    required this.cache,
     required this.scroll,
     required this.bottomInset,
     required this.extent,
@@ -319,6 +320,7 @@ class _JourneyWorldPainter extends CustomPainter {
     required this.highestUnlocked,
   }) : super(repaint: Listenable.merge([scroll, GameAssetCache.instance]));
 
+  final _WorldCache cache;
   final ScrollController scroll;
   final double bottomInset;
   final double extent;
@@ -391,6 +393,38 @@ class _JourneyWorldPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final offset = _scrollOffset() - bottomInset;
+    final signature = (
+      size,
+      extent,
+      palette,
+      highContrast,
+      highestUnlocked,
+      GameAssetCache.instance.revision,
+    );
+    final margin = 3 * extent;
+    if (cache.picture == null ||
+        cache.signature != signature ||
+        (offset - cache.origin).abs() > margin) {
+      cache.clear();
+      final recorder = ui.PictureRecorder();
+      final buffered = Size(size.width, size.height + margin * 2);
+      _record(
+        Canvas(recorder, Offset.zero & buffered),
+        buffered,
+        offset - margin,
+      );
+      cache.picture = recorder.endRecording();
+      cache.origin = offset;
+      cache.signature = signature;
+    }
+    canvas.save();
+    canvas.clipRect(Offset.zero & size, doAntiAlias: false);
+    canvas.translate(0, offset - cache.origin - margin);
+    canvas.drawPicture(cache.picture!);
+    canvas.restore();
+  }
+
+  void _record(Canvas canvas, Size size, double offset) {
     final minSlot = math.max(0, (offset / extent).floor() - 3);
     final maxSlot = ((offset + size.height) / extent).ceil() + 3;
 
@@ -1117,4 +1151,155 @@ class _JourneyWorldPainter extends CustomPainter {
       palette != oldDelegate.palette ||
       highContrast != oldDelegate.highContrast ||
       highestUnlocked != oldDelegate.highestUnlocked;
+}
+
+/// One buffered display list per map. Scrolling inside the margin only
+/// translates recorded commands, including the sampled trail and bridges.
+class _WorldCache {
+  ui.Picture? picture;
+  Object? signature;
+  double origin = 0;
+
+  void clear() {
+    picture?.dispose();
+    picture = null;
+  }
+}
+
+class _CloudGate extends StatelessWidget {
+  const _CloudGate({
+    required this.chapter,
+    required this.inset,
+    required this.animation,
+    required this.palette,
+  });
+  final int chapter;
+  final double inset;
+  final Animation<double> animation;
+  final BoardPalette palette;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: animation,
+    child: Image.asset(
+      'assets/art/biomes/chapter_clouds.webp',
+      fit: BoxFit.fill,
+      excludeFromSemantics: true,
+      color: palette.dark ? const Color(0xff8896bd) : null,
+      colorBlendMode: BlendMode.modulate,
+    ),
+    builder: (context, child) {
+      final t = animation.value;
+      final split = const Interval(
+        .24,
+        1,
+        curve: Curves.easeInOutCubic,
+      ).transform(t);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(
+            opacity: 1 - split,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: palette.dark
+                      ? const [
+                          Color(0xff172941),
+                          Color(0xff495775),
+                          Color(0xff495775),
+                          Color(0x00495775),
+                        ]
+                      : const [
+                          Color(0xff589bc3),
+                          Color(0xffbde5ef),
+                          Color(0xffffeed5),
+                          Color(0x00ffeed5),
+                        ],
+                  stops: const [0, .4, .65, .83],
+                ),
+              ),
+            ),
+          ),
+          if (split == 0)
+            child!
+          else if (split < 1)
+            for (final side in [-1.0, 1.0])
+              FractionalTranslation(
+                translation: Offset(side * split * .7, -split * .24),
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (bounds) => LinearGradient(
+                    begin: Alignment(side, 0),
+                    end: Alignment(-side, 0),
+                    colors: const [Colors.white, Colors.transparent],
+                    stops: const [.43, .61],
+                  ).createShader(bounds),
+                  child: child!,
+                ),
+              ),
+          Padding(
+            padding: EdgeInsets.only(top: inset),
+            child: Center(
+              child: Opacity(
+                opacity: 1 - split,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: const Color(0xffc79546),
+                      width: 2,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0xff946635), offset: Offset(0, 2)),
+                      BoxShadow(
+                        color: Color(0x44354d68),
+                        blurRadius: 12,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(7, 6, 18, 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: palette.route,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Icon(
+                              t < .16
+                                  ? Icons.lock_rounded
+                                  : Icons.lock_open_rounded,
+                              size: 18,
+                              color: palette.onRoute,
+                              semanticLabel: t < .16 ? 'Locked' : 'Unlocked',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'Chapter ${chapter + 1}',
+                            style: GameText.heading(palette),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

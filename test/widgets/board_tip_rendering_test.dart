@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -10,6 +11,7 @@ import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/user_preferences.dart';
+import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 
 import '../support/fixtures.dart';
@@ -62,6 +64,81 @@ class _TestBoardControls implements BoardControls, RejectionControls {
 }
 
 void main() {
+  testWidgets(
+    'leaving the portal during its handoff immediately moves the tip',
+    (tester) async {
+      await tester.runAsync(() async {
+        final cache = GameAssetCache.instance;
+        final loaded = Completer<void>();
+        void check() {
+          if (!loaded.isCompleted &&
+              cache.imageFor(tipAssetPath(PathTip.classic)) != null)
+            loaded.complete();
+        }
+
+        cache.addListener(check);
+        try {
+          check();
+          await loaded.future.timeout(const Duration(seconds: 10));
+        } finally {
+          cache.removeListener(check);
+        }
+      });
+      final puzzle = Puzzle(3, [0, 2], portal: (1, 6));
+      final controls = _TestBoardControls(
+        GameController(VerifiedPuzzle(puzzle, [0, 1, 6, 3, 4, 7, 8, 5, 2])),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.square(
+              dimension: 300,
+              child: StatefulBuilder(
+                builder: (context, update) {
+                  controls.changed = () => update(() {});
+                  return PuzzleBoard(
+                    model: controls,
+                    puzzle: puzzle,
+                    palette: BoardPalette.palettes[PathwiseTheme.field]!,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      final origin = tester.getTopLeft(
+        find.byKey(const ValueKey('puzzle-grid')),
+      );
+      final drag = await tester.startGesture(origin + const Offset(50, 50));
+      await drag.moveTo(origin + const Offset(150, 50));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 45));
+      expect(controls.path, [0, 1, 6]);
+      await drag.moveTo(origin + const Offset(50, 250));
+      await drag.moveTo(origin + const Offset(50, 150));
+      await tester.pump();
+      expect(controls.path, [0, 1, 6, 3]);
+      final layer = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('pointer-layer')),
+      );
+      await tester.runAsync(() async {
+        final image = await layer.toImage();
+        final pixels = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        int alpha(int x, int y) =>
+            pixels.getUint8((y * image.width + x) * 4 + 3);
+        expect(alpha(50, 150), greaterThan(0));
+        expect(alpha(150, 50), 0);
+        expect(alpha(50, 250), 0);
+        image.dispose();
+      });
+      await drag.up();
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets(
     'PuzzleBoard renders non-classic cosmetic at rest, during drag, and at dead end',
     (tester) async {

@@ -789,14 +789,18 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
     final equipped = tip != null
         ? model.equippedTip == tip
         : theme != null && model.theme == theme;
+    final stacked =
+        widget.reveal ||
+        MediaQuery.sizeOf(context).width < 350 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17;
     final art = SizedBox.square(
-      dimension: widget.reveal ? 112 : 52,
+      dimension: widget.reveal ? 84 : 52,
       child: tip != null
           ? TipArtwork(tip: tip, palette: palette)
           : boost != null
           ? SemanticAssetImage(
               semanticAssetForBoost(boost),
-              size: widget.reveal ? 112 : 52,
+              size: widget.reveal ? 84 : 52,
             )
           : theme != null
           ? ClipRRect(
@@ -807,41 +811,64 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
             )
           : SemanticAssetImage(
               SemanticAsset.coinPackSilver,
-              size: widget.reveal ? 112 : 52,
+              size: widget.reveal ? 84 : 52,
             ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return GameCard(
+      padding: const EdgeInsets.all(12),
       child: Flex(
-        direction: widget.reveal ? Axis.vertical : Axis.horizontal,
+        direction: stacked ? Axis.vertical : Axis.horizontal,
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.reveal)
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: .88, end: 1),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 310),
-              curve: Curves.easeOut,
-              builder: (context, scale, child) =>
-                  Transform.scale(scale: scale, child: child),
-              child: art,
+            Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                Center(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: .88, end: 1),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 310),
+                    curve: Curves.easeOut,
+                    builder: (context, scale, child) =>
+                        Transform.scale(scale: scale, child: child),
+                    child: art,
+                  ),
+                ),
+                if (!isClaimed && widget.onSkip != null && !_busy)
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: TextButton(
+                      onPressed: widget.onSkip,
+                      style: TextButton.styleFrom(
+                        foregroundColor: palette.ink,
+                        minimumSize: const Size(56, 48),
+                      ),
+                      child: const Text('Skip'),
+                    ),
+                  ),
+              ],
             )
           else
             art,
           SizedBox(width: 12, height: widget.reveal ? 8 : 0),
           Flexible(
             child: Column(
-              crossAxisAlignment: widget.reveal
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: stacked
                   ? CrossAxisAlignment.center
                   : CrossAxisAlignment.start,
               children: [
+                if (!isClaimed)
+                  Text('New discovery', style: GameText.caption(palette)),
                 Text(
                   tip?.label ??
                       theme?.label ??
                       (boost != null
                           ? '${boost.multiplier}× ${boost.title}'
                           : '${discovery.coinAmount} ${discovery.coinAmount == 1 ? 'coin' : 'coins'}'),
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: palette.ink,
                     fontWeight: FontWeight.w800,
@@ -850,8 +877,8 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                 ),
                 if (isClaimed) ...[
                   const SizedBox(height: 4),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Icon(
                         Icons.verified_rounded,
@@ -966,16 +993,6 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                           }
                         : null,
                   ),
-                  if (widget.onSkip != null && !_busy)
-                    TextButton(
-                      onPressed: widget.onSkip,
-                      style: TextButton.styleFrom(
-                        foregroundColor: palette.ink,
-                        backgroundColor: palette.surface,
-                        minimumSize: const Size(72, 48),
-                      ),
-                      child: const Text('Skip'),
-                    ),
                 ],
               ],
             ),

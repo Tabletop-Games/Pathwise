@@ -26,7 +26,6 @@ import '../ui/game_ui.dart';
 import '../viewmodels/streak_viewmodel.dart';
 import '../viewmodels/time_attack_viewmodel.dart';
 import 'components/ad_banner.dart';
-import 'components/chapter_reward_dialog.dart';
 import 'components/economy_navigation.dart';
 import 'components/puzzle_board.dart';
 import 'falling_crate.dart';
@@ -113,8 +112,12 @@ class PuzzleView extends StatelessWidget {
     if (id == null) return const SizedBox.shrink();
     final palette = BoardPalette.palettes[model.theme]!;
     final puzzle = model.puzzle;
+    final biome = id.mode == PlayMode.levels
+        ? biomeForChapter(chapterFor(id.level))
+        : null;
     if (model.pendingMechanicTutorials.isNotEmpty) {
       return MechanicTutorialView(
+        biome: biome,
         key: ValueKey(model.pendingMechanicTutorials.first.id),
         mechanic: model.pendingMechanicTutorials.first,
         onAcknowledge: (skipped) => model.acknowledgeMechanic(
@@ -230,6 +233,7 @@ class PuzzleView extends StatelessWidget {
               ],
             ),
       body: AtmosphericBackdrop(
+        biome: biome,
         scenic: true,
         child: SafeArea(
           top: false,
@@ -434,10 +438,11 @@ class PuzzleView extends StatelessWidget {
                   ),
                 ],
                 if (model.complete && !timed) ...[
-                  const Positioned.fill(
+                  Positioned.fill(
                     child: AtmosphericBackdrop(
+                      biome: biome,
                       scenic: true,
-                      child: SizedBox.expand(),
+                      child: const SizedBox.expand(),
                     ),
                   ),
                   BlockSemantics(
@@ -708,7 +713,7 @@ class _CompletionState extends State<_Completion> {
           model.chapterReady(chapter) &&
           !model.storageError &&
           ModalRoute.isCurrentOf(context) == true) {
-        showChapterReward(context, chapter);
+        onReturnToLevels?.call();
       }
     });
   }
@@ -746,9 +751,11 @@ class _CompletionState extends State<_Completion> {
   @override
   Widget build(BuildContext context) {
     final next = switch (id.mode) {
-      PlayMode.levels when model.canPlayLevel(id.level + 1) => PuzzleId.level(
-        id.level + 1,
-      ),
+      PlayMode.levels
+          when model.canPlayLevel(id.level + 1) &&
+              (id.level % chapterSize != 0 ||
+                  !model.chapterReady(chapterFor(id.level))) =>
+        PuzzleId.level(id.level + 1),
       PlayMode.daily when id.checkpoint != null => model.dailyCurrent(
         id.value as String,
       ),
@@ -879,14 +886,14 @@ class _CompletionState extends State<_Completion> {
       hero = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!largeText)
+          if (!largeText && model.latestDiscovery == null)
             SemanticAssetImage.path(
               journeyLandmarkPath(id.level),
               size: MediaQuery.sizeOf(context).height < 600
                   ? 32
                   : MediaQuery.sizeOf(context).height < 680
                   ? 68
-                  : 108,
+                  : 80,
             ),
           _AttemptStarsRow(
             stars: model.attemptStars,
@@ -917,6 +924,20 @@ class _CompletionState extends State<_Completion> {
             model,
             onRewardFlowFinished: _revealCompletionBonus,
             key: ValueKey(id.level),
+          ),
+        if (showMystery)
+          DiscoveryRow(
+            model.latestDiscovery!,
+            reveal: true,
+            onSkip: () {
+              model.skipLatestDiscovery();
+              if (next == null) {
+                Navigator.pop(context);
+              } else {
+                _openNextLevel(context, model, next);
+              }
+            },
+            key: ValueKey(model.latestDiscovery!.number),
           ),
         if (hasDetails)
           Padding(
@@ -971,20 +992,6 @@ class _CompletionState extends State<_Completion> {
           ),
         if (isFinalDaily)
           _DailyCelebration(model: model, id: id, palette: palette),
-        if (showMystery)
-          DiscoveryRow(
-            model.latestDiscovery!,
-            reveal: true,
-            onSkip: () {
-              model.skipLatestDiscovery();
-              if (next == null) {
-                Navigator.pop(context);
-              } else {
-                _openNextLevel(context, model, next);
-              }
-            },
-            key: ValueKey(model.latestDiscovery!.number),
-          ),
         if (showProgress && _detailsOpen)
           MysteryDiscoveryCard(model: model, palette: palette),
         if (recent.isNotEmpty && (!isLevel || _detailsOpen)) ...[
@@ -1069,16 +1076,23 @@ class _CompletionState extends State<_Completion> {
           if (next != null) leaveAction,
         ],
         centeredAction: isCampaignMilestone
-            ? GameButton(
-                label: 'Share milestone',
-                icon: Icons.share_outlined,
-                compact: true,
-                variant: GameButtonVariant.secondary,
-                onPressed: () => const ShareDestinationService().open(
-                  ShareResult.level(level: id.level, total: model.levelsSolved),
-                  ShareDestination.android,
+            ? Tooltip(
+                message: 'Share milestone',
+                child: GameButton(
+                  label: '',
+                  semanticLabel: 'Share milestone',
+                  icon: Icons.share_outlined,
+                  compact: true,
+                  variant: GameButtonVariant.tertiary,
+                  onPressed: () => const ShareDestinationService().open(
+                    ShareResult.level(
+                      level: id.level,
+                      total: model.levelsSolved,
+                    ),
+                    ShareDestination.android,
+                  ),
+                  expand: false,
                 ),
-                expand: false,
               )
             : null,
       ),

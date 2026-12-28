@@ -671,6 +671,7 @@ void main() {
       try {
         await tester.pump();
         expect(find.bySemanticsLabel('Level 37, current'), findsOneWidget);
+        expect(find.byIcon(Icons.lock_rounded), findsNothing);
         expect(
           find.bySemanticsLabel('Level 38, locked. Clear Level 37 to unlock'),
           findsOneWidget,
@@ -828,8 +829,20 @@ void main() {
     expect(find.text('Claim chapter reward'), findsNothing);
     final coins = model.coinBalance;
     final hints = model.hintsRemaining;
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(CampaignJourneyView), findsOneWidget);
     expect(find.text('Claim treasure'), findsOneWidget);
+    expect(find.text('26'), findsNothing);
+    final list = tester
+        .widget<ListView>(
+          find.descendant(
+            of: find.byType(CampaignJourneyView),
+            matching: find.byType(ListView),
+          ),
+        )
+        .controller!;
+    final lockedEnd = list.position.maxScrollExtent;
+    expect(list.offset, closeTo(lockedEnd, .1));
     expect(model.coinBalance, coins);
     expect(model.hintsRemaining, hints);
     await tester.tap(find.text('Claim treasure'));
@@ -842,10 +855,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Claim chapter reward'), findsNothing);
 
-    final returnToLevels = _journeyButton();
-    await tester.ensureVisible(returnToLevels);
-    await tester.tap(returnToLevels);
     await tester.pumpAndSettle();
+    expect(find.text('26'), findsOneWidget);
+    expect(list.position.maxScrollExtent, greaterThan(lockedEnd));
+    list.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(find.text('50'), findsOneWidget);
+    expect(find.text('51'), findsNothing);
+    expect(find.text('Chapter 3'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
     expect(find.byType(CampaignJourneyView), findsOneWidget);
     expect(model.activeId, isNull);
     await tester.pumpWidget(const SizedBox.shrink());

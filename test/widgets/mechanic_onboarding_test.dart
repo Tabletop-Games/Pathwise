@@ -189,6 +189,10 @@ void main() {
             mechanic == MechanicTutorial.gate) {
           await drag.moveTo(at(1));
           await tester.pump();
+          expect(
+            tester.getRect(find.byKey(const ValueKey('puzzle-grid'))),
+            grid,
+          );
           await drag.moveTo(at(0));
         }
         final partialSteps = switch (mechanic) {
@@ -200,6 +204,10 @@ void main() {
         for (final cell in partialSteps) {
           await drag.moveTo(at(cell));
           await tester.pump();
+          expect(
+            tester.getRect(find.byKey(const ValueKey('puzzle-grid'))),
+            grid,
+          );
         }
         // Mechanic demonstrated, but puzzle is incomplete: Continue must stay disabled.
         expect(find.text('Well done!'), findsNothing);

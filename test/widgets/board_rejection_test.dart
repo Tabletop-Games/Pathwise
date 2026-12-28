@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show Random;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -215,6 +216,11 @@ void main() {
       });
       await gesture.moveTo(origin + const Offset(50, 50));
       await gesture.moveTo(origin + const Offset(150, 50));
+      for (var i = 0; i < 100; i++) {
+        await gesture.moveTo(origin + const Offset(270, 50));
+        await gesture.moveTo(origin + const Offset(97, 50));
+        await gesture.moveTo(origin + const Offset(130, 50));
+      }
       expect(controls.errors, 2, reason: 'retrying the wall rearms it');
       expect(controls.path, [0]);
       await gesture.up();
@@ -224,6 +230,278 @@ void main() {
     },
   );
 
+  testWidgets(
+    'seams resist jitter while fast sweeps and turns stay reversible',
+    (tester) async {
+      final puzzle = Puzzle(3, [0, 8]);
+      final controls = _Controls(
+        GameController(VerifiedPuzzle(puzzle, [0, 1, 2, 5, 4, 3, 6, 7, 8])),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox.square(
+              dimension: 300,
+              child: StatefulBuilder(
+                builder: (context, update) {
+                  controls.changed = () => update(() {});
+                  return PuzzleBoard(
+                    model: controls,
+                    puzzle: puzzle,
+                    palette: BoardPalette.palettes[PathwiseTheme.field]!,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      final origin = tester.getTopLeft(
+        find.byKey(const ValueKey('puzzle-grid')),
+      );
+      final drag = await tester.startGesture(origin + const Offset(50, 50));
+      final other = await tester.startGesture(origin + const Offset(150, 50));
+      await other.moveTo(origin + const Offset(250, 50));
+      await other.up();
+      expect(controls.path, [0]);
+      Future<void> move(double x, double y) =>
+          drag.moveTo(origin + Offset(x, y));
+      for (var i = 0; i < 100; i++) {
+        final jitter = 1.0 + i % 4;
+        await move(100 + jitter, 50);
+        await move(100 - jitter, 50);
+        expect(controls.path, [0]);
+        await move(110, 50);
+        await move(100 - jitter, 50);
+        expect(controls.path, [0, 1]);
+        await move(250, 50);
+        await move(250, 150);
+        await move(50, 150);
+        expect(controls.path, [0, 1, 2, 5, 4, 3]);
+        await move(250, 150);
+        await move(250, 50);
+        await move(50, 50);
+        expect(controls.path, [0]);
+        if (i % 5 == 0) await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(controls.errors, 0);
+      await move(150, 150);
+      expect(controls.path, [
+        0,
+      ], reason: 'an exact corner must not invent a turn');
+      await move(50, 50);
+      await move(-30, 50);
+      await move(250, 50);
+      expect(controls.path, [
+        0,
+        1,
+        2,
+      ], reason: 'a fast return through the tip resumes the stroke');
+      await move(50, 50);
+      await drag.cancel();
+      expect(controls.game.isDrawing, isFalse);
+      final restart = await tester.startGesture(origin + const Offset(50, 50));
+      await restart.moveTo(origin + const Offset(50, 250));
+      await restart.up();
+      expect(controls.path, [0, 3, 6]);
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('dense boards preserve every crossing at mixed input rates', (
+    tester,
+  ) async {
+    const size = 7;
+    final snake = [
+      for (var row = 0; row < size; row++)
+        for (var col = 0; col < size; col++)
+          row * size + (row.isEven ? col : size - 1 - col),
+    ];
+    final puzzle = Puzzle(size, [0, 24, 48]);
+    final controls = _Controls(GameController(VerifiedPuzzle(puzzle, snake)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 280,
+            child: StatefulBuilder(
+              builder: (context, update) {
+                controls.changed = () => update(() {});
+                return PuzzleBoard(
+                  model: controls,
+                  puzzle: puzzle,
+                  palette: BoardPalette.palettes[PathwiseTheme.blackwater]!,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    final origin = tester.getTopLeft(find.byKey(const ValueKey('puzzle-grid')));
+    final random = Random(3401);
+    Offset point(int cell) =>
+        origin +
+        Offset(
+          (cell % size) * 40 + 10 + 20 * random.nextDouble(),
+          (cell ~/ size) * 40 + 10 + 20 * random.nextDouble(),
+        );
+    final drag = await tester.startGesture(point(0));
+    var index = 0;
+    for (var frame = 0; frame < 480; frame++) {
+      // Vary event batching, swipe length and direction independently.
+      for (var sample = 0; sample <= frame % 4; sample++) {
+        final forward = index == 0 || (index < 47 && random.nextInt(5) < 3);
+        final step = forward ? 1 : -1;
+        final row = index ~/ size;
+        final available = forward ? row * size + 6 - index : index - row * size;
+        final count = available == 0 ? 1 : 1 + random.nextInt(available);
+        index = (index + step * count).clamp(0, 47);
+        await drag.moveTo(point(snake[index]));
+        expect(
+          controls.path,
+          snake.take(index + 1),
+          reason: 'frame $frame, sample $sample',
+        );
+      }
+      await tester.pump(
+        Duration(milliseconds: const [8, 11, 16, 33][frame % 4]),
+      );
+    }
+    expect(controls.errors, 0);
+    await drag.up();
+    await tester.pumpAndSettle();
+  });
+
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'mechanic cues clear without changing the route (reduced: $reduced)',
+      (tester) async {
+        const snake = [0, 1, 2, 5, 4, 3, 6, 7, 8];
+        for (final (board, movements, expected, errors) in [
+          (VerifiedPuzzle(Puzzle(3, [0, 8]), snake), [1, 2, 9], [0, 1, 2], 0),
+          (VerifiedPuzzle(Puzzle(3, [0, 8]), snake), [1, 2, 1], [0, 1], 0),
+          (
+            VerifiedPuzzle(Puzzle(3, [0, 8]), snake),
+            [1, 4, 3, 0],
+            [0, 1, 4, 3],
+            1,
+          ),
+          (VerifiedPuzzle(Puzzle(3, [0, 8], ice: 1), snake), [1], [0, 1, 2], 0),
+          (
+            VerifiedPuzzle(Puzzle(3, [0, 8], ice: 1), snake),
+            [3, 4, 1],
+            [0, 3, 4],
+            1,
+          ),
+          (
+            VerifiedPuzzle(Puzzle(3, [0, 2], portal: (1, 6)), [
+              0,
+              1,
+              6,
+              3,
+              4,
+              7,
+              8,
+              5,
+              2,
+            ]),
+            [1],
+            [0, 1, 6],
+            0,
+          ),
+          (
+            VerifiedPuzzle(Puzzle(3, [0, 8], gate: (3, 1)), [
+              0,
+              3,
+              6,
+              7,
+              4,
+              1,
+              2,
+              5,
+              8,
+            ]),
+            [1],
+            [0],
+            1,
+          ),
+          (
+            VerifiedPuzzle(Puzzle(3, [0, 8], gate: (3, 1)), [
+              0,
+              3,
+              6,
+              7,
+              4,
+              1,
+              2,
+              5,
+              8,
+            ]),
+            [3],
+            [0, 3],
+            0,
+          ),
+          (VerifiedPuzzle(Puzzle(3, [0, 8]), snake), [2, 5, 3, 6, 8], snake, 0),
+        ]) {
+          final controls = _Controls(GameController(board));
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery(
+                data: MediaQueryData(disableAnimations: reduced),
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 180,
+                    child: StatefulBuilder(
+                      builder: (context, update) {
+                        controls.changed = () => update(() {});
+                        return PuzzleBoard(
+                          model: controls,
+                          puzzle: board.puzzle,
+                          palette: BoardPalette.palettes[PathwiseTheme.field]!,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          final origin = tester.getTopLeft(
+            find.byKey(const ValueKey('puzzle-grid')),
+          );
+          Offset point(int cell) =>
+              origin +
+              (cell == 9
+                  ? const Offset(204, 30)
+                  : Offset(30.0 + 60 * (cell % 3), 30.0 + 60 * (cell ~/ 3)));
+          final drag = await tester.startGesture(point(0));
+          for (final cell in movements) {
+            await drag.moveTo(point(cell));
+          }
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 85));
+          final layer = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(const ValueKey('rejection-layer')),
+          );
+          Future<bool?> visible() => tester.runAsync(() async {
+            final image = await layer.toImage();
+            final pixels = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            image.dispose();
+            return pixels!.buffer.asUint8List().any((value) => value != 0);
+          });
+          expect(await visible(), !reduced, reason: 'moves $movements');
+          await drag.up();
+          await tester.pumpAndSettle();
+          expect(await visible(), false);
+          expect(controls.path, expected);
+          expect(controls.errors, errors);
+        }
+      },
+    );
+  }
   const wallCases = [
     (
       name: 'an isolated wall beside a wall blocking the same cell',

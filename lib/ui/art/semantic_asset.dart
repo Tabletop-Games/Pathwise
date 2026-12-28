@@ -233,6 +233,14 @@ enum SemanticAsset {
   mechanicGate('assets/art/ui/mechanic_gate.webp'),
   mechanicPortal('assets/art/ui/mechanic_portal.webp'),
 
+  boardKey('assets/art/ui/board_key.webp'),
+  boardLock('assets/art/ui/board_lock.webp'),
+  boardUnlocked('assets/art/ui/board_unlocked.webp'),
+  boardPortal('assets/art/ui/board_portal.webp'),
+  boardStone('assets/art/ui/board_stone.webp'),
+  boardGold('assets/art/ui/board_gold.webp'),
+  boardIvory('assets/art/ui/board_ivory.webp'),
+  boardJade('assets/art/ui/board_jade.webp'),
   journeyCompass('assets/art/ui/compass.webp');
 
   const SemanticAsset(this.path);

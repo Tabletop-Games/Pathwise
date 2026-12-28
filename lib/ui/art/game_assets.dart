@@ -455,9 +455,12 @@ final class GameAssetCache extends ChangeNotifier {
   /// Evicts Journey-specific terrain and prop textures when leaving the Journey
   /// screen so decoded bitmaps do not remain pinned across other views.
   int _journeyGeneration = 0;
+  int _revision = 0;
+  int get revision => _revision;
 
   void evictJourneyAssets() {
     _journeyGeneration++;
+    _revision++;
     final keys = <String>[
       for (final biome in BiomeKind.values) journeyTerrainPath(biome),
       ...journeyPropPaths,
@@ -492,6 +495,7 @@ final class GameAssetCache extends ChangeNotifier {
         return;
       }
       _images[assetPath] = frame.image;
+      _revision++;
       notifyListeners();
     } catch (_) {
       // Headless unit tests without asset bundle fall back to vector painters.

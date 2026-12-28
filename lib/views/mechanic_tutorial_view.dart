@@ -32,9 +32,11 @@ class MechanicTutorialView extends StatefulWidget {
   const MechanicTutorialView({
     required this.mechanic,
     required this.onAcknowledge,
+    this.biome,
     super.key,
   });
   final MechanicTutorial mechanic;
+  final BiomeKind? biome;
   final Future<bool> Function(bool skipped) onAcknowledge;
 
   @override
@@ -190,7 +192,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
     return Scaffold(
       appBar: AppBar(
         leading: pageBackButton(context),
-        title: const Text('New mechanic'),
+        title: Text('New mechanic', style: GameText.label(palette)),
         actions: [
           TextButton(
             style: TextButton.styleFrom(
@@ -203,63 +205,114 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
         ],
       ),
       body: AtmosphericBackdrop(
+        biome: widget.biome,
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
+              final compact = constraints.maxHeight < 640;
               final maxBoard = math.min(
-                (constraints.maxWidth - 32).clamp(0.0, 360.0),
-                (constraints.maxHeight - 230).clamp(180.0, 360.0),
+                (constraints.maxWidth - 48).clamp(0.0, 360.0),
+                (constraints.maxHeight - (compact ? 300 : 352)).clamp(
+                  180.0,
+                  360.0,
+                ),
               );
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                children: [
-                  TutorialGuideCard(
-                    title: title,
-                    explanation: explanation,
-                    instruction: complete
-                        ? 'Practice complete. Continue when you’re ready.'
-                        : instruction,
-                    palette: palette,
-                    illustration: MechanicEmblem(widget.mechanic, size: 52),
-                  ),
-                  const SizedBox(height: 14),
-                  Center(
-                    child: SizedBox.square(
-                      dimension: maxBoard,
-                      child: PuzzleBoard(
-                        model: this,
-                        puzzle: board,
-                        palette: palette,
-                        tipStyle: context.watch<AppModel>().equippedTip,
-                      ),
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 400,
+                      minHeight: math.max(0, constraints.maxHeight - 24),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TutorialGuideCard(
+                          title: title,
+                          explanation: explanation,
+                          instruction: complete ? 'Well done!' : instruction,
+                          palette: palette,
+                          cueIcon: complete
+                              ? Icons.check_circle_outline_rounded
+                              : mechanicDemonstrated
+                              ? Icons.flag_outlined
+                              : rejected
+                              ? Icons.south_rounded
+                              : Icons.east_rounded,
+                          illustration: MechanicEmblem(
+                            widget.mechanic,
+                            size: compact ? 52 : 86,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: GameCard(
+                            padding: const EdgeInsets.all(8),
+                            child: SizedBox.square(
+                              dimension: maxBoard,
+                              child: PuzzleBoard(
+                                model: this,
+                                puzzle: board,
+                                palette: palette,
+                                tipStyle: context.watch<AppModel>().equippedTip,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        GameCard(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                  horizontal: 8,
+                                ),
+                                child: Text(
+                                  complete
+                                      ? 'Practice complete. Continue when you’re ready.'
+                                      : 'Drag back along your route to undo a move.',
+                                  textAlign: TextAlign.center,
+                                  style: GameText.caption(palette),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              OverflowBar(
+                                spacing: 8,
+                                overflowSpacing: 8,
+                                alignment: MainAxisAlignment.spaceEvenly,
+                                overflowAlignment: OverflowBarAlignment.center,
+                                children: [
+                                  GameButton(
+                                    label: 'Restart demo',
+                                    icon: Icons.restart_alt_rounded,
+                                    variant: GameButtonVariant.tertiary,
+                                    compact: true,
+                                    expand: false,
+                                    onPressed: busy
+                                        ? null
+                                        : () => setState(reset),
+                                  ),
+                                  GameButton(
+                                    label: busy ? 'Saving…' : 'Continue',
+                                    icon: Icons.arrow_forward_rounded,
+                                    expand: false,
+                                    onPressed: complete && !busy
+                                        ? () => done(false)
+                                        : null,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Center(
-                      child: Text(
-                        complete
-                            ? 'Well done!'
-                            : 'Drag back along your route to undo a move.',
-                        textAlign: TextAlign.center,
-                        style: GameText.body(palette),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  GameButton(
-                    label: busy ? 'Saving…' : 'Continue',
-                    onPressed: complete && !busy ? () => done(false) : null,
-                  ),
-                  const SizedBox(height: GameTokens.spaceXs),
-                  GameButton(
-                    label: 'Restart demo',
-                    icon: Icons.restart_alt_rounded,
-                    variant: GameButtonVariant.secondary,
-                    onPressed: busy ? null : () => setState(reset),
-                  ),
-                ],
+                ),
               );
             },
           ),

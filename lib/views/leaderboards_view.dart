@@ -46,43 +46,57 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
     final p = context.palette;
     Widget board(String name, String icon, int score, String detail) {
       final id = PlayGames.enabled ? PlayGames.boards[name] : null;
+      final available = id != null && id.isNotEmpty;
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Image.asset(
-              'assets/art/ui/rank_$icon.webp',
-              width: 64,
-              height: 64,
-              excludeFromSemantics: true,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.only(bottom: 12),
+        child: GameCard(
+          onTap: available && !busy ? () => _play(id) : null,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              Row(
                 children: [
-                  Text(name, style: GameText.heading(p)),
-                  Text(detail, style: GameText.body(p)),
-                  if (id != null && id.isNotEmpty)
-                    Wrap(
+                  Image.asset(
+                    icon,
+                    width: 62,
+                    height: 62,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextButton(
-                          onPressed: busy ? null : () => _play(id),
-                          child: const Text('Rankings'),
+                        Text(name, style: GameText.heading(p)),
+                        const SizedBox(height: 4),
+                        Text(
+                          detail,
+                          style: score > 0
+                              ? GameText.numeric(GameText.label(p))
+                              : GameText.body(p),
                         ),
-                        if (score > 0)
-                          TextButton(
-                            onPressed: busy
-                                ? null
-                                : () => _play(id, score: score),
-                            child: const Text('Submit score'),
-                          ),
                       ],
+                    ),
+                  ),
+                  if (available)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: p.route,
+                      semanticLabel: 'View rankings',
                     ),
                 ],
               ),
-            ),
-          ],
+              if (available && score > 0)
+                GameButton(
+                  label: 'Submit score',
+                  semanticLabel: 'Submit score for $name',
+                  compact: true,
+                  expand: false,
+                  variant: GameButtonVariant.secondary,
+                  onPressed: busy ? null : () => _play(id, score: score),
+                ),
+            ],
+          ),
         ),
       );
     }
@@ -90,7 +104,7 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
     final time = model.rankedDailyTime;
     return Scaffold(
       body: AtmosphericBackdrop(
-        plain: true,
+        scenic: true,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -102,11 +116,11 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
                   const GamePageHeader(title: 'Leaderboards'),
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                       children: [
                         board(
                           PlayGames.daily,
-                          'daily',
+                          'assets/art/ui/rank_daily.webp',
                           time,
                           time == 0
                               ? 'Finish today’s challenge without hints or Clear.'
@@ -126,7 +140,11 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
                                   );
                               return board(
                                 PlayGames.attackName(minutes),
-                                'attack$minutes',
+                                switch (minutes) {
+                                  1 => 'assets/art/ui/rank_attack1.webp',
+                                  3 => 'assets/art/ui/rank_attack3.webp',
+                                  _ => 'assets/art/ui/rank_attack5.webp',
+                                },
                                 best,
                                 best == 0
                                     ? 'Finish an unassisted run to qualify.'
@@ -136,7 +154,7 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
                           ),
                         board(
                           PlayGames.coins,
-                          'coins',
+                          'assets/art/ui/rank_coins.webp',
                           model.coinsEarned,
                           '${model.coinsEarned} coins earned',
                         ),

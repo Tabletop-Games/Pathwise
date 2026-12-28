@@ -178,17 +178,19 @@ extension GameColors on BoardPalette {
 }
 
 /// Keep text-heavy lists quiet. On boards and reward screens, the lower
-/// edge opens onto the equipped theme's landscape.
+/// edge shows the campaign biome or falls back to the equipped theme.
 class AtmosphericBackdrop extends StatelessWidget {
   const AtmosphericBackdrop({
     required this.child,
     this.scenic = false,
+    this.biome,
     this.plain = false,
     super.key,
   });
 
   final Widget child;
   final bool scenic;
+  final BiomeKind? biome;
   final bool plain;
 
   @override
@@ -203,7 +205,7 @@ class AtmosphericBackdrop extends StatelessWidget {
     final theme = BoardPalette.palettes.entries
         .firstWhere((entry) => entry.value == p)
         .key;
-    final path = vistaAssetPath(biomeForTheme(theme));
+    final path = vistaAssetPath(biome ?? biomeForTheme(theme));
     final strength = scenic ? (p.dark ? .44 : .78) : (p.dark ? .16 : .26);
     return DecoratedBox(
       decoration: BoxDecoration(
