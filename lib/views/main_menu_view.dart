@@ -157,40 +157,38 @@ class _MainMenuViewState extends State<MainMenuView>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkLaunch();
       if (!mounted) return;
-      final model = context.read<AppModel>();
       unawaited(CampaignJourneyView.prepare(context));
-      if (!model.adFree && model.onlineReady) {
-        unawaited(
-          context.read<AdService>().prepare(
-            canPresent: () =>
-                mounted &&
-                !model.adFree &&
-                model.activeId == null &&
-                ModalRoute.isCurrentOf(context) == true,
-          ),
-        );
-      }
     });
+  }
+
+  bool _eligibleForWarmup = false;
+  bool _wasOnline = false;
+
+  void _warmAds() {
+    if (!mounted) return;
+    final model = context.read<AppModel>();
+    bool current() =>
+        mounted &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        !model.adFree &&
+        model.onlineReady &&
+        model.activeId == null &&
+        ModalRoute.isCurrentOf(context) == true;
+    if (model.onlineReady &&
+        !model.adFree &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      // A quick Start tap may already have covered Home. Only Home can
+      // present a form, but previously granted consent can still warm ads.
+      unawaited(context.read<AdService>().prepare(canPresent: current));
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_launchChecked) {
+    if (state == AppLifecycleState.resumed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _checkLaunch();
-        if (!mounted) return;
-        final model = context.read<AppModel>();
-        if (!model.adFree && model.onlineReady) {
-          unawaited(
-            context.read<AdService>().prepare(
-              canPresent: () =>
-                  mounted &&
-                  !model.adFree &&
-                  model.activeId == null &&
-                  ModalRoute.isCurrentOf(context) == true,
-            ),
-          );
-        }
+        _warmAds();
       });
     }
   }
@@ -257,6 +255,17 @@ class _MainMenuViewState extends State<MainMenuView>
       ),
     );
     final model = context.read<AppModel>();
+    // Connectivity usually finishes checking after the first frame.
+    final online = context.select((AppModel m) => m.onlineReady && !m.adFree);
+    final eligible =
+        ModalRoute.isCurrentOf(context) == true &&
+        online &&
+        model.activeId == null;
+    if ((online && !_wasOnline) || (eligible && !_eligibleForWarmup)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _warmAds());
+    }
+    _wasOnline = online;
+    _eligibleForWarmup = eligible;
     final vm = HomeViewModel(model: model, ads: context.read<AdService>());
     final achievementCounters = model.achievementCounters;
     final availableAchievements = nativeAchievements

@@ -138,6 +138,9 @@ class PuzzleView extends StatelessWidget {
       );
     }
     return Scaffold(
+      // SafeArea still reserves the banner footprint for controls, while
+      // the landscape continues underneath a loading or empty slot.
+      extendBody: true,
       bottomNavigationBar:
           timed || (model.complete && model.fallingCrate == null)
           ? null
@@ -1441,7 +1444,10 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
                         if (!ads.readyFor(RewardPlacement.hint) &&
                             model.onlineReady &&
                             current()) {
-                          await ads.prepare(canPresent: current);
+                          await ads.prepareRewardVideo(
+                            RewardPlacement.hint,
+                            canPresent: current,
+                          );
                         }
                         if (!current()) return;
                         final shown = await ads.watchVideo(

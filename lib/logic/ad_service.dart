@@ -59,6 +59,7 @@ class AdService extends ChangeNotifier {
   final _watch = Stopwatch()..start();
   bool _checkingReward = false;
   bool get canLoadBanner => _canRequest && enabled;
+  bool get canStartBannerRequest => canLoadBanner && _foreground && !_disposed;
   int get consentRevision => _consentGeneration;
   String get bannerUnit =>
       _test ? 'ca-app-pub-3940256099942544/9214589741' : _bannerUnit;
@@ -170,14 +171,24 @@ class AdService extends ChangeNotifier {
   bool ready((Ad, DateTime)? cached) =>
       cached != null && DateTime.now().difference(cached.$2) < _ttl;
 
-  /// Invoke only from screens outside gameplay.
+  Future<void>? _warmup;
+
+  /// Consent UI is only allowed while the initiating screen can present it.
   Future<void> prepare({required bool Function() canPresent}) async {
-    if (!canManagePrivacy || _disposed || _preparing || _fullScreen) return;
+    if (!canManagePrivacy || _disposed || _fullScreen) return;
+    final pending = _warmup;
+    if (pending != null) {
+      await pending;
+      return;
+    }
+    if (_preparing) return;
     if (_canRequest) {
       _preload();
       return;
     }
     _preparing = true;
+    final startup = Completer<void>();
+    _warmup = startup.future;
     final updated = Completer<void>();
     try {
       ConsentInformation.instance.requestConsentInfoUpdate(
@@ -186,7 +197,13 @@ class AdService extends ChangeNotifier {
         (error) => updated.completeError(StateError('Consent update failed')),
       );
       await updated.future.timeout(const Duration(seconds: 10));
-      if (_disposed || !canPresent()) return;
+      if (_disposed) return;
+      if (!canPresent()) {
+        // The player left Home during UMP. Never open a form over gameplay.
+        // UMP may already permit requests based on the prior session.
+        await _refreshConsent();
+        return;
+      }
       final form = Completer<void>();
       ConsentForm.loadAndShowConsentFormIfRequired((error) {
         if (error == null) {
@@ -201,6 +218,8 @@ class AdService extends ChangeNotifier {
       _report('Ad services are currently unavailable.');
     } finally {
       _preparing = false;
+      _warmup = null;
+      startup.complete();
     }
   }
 
@@ -239,9 +258,6 @@ class AdService extends ChangeNotifier {
         !_disposed &&
         await ConsentInformation.instance.canRequestAds() &&
         !_disposed) {
-      // Let the first frame and home screen settle before initializing WebView-heavy SDKs.
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (_disposed) return;
       await MobileAds.instance.initialize();
       if (_disposed) return;
       _canRequest = true;
@@ -250,20 +266,57 @@ class AdService extends ChangeNotifier {
     _report(null);
   }
 
-  final _retryRewardAfter = <RewardPlacement, Duration>{};
+  final _rewardRetries = <RewardPlacement, Timer>{};
+  Timer? _interstitialRetry;
 
-  void _rewardLoadFailed(RewardPlacement placement) {
+  void _interstitialFailed(int generation) {
+    if (_disposed || generation != _consentGeneration) return;
+    _loadingInterstitial = false;
+    _interstitialRetry?.cancel();
+    _interstitialRetry = Timer(const Duration(seconds: 30), () {
+      _interstitialRetry = null;
+      _preload();
+    });
+  }
+
+  void _rewardLoadFailed(RewardPlacement placement, int generation) {
+    if (_disposed || generation != _consentGeneration) return;
     _loadingRewarded.remove(placement);
-    _retryRewardAfter[placement] = _watch.elapsed + const Duration(seconds: 30);
+    _rewardRetries.remove(placement)?.cancel();
+    _rewardRetries[placement] = Timer(const Duration(seconds: 30), () {
+      _rewardRetries.remove(placement);
+      _preload();
+    });
     _report('No videos available. Try again later.');
   }
 
   final _activeTimers = <Timer>{};
 
+  bool _foreground = true;
+
+  void setForeground(bool active) {
+    if (_foreground == active || _disposed) return;
+    _foreground = active;
+    if (active) {
+      _preload();
+      notifyListeners();
+    }
+  }
+
+  /// Restore authorized inventory without showing consent over a puzzle.
+  void connectivityChanged() => _preload();
+
   void _preload() {
-    if (!_canRequest || _disposed || isConnected?.call() == false) return;
+    if (!_canRequest ||
+        _disposed ||
+        !_foreground ||
+        _fullScreen ||
+        isConnected?.call() == false)
+      return;
     final generation = _consentGeneration;
-    if (!_loadingInterstitial && !ready(_interstitial)) {
+    if (_interstitialRetry == null &&
+        !_loadingInterstitial &&
+        !ready(_interstitial)) {
       _interstitial?.$1.dispose();
       _interstitial = null;
       _loadingInterstitial = true;
@@ -275,7 +328,8 @@ class AdService extends ChangeNotifier {
           request: const AdRequest(),
           adLoadCallback: InterstitialAdLoadCallback(
             onAdLoaded: (ad) {
-              _loadingInterstitial = false;
+              if (generation == _consentGeneration)
+                _loadingInterstitial = false;
               if (_disposed ||
                   !_canRequest ||
                   generation != _consentGeneration) {
@@ -284,17 +338,17 @@ class AdService extends ChangeNotifier {
                 _interstitial = (ad, DateTime.now());
               }
             },
-            onAdFailedToLoad: (_) => _loadingInterstitial = false,
+            onAdFailedToLoad: (_) => _interstitialFailed(generation),
           ),
         ).catchError((Object _) {
-          _loadingInterstitial = false;
+          _interstitialFailed(generation);
         }),
       );
     }
     for (final placement in RewardPlacement.values) {
       if (placement == RewardPlacement.wheel && !wheelConfigured) continue;
       if (!_test && !validAdUnit(_unit(placement))) continue;
-      if (_watch.elapsed < (_retryRewardAfter[placement] ?? Duration.zero) ||
+      if (_rewardRetries.containsKey(placement) ||
           ready(_rewarded[placement]) ||
           !_loadingRewarded.add(placement))
         continue;
@@ -307,8 +361,9 @@ class AdService extends ChangeNotifier {
           request: const AdRequest(),
           rewardedAdLoadCallback: RewardedAdLoadCallback(
             onAdLoaded: (ad) {
-              _loadingRewarded.remove(placement);
-              _retryRewardAfter.remove(placement);
+              if (generation == _consentGeneration)
+                _loadingRewarded.remove(placement);
+
               if (_disposed ||
                   !_canRequest ||
                   generation != _consentGeneration) {
@@ -318,9 +373,9 @@ class AdService extends ChangeNotifier {
                 _report(null);
               }
             },
-            onAdFailedToLoad: (_) => _rewardLoadFailed(placement),
+            onAdFailedToLoad: (_) => _rewardLoadFailed(placement, generation),
           ),
-        ).catchError((Object _) => _rewardLoadFailed(placement)),
+        ).catchError((Object _) => _rewardLoadFailed(placement, generation)),
       );
     }
   }
@@ -502,6 +557,14 @@ class AdService extends ChangeNotifier {
   }
 
   void _clearCache() {
+    _interstitialRetry?.cancel();
+    _interstitialRetry = null;
+    _loadingInterstitial = false;
+    _loadingRewarded.clear();
+    for (final timer in _rewardRetries.values) {
+      timer.cancel();
+    }
+    _rewardRetries.clear();
     _interstitial?.$1.dispose();
     for (final ad in _rewarded.values) {
       ad.$1.dispose();

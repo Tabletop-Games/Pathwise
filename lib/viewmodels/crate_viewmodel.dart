@@ -16,7 +16,10 @@ class CrateViewModel {
     required bool Function() canPresent,
   }) async {
     if (!ads.readyFor(RewardPlacement.crate)) {
-      await ads.prepare(canPresent: canPresent);
+      await ads.prepareRewardVideo(
+        RewardPlacement.crate,
+        canPresent: canPresent,
+      );
     }
     if (!ads.readyFor(RewardPlacement.crate)) {
       return (shown: false, claimed: false);

@@ -88,7 +88,10 @@ class _CompletionBonusState extends State<CompletionBonus>
     var attempted = false;
     try {
       if (model.onlineReady && _current && !ads.videoReady) {
-        await ads.prepare(canPresent: () => _current && model.onlineReady);
+        await ads.prepareRewardVideo(
+          RewardPlacement.coins,
+          canPresent: () => _current && model.onlineReady,
+        );
       }
       if (model.onlineReady && _current && ads.videoReady) {
         attempted = true;
@@ -960,7 +963,8 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                               if (mounted &&
                                   model.onlineReady &&
                                   !ads.videoReady) {
-                                await ads.prepare(
+                                await ads.prepareRewardVideo(
+                                  RewardPlacement.coins,
                                   canPresent: () =>
                                       mounted &&
                                       model.onlineReady &&

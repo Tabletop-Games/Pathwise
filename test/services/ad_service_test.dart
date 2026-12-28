@@ -10,8 +10,17 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:google_mobile_ads/src/ad_instance_manager.dart';
 import 'package:google_mobile_ads/src/ump/user_messaging_codec.dart';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/ad_service.dart';
+import 'package:pathwise/logic/billing_service.dart';
+import 'package:pathwise/logic/connectivity_service.dart';
 import 'package:pathwise/model/app_model.dart';
+import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/ui/game_ui.dart';
+import 'package:pathwise/views/components/ad_banner.dart';
+import 'package:pathwise/views/main_menu_view.dart';
+import 'package:pathwise/views/puzzle_view.dart';
+import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
 
@@ -43,6 +52,7 @@ void main() {
   late bool online;
   late bool consentAllowed;
   late bool initFails;
+  late List<int> banners;
 
   Future<void> event(
     int adId,
@@ -63,6 +73,7 @@ void main() {
     ads = AdService(testAds: true);
     rewarded = [];
     loadedUnits = [];
+    banners = [];
     shown = [];
     online = true;
     consentAllowed = true;
@@ -76,6 +87,10 @@ void main() {
     });
     messenger.setMockMethodCallHandler(clock, (_) async => online);
     messenger.setMockMethodCallHandler(sdk, (call) async {
+      if (call.method == 'AdSize#getLargeAnchoredAdaptiveBannerAdSize')
+        return 90;
+      if (call.method == 'loadBannerAd')
+        banners.add(call.arguments['adId'] as int);
       if (call.method == 'MobileAds#initialize') {
         if (initFails) throw PlatformException(code: 'unavailable');
         return InitializationStatus({});
@@ -99,6 +114,102 @@ void main() {
     messenger.setMockMethodCallHandler(ump, null);
     messenger.setMockMethodCallHandler(clock, null);
     messenger.setMockMethodCallHandler(sdk, null);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test(
+    'first tap waits for an in-flight startup and the requested placement',
+    () async {
+      final startup = ads.prepare(canPresent: () => true);
+      final first = ads.prepareRewardVideo(
+        RewardPlacement.hint,
+        canPresent: () => true,
+      );
+      await startup;
+      await event(rewarded[RewardPlacement.hint.index], 'onAdLoaded');
+      expect(await first, isTrue);
+      expect(loadedUnits, hasLength(6));
+      expect(shown, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'home warms inventory when connectivity arrives after first paint',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final link = ConnectivityService(probe: () async => true);
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {},
+        connectivity: link,
+      )..setHaptics(false);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: model),
+            ChangeNotifierProvider.value(value: ads),
+          ],
+          child: const MaterialApp(home: MainMenuView()),
+        ),
+      );
+      await tester.pump();
+      expect(loadedUnits, isEmpty);
+      await link.start();
+      await tester.pump();
+      await tester.pump();
+      expect(loadedUnits, hasLength(6));
+      await tester.pumpWidget(const SizedBox());
+      model.dispose();
+      link.dispose();
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  testWidgets('failed banner retries without a new route or layout jump', (
+    tester,
+  ) async {
+    await ads.prepare(canPresent: () => true);
+    final model = create(MemoryStorage(), {'onboardingDone': true});
+    final billing = BillingService(persist: (_) async => true);
+    addTearDown(billing.dispose);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await model.open(const PuzzleId.level(1));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: model),
+          ChangeNotifierProvider.value(value: ads),
+        ],
+        child: ChangeNotifierProvider.value(
+          value: billing,
+          child: const MaterialApp(home: PuzzleView()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(banners, hasLength(1));
+    final slot = tester.getRect(find.byType(AdBanner));
+    expect(slot.height, 90);
+    final landscape = find.byType(AtmosphericBackdrop);
+    final grid = find.byKey(const ValueKey('puzzle-grid'));
+    final original = tester.getRect(grid);
+    expect(tester.getRect(landscape).bottom, slot.bottom);
+    expect(original.bottom, lessThan(slot.top));
+    await event(banners.single, 'onAdFailedToLoad', {
+      'loadAdError': LoadAdError(3, 'test', 'No fill', null),
+    });
+    await tester.pump(const Duration(seconds: 14));
+    expect(banners, hasLength(1));
+    expect(tester.getRect(find.byType(AdBanner)), slot);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(banners, hasLength(2));
+    expect(tester.getRect(grid), original);
+    expect(tester.getRect(landscape).bottom, slot.bottom);
+    await tester.pumpWidget(const SizedBox());
+    model.dispose();
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -252,5 +363,6 @@ void main() {
     expect(await model.grantAdBonus('seventh'), isFalse);
     expect(model.coinBalance, 210);
     model.dispose();
+    debugDefaultTargetPlatformOverride = null;
   });
 }

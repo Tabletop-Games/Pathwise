@@ -1,6 +1,6 @@
 # Release
 
-The version is in `pubspec.yaml` (`version: 1.0.0+6`: name 1.0.0, build 6). Compare the build number with the private Play Console upload history and raise it before uploading. Publishing to Google Play is a manual publisher action.
+The version is in `pubspec.yaml` (`version: 1.0.0+7`: name 1.0.0, build 7). Compare the build number with the private Play Console upload history and raise it before uploading. Publishing to Google Play is a manual publisher action.
 
 ## The catalogue
 

@@ -424,6 +424,7 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
       onAdPlayingChanged: _model.setAdPlaying,
       isConnected: connectivity == null ? null : () => connectivity.online,
     );
+    connectivity?.addListener(_ads.connectivityChanged);
     unawaited(_model.sound.preload());
     final cloud = context.read<CloudSyncService?>();
     _billing = BillingService(
@@ -611,6 +612,7 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final active = state == AppLifecycleState.resumed;
+    _ads.setForeground(active);
     _achievements.foreground(active);
     if (active) {
       _watchDate();
@@ -639,6 +641,7 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
     _model.removeListener(_scheduleNotificationSync);
     WidgetsBinding.instance.removeObserver(this);
     _billing.dispose();
+    widget.connectivity?.removeListener(_ads.connectivityChanged);
     _ads.dispose();
     _achievements.dispose();
     _notifications.dispose();

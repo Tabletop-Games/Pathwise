@@ -1008,7 +1008,10 @@ class _ProgressionViewState extends State<ProgressionView> {
               bool current() =>
                   mounted && ModalRoute.isCurrentOf(context) == true;
               if (!ads.readyFor(RewardPlacement.boost)) {
-                await ads.prepare(canPresent: current);
+                await ads.prepareRewardVideo(
+                  RewardPlacement.boost,
+                  canPresent: current,
+                );
               }
               if (!current()) return;
               final shown = await ads.watchVideo(
