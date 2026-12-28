@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../model/app_themes.dart';
 import '../../ui/game_ui.dart';
+import '../../ui/path_icon.dart';
 
 /// A compact illustrated lesson header with one live, actionable next step.
 class TutorialGuideCard extends StatelessWidget {
@@ -22,7 +23,7 @@ class TutorialGuideCard extends StatelessWidget {
   final String instruction;
   final BoardPalette palette;
   final Widget illustration;
-  final IconData? cueIcon;
+  final PathGlyph? cueIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +73,7 @@ class TutorialGuideCard extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: palette.onRoute, size: 22),
+                    PathIcon(icon, color: palette.onRoute, size: 22),
                     const SizedBox(width: 10),
                     Flexible(
                       child: Semantics(
@@ -148,7 +149,7 @@ class TutorialGuideCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.touch_app_rounded, color: palette.route, size: 20),
+                PathIcon(PathGlyph.touch, color: palette.route, size: 20),
                 const SizedBox(width: GameTokens.spaceXs),
                 Expanded(
                   child: Semantics(

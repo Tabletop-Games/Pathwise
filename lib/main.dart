@@ -95,6 +95,7 @@ void main() async {
       storage: storage,
       snapshot: snapshot,
       bootTime: clock.read,
+      submitAttack: PlayGames.submitTimeAttackScore,
       debugTools: kDebugMode,
       debugPremium: debugPremium,
       saveDebugPremium: kDebugMode

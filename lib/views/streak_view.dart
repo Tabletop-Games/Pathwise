@@ -8,6 +8,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import '../viewmodels/streak_viewmodel.dart';
 import 'components/economy_navigation.dart';
 import 'main_menu_view.dart' show openPuzzle;
@@ -199,7 +200,7 @@ class StreakView extends StatelessWidget {
                     else
                       GameButton(
                         label: vm.dailyActionLabel,
-                        icon: Icons.play_arrow_rounded,
+                        icon: PathGlyph.play,
                         onPressed: () => openPuzzle(context, vm.dailyTarget),
                       ),
                   ],

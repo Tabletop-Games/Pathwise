@@ -11,6 +11,7 @@ import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'components/puzzle_board.dart';
 import 'components/tutorial_guide_card.dart';
 import 'mechanic_tutorial_view.dart';
@@ -156,8 +157,8 @@ class _LevelOneDemoState extends State<_LevelOneDemo>
                     explanation: 'Cover every tile and visit the numbered checkpoints in order.',
                     instruction: instruction,
                     palette: palette,
-                    illustration: Icon(
-                      Icons.alt_route_rounded,
+                    illustration: PathIcon(
+                      PathGlyph.route,
                       size: 40,
                       color: palette.route,
                     ),
@@ -183,7 +184,7 @@ class _LevelOneDemoState extends State<_LevelOneDemo>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.celebration_rounded, color: palette.accent),
+                        PathIcon(PathGlyph.party, color: palette.accent),
                         const SizedBox(width: GameTokens.spaceXs),
                         Flexible(
                           child: Text(
@@ -205,8 +206,8 @@ class _LevelOneDemoState extends State<_LevelOneDemo>
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            Icons.undo_rounded,
+                          PathIcon(
+                            PathGlyph.undo,
                             size: 18,
                             color: palette.muted,
                           ),
@@ -221,7 +222,7 @@ class _LevelOneDemoState extends State<_LevelOneDemo>
                     const SizedBox(height: GameTokens.spaceSm),
                     GameButton(
                       label: 'Restart demo',
-                      icon: Icons.restart_alt_rounded,
+                      icon: PathGlyph.replay,
                       variant: GameButtonVariant.secondary,
                       onPressed: started
                           ? () => setState(() => _game = GameController(_board))
@@ -251,7 +252,7 @@ class _LevelOneDemoState extends State<_LevelOneDemo>
                             MechanicTutorial.gate => 'Keys and gates',
                             MechanicTutorial.portal => 'Portals',
                           }),
-                          trailing: const Icon(Icons.replay),
+                          trailing: const PathIcon(PathGlyph.replay),
                           onTap: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (routeContext) => MechanicTutorialView(

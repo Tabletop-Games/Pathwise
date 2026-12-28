@@ -15,6 +15,7 @@ import '../model/fortune.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'store_view.dart';
 
 class FortuneView extends StatefulWidget {
@@ -570,7 +571,7 @@ class _WheelHubMedallion extends StatelessWidget {
                   ),
                   border: Border.all(color: brassLight, width: 1.2),
                 ),
-                child: Icon(Icons.star_rounded, size: 10, color: palette.ink),
+                child: PathIcon(PathGlyph.star, size: 10, color: palette.ink),
               ),
             ),
           ],
@@ -725,7 +726,7 @@ class _WheelSpinButtonState extends State<_WheelSpinButton> {
         (widget.canSpin || widget.wait > 0);
     return GameButton(
       key: const ValueKey('wheel-spin'),
-      icon: wait > 0 ? Icons.timer_outlined : Icons.rotate_right_rounded,
+      icon: wait > 0 ? PathGlyph.clock : PathGlyph.replay,
       loading: widget.busy,
       label: widget.busy
           ? 'Please wait…'

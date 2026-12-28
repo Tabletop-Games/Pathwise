@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/path_icon.dart';
 import 'user_preferences.dart';
 
 final class BoardPalette {
@@ -380,6 +381,10 @@ final class BoardPalette {
         );
     return ThemeData(
       useMaterial3: true,
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const PathIcon(PathGlyph.back),
+        closeButtonIconBuilder: (_) => const PathIcon(PathGlyph.close),
+      ),
       fontFamily: 'Bricolage',
       colorScheme: scheme,
       scaffoldBackgroundColor: canvas,

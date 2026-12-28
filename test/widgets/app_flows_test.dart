@@ -5,11 +5,13 @@ import 'package:pathwise/logic/attack_clock.dart';
 import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/economy.dart';
+import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/journey.dart';
 import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_components.dart';
+import 'package:pathwise/ui/path_icon.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/brand_mark.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
@@ -293,6 +295,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.activeId?.level, 2);
     expect(model.path, [0]);
+    complete(model);
+    await model.flush();
+    await model.open(const PuzzleId.level(1), replay: true);
+    complete(model);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Next level'));
+    await tester.tap(find.text('Next level'));
+    await tester.pumpAndSettle();
+    expect(model.activeId?.level, 2);
+    expect(model.complete, isFalse);
+    expect(model.path, [0]);
+    expect(model.levelsSolved, 2);
     complete(model);
     await model.flush();
     await tester.pump();
@@ -671,7 +685,12 @@ void main() {
       try {
         await tester.pump();
         expect(find.bySemanticsLabel('Level 37, current'), findsOneWidget);
-        expect(find.byIcon(Icons.lock_rounded), findsNothing);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is PathIcon && w.glyph == PathGlyph.lock,
+          ),
+          findsNothing,
+        );
         expect(
           find.bySemanticsLabel('Level 38, locked. Clear Level 37 to unlock'),
           findsOneWidget,
@@ -863,7 +882,10 @@ void main() {
     expect(find.text('50'), findsOneWidget);
     expect(find.text('51'), findsNothing);
     expect(find.text('Chapter 3'), findsOneWidget);
-    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is PathIcon && w.glyph == PathGlyph.lock),
+      findsOneWidget,
+    );
     expect(find.byType(CampaignJourneyView), findsOneWidget);
     expect(model.activeId, isNull);
     await tester.pumpWidget(const SizedBox.shrink());

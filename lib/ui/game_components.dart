@@ -5,6 +5,7 @@ import '../model/game_state.dart' show dayKey;
 import 'art/game_assets.dart';
 import 'game_art.dart';
 import 'game_ui.dart';
+import 'path_icon.dart';
 
 /// Shared screen-level components. Everything here reads colours from the
 /// equipped palette, keeps a 48dp minimum touch target and works at large text
@@ -84,7 +85,7 @@ class GameButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final GameButtonVariant variant;
-  final IconData? icon;
+  final PathGlyph? icon;
 
   /// Coin price, shown after the label on [GameButtonVariant.purchase]. An
   /// unaffordable purchase stays tappable so the caller can explain why.
@@ -135,9 +136,9 @@ class GameButton extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
           )
         else if (variant == GameButtonVariant.rewarded)
-          Icon(Icons.ondemand_video_rounded, size: 22, color: ink)
+          PathIcon(PathGlyph.video, size: 24, color: ink, enabled: enabled)
         else if (icon != null)
-          Icon(icon, size: 20, color: ink),
+          PathIcon(icon, size: 22, color: ink, enabled: enabled),
         if (label.isNotEmpty &&
             (loading ||
                 icon != null ||
@@ -430,7 +431,7 @@ class StatItem {
   final String value;
   final String label;
   final SemanticAsset? asset;
-  final IconData? icon;
+  final PathGlyph? icon;
 
   /// Marks a new best or other notable value with the route colour.
   final bool highlight;
@@ -494,7 +495,7 @@ class _StatGroupItem extends StatelessWidget {
           SemanticAssetImage(item.asset!, size: 26),
           const SizedBox(width: GameTokens.spaceXs),
         ] else if (item.icon != null) ...[
-          Icon(item.icon, size: 22, color: p.route),
+          PathIcon(item.icon, size: 22, color: p.route),
           const SizedBox(width: GameTokens.spaceXs),
         ],
         Flexible(
@@ -634,7 +635,7 @@ class AchievementBanner extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: p.route),
+          PathIcon(PathGlyph.chevron, color: p.route),
         ],
       ),
     );
@@ -1037,7 +1038,7 @@ class WeeklyCalendarCell extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           dateText,
-          Icon(Icons.check_rounded, size: 13, color: ink),
+          PathIcon(PathGlyph.check, size: 13, color: ink),
         ],
       ),
       WeeklyCellState.frozen => Column(
@@ -1051,7 +1052,7 @@ class WeeklyCalendarCell extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           dateText,
-          Icon(Icons.restore_rounded, size: 13, color: ink),
+          PathIcon(PathGlyph.history, size: 13, color: ink),
         ],
       ),
       _ => dateText,
@@ -1200,14 +1201,14 @@ class GameStatePanel extends StatelessWidget {
         dimension: 36,
         child: CircularProgressIndicator(strokeWidth: 3.5, color: p.route),
       ),
-      _PanelKind.error => Icon(
-        Icons.error_outline_rounded,
+      _PanelKind.error => PathIcon(
+        PathGlyph.error,
         size: 48,
         color: p.rejection,
       ),
       _PanelKind.empty =>
         asset == null
-            ? Icon(Icons.inbox_rounded, size: 48, color: p.mutedInk)
+            ? PathIcon(PathGlyph.inbox, size: 48, color: p.mutedInk)
             : SemanticAssetImage(asset!, size: 72),
     };
     return Center(

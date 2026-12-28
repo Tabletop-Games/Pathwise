@@ -13,6 +13,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'leaderboards_view.dart';
 import 'store_view.dart';
 
@@ -238,10 +239,10 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                           if (groups.length > 1)
                             IconButton(
                               tooltip: 'Filter achievements',
-                              icon: Icon(
+                              icon: PathIcon(
                                 active == null
-                                    ? Icons.filter_list_rounded
-                                    : Icons.filter_alt_rounded,
+                                    ? PathGlyph.filter
+                                    : PathGlyph.filtered,
                                 color: active == null
                                     ? palette.ink
                                     : palette.route,
@@ -275,10 +276,12 @@ class _PlayGamesViewState extends State<PlayGamesView> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton.icon(
-                              icon: const Icon(Icons.leaderboard_outlined),
+                              icon: const PathIcon(PathGlyph.chart),
                               label: const Text('Leaderboards'),
                               onPressed: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(builder: (_) => const LeaderboardsView()),
+                                MaterialPageRoute(
+                                  builder: (_) => const LeaderboardsView(),
+                                ),
                               ),
                             ),
                           ),
@@ -518,7 +521,7 @@ class _ActiveFilterChip extends StatelessWidget {
                 children: [
                   Text(label, style: GameText.label(p)),
                   const SizedBox(width: 6),
-                  Icon(Icons.close_rounded, size: 16, color: p.ink),
+                  PathIcon(PathGlyph.close, size: 16, color: p.ink),
                 ],
               ),
             ),
@@ -627,7 +630,7 @@ class _CategoryRow extends StatelessWidget {
                 SizedBox(
                   width: 28,
                   child: selected
-                      ? Icon(Icons.check_rounded, size: 20, color: p.route)
+                      ? PathIcon(PathGlyph.check, size: 20, color: p.route)
                       : null,
                 ),
               ],
@@ -792,7 +795,7 @@ class _AchievementRow extends StatelessWidget {
       ),
       _Trailing.share => IconButton(
         tooltip: 'Share achievement',
-        icon: Icon(Icons.share_outlined, color: p.mutedInk, size: 20),
+        icon: PathIcon(PathGlyph.share, color: p.mutedInk, size: 20),
         onPressed: () => const ShareDestinationService().open(
           ShareResult.achievement(item.name, item.description),
           ShareDestination.android,

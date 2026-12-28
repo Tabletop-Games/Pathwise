@@ -12,6 +12,7 @@ import '../model/app_themes.dart';
 import '../model/user_preferences.dart';
 import 'art/game_assets.dart';
 import 'game_art.dart';
+import 'path_icon.dart';
 
 /// Triggers coordinated UI feedback when [AppModel] is in scope.
 void playUiFeedback(
@@ -168,7 +169,7 @@ extension GameColors on BoardPalette {
   /// Tactile primary button gradient stops.
   Color get buttonTop => _isSignal
       ? route
-      : Color.lerp(route, dark ? Colors.white : surface, .18)!;
+      : Color.lerp(route, dark ? Colors.white : surface, dark ? .18 : .07)!;
   Color get buttonBottom =>
       _isSignal ? route : Color.lerp(route, Colors.black, .16)!;
 
@@ -387,7 +388,7 @@ class ActionPill extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final ActionTone tone;
-  final IconData? icon;
+  final PathGlyph? icon;
   final String? semanticLabel;
 
   @override
@@ -420,7 +421,7 @@ class ActionPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: disabled ? p.mutedInk : ink),
+            PathIcon(icon, size: 16, color: disabled ? p.mutedInk : ink),
             const SizedBox(width: 4),
           ],
           Text(
@@ -668,7 +669,7 @@ class ProgressPips extends StatelessWidget {
                   ),
                 ),
                 child: i < done
-                    ? Icon(Icons.check_rounded, size: 12, color: p.onRoute)
+                    ? PathIcon(PathGlyph.check, size: 12, color: p.onRoute)
                     : null,
               ),
           ],

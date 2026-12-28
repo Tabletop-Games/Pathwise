@@ -7,6 +7,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 
 String _when(DateTime? time) {
   if (time == null) return 'Not synced yet';
@@ -90,10 +91,10 @@ class CloudSaveSection extends StatelessWidget {
       };
       return ListTile(
         key: const ValueKey('cloud-save-entry'),
-        leading: const Icon(Icons.cloud_outlined),
+        leading: const PathIcon(PathGlyph.cloud),
         title: const Text('Cloud save'),
         subtitle: Text(status),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const PathIcon(PathGlyph.chevron),
         onTap: () => openCloudSave(context),
       );
     }
@@ -104,7 +105,7 @@ class CloudSaveSection extends StatelessWidget {
         key: const ValueKey('cloud-save-status'),
         leading: IconTheme(
           data: IconThemeData(color: p.route),
-          child: const Icon(Icons.cloud_outlined),
+          child: const PathIcon(PathGlyph.cloud),
         ),
         subtitle: Text(
           cloud.signedIn
@@ -131,7 +132,7 @@ class CloudSaveSection extends StatelessWidget {
       if (cloud.signedIn) ...[
         ListTile(
           key: const ValueKey('cloud-sync-now'),
-          leading: const Icon(Icons.sync),
+          leading: const PathIcon(PathGlyph.sync),
           title: const Text('Sync now'),
           subtitle: busy ? const Text('Syncing…') : null,
           enabled: !busy,
@@ -139,14 +140,14 @@ class CloudSaveSection extends StatelessWidget {
         ),
         ListTile(
           key: const ValueKey('cloud-restore'),
-          leading: const Icon(Icons.cloud_download_outlined),
+          leading: const PathIcon(PathGlyph.download),
           title: const Text('Restore progress from cloud'),
           enabled: !busy,
           onTap: busy ? null : () => _confirmRestore(context, cloud),
         ),
         ListTile(
           key: const ValueKey('cloud-sign-out'),
-          leading: const Icon(Icons.cloud_off_outlined),
+          leading: const PathIcon(PathGlyph.cloudOff),
           title: const Text('Stop cloud sync on this device'),
           enabled: !busy,
           onTap: busy ? null : () => _confirmSignOut(context, cloud),
@@ -155,7 +156,7 @@ class CloudSaveSection extends StatelessWidget {
       if (cloud.hasBackup)
         ListTile(
           key: const ValueKey('cloud-restore-backup'),
-          leading: const Icon(Icons.history),
+          leading: const PathIcon(PathGlyph.history),
           title: const Text('Restore the previous device save'),
           subtitle: const Text(
             'Use the copy this device kept before its last replacement.',

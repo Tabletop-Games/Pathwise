@@ -7,6 +7,7 @@ import '../logic/connectivity_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'components/brand_mark.dart';
 
 /// Player-facing wording. No technical detail.
@@ -140,7 +141,7 @@ class OfflineStatusChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.cloud_off_rounded, size: 15, color: palette.mutedInk),
+          PathIcon(PathGlyph.cloudOff, size: 15, color: palette.mutedInk),
           const SizedBox(width: 5),
           Text(
             'Offline',

@@ -12,6 +12,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'components/puzzle_board.dart';
 import 'components/tutorial_guide_card.dart';
 
@@ -235,12 +236,12 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
                           instruction: complete ? 'Well done!' : instruction,
                           palette: palette,
                           cueIcon: complete
-                              ? Icons.check_circle_outline_rounded
+                              ? PathGlyph.check
                               : mechanicDemonstrated
-                              ? Icons.flag_outlined
+                              ? PathGlyph.finish
                               : rejected
-                              ? Icons.south_rounded
-                              : Icons.east_rounded,
+                              ? PathGlyph.down
+                              : PathGlyph.next,
                           illustration: MechanicEmblem(
                             widget.mechanic,
                             size: compact ? 52 : 86,
@@ -288,7 +289,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
                                 children: [
                                   GameButton(
                                     label: 'Restart demo',
-                                    icon: Icons.restart_alt_rounded,
+                                    icon: PathGlyph.replay,
                                     variant: GameButtonVariant.tertiary,
                                     compact: true,
                                     expand: false,
@@ -298,7 +299,7 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
                                   ),
                                   GameButton(
                                     label: busy ? 'Saving…' : 'Continue',
-                                    icon: Icons.arrow_forward_rounded,
+                                    icon: PathGlyph.next,
                                     expand: false,
                                     onPressed: complete && !busy
                                         ? () => done(false)

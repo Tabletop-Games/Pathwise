@@ -27,6 +27,7 @@ import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_art.dart';
 import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/ui/game_ui.dart' show AtmosphericBackdrop;
+import 'package:pathwise/ui/path_icon.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/economy_navigation.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
@@ -1276,19 +1277,35 @@ void main() {
     }
 
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await sheet('controls', [
-      for (final (label, icon) in const [
-        ('Undo', Icons.undo_rounded),
-        ('Clear', Icons.refresh_rounded),
-        ('Hint', Icons.lightbulb_outline_rounded),
-        ('Play', Icons.play_arrow_rounded),
-        ('Watch ad', Icons.ondemand_video_rounded),
-        ('Equipped', Icons.check_rounded),
-        ('Share', Icons.share_rounded),
-        ('Settings', Icons.settings_rounded),
-      ])
-        (label, Icon(icon, size: 24)),
-    ]);
+    await sheet(
+      'controls',
+      [
+        for (final icon in PathGlyph.values)
+          (
+            icon.name,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                PathIcon(icon, size: 36, color: field.ink),
+                const SizedBox(width: 8),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: field.route,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(7),
+                    child: PathIcon(icon, size: 22, color: field.onRoute),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      columns: 6,
+      width: 118,
+      height: 44,
+    );
     await sheet('resources', [
       for (final kind in SemanticAsset.values)
         (kind.name, SemanticAssetImage(kind, size: 54)),

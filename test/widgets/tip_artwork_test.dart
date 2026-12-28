@@ -38,10 +38,15 @@ void main() {
       expect(PathTip.values.length, 19);
     });
 
-    testWidgets(
-      'Home screen renders Compass artwork when Compass is equipped',
-      (tester) async {
-        final model = _model(MemoryStorage(), {});
+    for (final tip in [PathTip.classic, PathTip.robot])
+      testWidgets('Home shows only custom companion artwork for ${tip.name}', (
+        tester,
+      ) async {
+        final model = _model(MemoryStorage(), {
+          'ownedTips': [tip.name],
+          'equippedTip': tip.name,
+        });
+        expect(model.equippedTip, tip);
         final ads = AdService();
         final billing = BillingService(persist: (_) async => true);
         await tester.pumpWidget(
@@ -61,12 +66,12 @@ void main() {
             .whereType<AssetImage>()
             .map((a) => a.assetName)
             .toList();
-        expect(images, contains('assets/art/tips/classic.webp'));
+        expect(images, isNot(contains(tipAssetPath(PathTip.classic))));
+        if (tip != PathTip.classic) expect(images, contains(tipAssetPath(tip)));
         await tester.pumpWidget(const SizedBox.shrink());
         model.dispose();
         ads.dispose();
         billing.dispose();
-      },
-    );
+      });
   });
 }

@@ -16,6 +16,36 @@ AppModel app(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'only eligible runs submit and clock refreshes never resubmit',
+    () async {
+      final submissions = <(int, int)>[];
+      var time = 1000;
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: const {},
+        loader: (_) async => fixture(),
+        bootTime: () => (boot: 5, milliseconds: time),
+        submitAttack: (minutes, score) async {
+          submissions.add((minutes, score));
+          return true;
+        },
+      )..setHaptics(false);
+      addTearDown(model.dispose);
+      for (final assisted in [false, true]) {
+        await model.openAttack();
+        time += 5000;
+        complete(model);
+        await Future<void>.delayed(Duration.zero);
+        final run = model.attack!;
+        run.unassisted = !assisted;
+        time = run.deadline;
+        model.refreshAttackClock();
+        model.refreshAttackClock();
+        expect(submissions, [(3, 100)]);
+      }
+    },
+  );
 
   test('time spent preparing a board is not charged to the run', () async {
     var time = 1000;

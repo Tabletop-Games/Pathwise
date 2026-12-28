@@ -21,6 +21,7 @@ import '../model/entitlements.dart';
 import '../model/game_state.dart';
 import '../model/progression.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'main_menu_view.dart';
 import 'puzzle_view.dart';
 
@@ -257,7 +258,7 @@ class _DeveloperViewState extends State<DeveloperView> {
                               ),
                               IconButton(
                                 tooltip: 'Dismiss status message',
-                                icon: const Icon(Icons.close, size: 18),
+                                icon: const PathIcon(PathGlyph.close, size: 18),
                                 onPressed: () =>
                                     setState(() => _statusMessage = null),
                               ),
@@ -308,7 +309,7 @@ class _DeveloperViewState extends State<DeveloperView> {
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.visibility_outlined, size: 18),
+                      icon: const PathIcon(PathGlyph.visible, size: 18),
                       onPressed: () => _openSolutionViewer(),
                       label: const Text('Inspect certified solution'),
                     ),
@@ -576,7 +577,7 @@ class _DeveloperViewState extends State<DeveloperView> {
                       runSpacing: 6,
                       children: [
                         FilledButton.icon(
-                          icon: const Icon(Icons.volume_up_outlined, size: 18),
+                          icon: const PathIcon(PathGlyph.sound, size: 18),
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => const _TestSoundsView(),
@@ -585,7 +586,7 @@ class _DeveloperViewState extends State<DeveloperView> {
                           label: const Text('Test Sounds'),
                         ),
                         OutlinedButton.icon(
-                          icon: const Icon(Icons.vibration_rounded, size: 18),
+                          icon: const PathIcon(PathGlyph.vibrate, size: 18),
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => const _TestHapticsView(),
@@ -636,10 +637,7 @@ class _DeveloperViewState extends State<DeveloperView> {
                       ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
-                        icon: const Icon(
-                          Icons.notifications_active_outlined,
-                          size: 18,
-                        ),
+                        icon: const PathIcon(PathGlyph.bell, size: 18),
                         onPressed: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
                             builder: (_) => const _NotificationDebugView(),
@@ -854,7 +852,7 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
               const SizedBox(height: 10),
               ActionPill(
                 label: 'Copy solution info',
-                icon: Icons.copy_rounded,
+                icon: PathGlyph.copy,
                 tone: ActionTone.primary,
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: built.report));
@@ -1151,8 +1149,8 @@ class _TestSoundsViewState extends State<_TestSoundsView> {
                             ActionPill(
                               label: playingAll ? 'Stop' : 'Play All',
                               icon: playingAll
-                                  ? Icons.stop_rounded
-                                  : Icons.play_arrow_rounded,
+                                  ? PathGlyph.stop
+                                  : PathGlyph.play,
                               tone: ActionTone.primary,
                               onTap: _togglePlayAll,
                             ),
@@ -1206,9 +1204,7 @@ class _TestSoundsViewState extends State<_TestSoundsView> {
                               selected: _activeEvent == events[i],
                               trailing: IconButton(
                                 tooltip: 'Play ${_labelFor(events[i])}',
-                                icon: const Icon(
-                                  Icons.play_circle_outline_rounded,
-                                ),
+                                icon: const PathIcon(PathGlyph.play),
                                 onPressed: () => _playSingle(events[i]),
                               ),
                             ),
@@ -1327,7 +1323,7 @@ class _TestHapticsView extends StatelessWidget {
                             title: Text(HapticEvent.values[i].name),
                             trailing: IconButton(
                               tooltip: 'Trigger ${HapticEvent.values[i].name}',
-                              icon: const Icon(Icons.vibration_rounded),
+                              icon: const PathIcon(PathGlyph.vibrate),
                               onPressed: () =>
                                   fireHaptic(HapticEvent.values[i]),
                             ),

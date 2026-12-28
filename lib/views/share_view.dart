@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/social_sharing.dart';
+import '../ui/path_icon.dart';
 
 class ShareResultButton extends StatelessWidget {
   const ShareResultButton({
@@ -18,7 +19,7 @@ class ShareResultButton extends StatelessWidget {
         const ShareDestinationService().open(result, ShareDestination.android);
     return TextButton.icon(
       onPressed: open,
-      icon: const Icon(Icons.share_rounded),
+      icon: const PathIcon(PathGlyph.share),
       label: Text(label),
     );
   }

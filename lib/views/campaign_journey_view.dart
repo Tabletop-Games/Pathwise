@@ -14,6 +14,7 @@ import '../model/user_preferences.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'components/chapter_reward_dialog.dart';
 import 'main_menu_view.dart';
 
@@ -295,7 +296,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
                 control(
                   IconButton(
                     tooltip: 'Recenter on current level',
-                    icon: Icon(Icons.my_location, color: palette.ink),
+                    icon: PathIcon(PathGlyph.location, color: palette.ink),
                     onPressed: () => _focusLevel(highest),
                   ),
                 ),
@@ -949,7 +950,7 @@ class _ChapterHeaderStop extends StatelessWidget {
                 height: 28,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) =>
-                    Icon(Icons.signpost_rounded, size: 22, color: palette.ink),
+                    PathIcon(PathGlyph.sign, size: 22, color: palette.ink),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -1129,8 +1130,8 @@ class _ChestStop extends StatelessWidget {
                     ),
                     if (ready) ...[
                       const SizedBox(width: 4),
-                      Icon(
-                        Icons.chevron_right_rounded,
+                      PathIcon(
+                        PathGlyph.chevron,
                         color: palette.route,
                         size: 20,
                       ),
@@ -1195,7 +1196,7 @@ Future<void> showChapterTreasures(BuildContext context) async {
                             style: GameText.heading(palette),
                           ),
                         ),
-                        const Icon(Icons.chevron_right_rounded),
+                        const PathIcon(PathGlyph.chevron),
                       ],
                     ),
                   ),

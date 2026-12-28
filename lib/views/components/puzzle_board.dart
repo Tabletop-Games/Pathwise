@@ -15,6 +15,7 @@ import '../../model/user_preferences.dart';
 import '../../ui/art/game_assets.dart';
 import '../../ui/game_components.dart';
 import '../../ui/game_ui.dart';
+import '../../ui/path_icon.dart';
 import 'tip_art.dart';
 
 part 'board_feedback.dart';
@@ -1179,7 +1180,7 @@ class BoardRulesButton extends StatelessWidget {
         foregroundColor: palette.ink,
         minimumSize: const Size(GameTokens.minTouch, GameTokens.minTouch),
       ),
-      icon: const Icon(Icons.help_outline_rounded, size: 18),
+      icon: const PathIcon(PathGlyph.help, size: 18),
       label: const Text('Board rules'),
     );
   }

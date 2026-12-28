@@ -15,6 +15,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'components/economy_navigation.dart';
 import 'components/puzzle_board.dart';
 import 'components/tip_art.dart';
@@ -1082,7 +1083,7 @@ class _BillingStatus extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.info_outline_rounded, size: 16, color: p.mutedInk),
+                PathIcon(PathGlyph.info, size: 16, color: p.mutedInk),
                 const SizedBox(width: 6),
                 Flexible(child: Text(text, style: GameText.caption(p))),
               ],
@@ -1222,11 +1223,7 @@ class _PackTile extends StatelessWidget {
         ? Semantics(
             label: 'Price unavailable',
             excludeSemantics: true,
-            child: Icon(
-              Icons.lock_outline_rounded,
-              size: 18,
-              color: p.mutedInk,
-            ),
+            child: PathIcon(PathGlyph.lock, size: 18, color: p.mutedInk),
           )
         : Text(
             details.price,
@@ -1471,7 +1468,7 @@ class _StateBadge extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (settled) ...[
-            Icon(Icons.check_rounded, size: 16, color: p.route),
+            PathIcon(PathGlyph.check, size: 16, color: p.route),
             const SizedBox(width: 4),
           ],
           Flexible(
@@ -1579,15 +1576,15 @@ class _PremiumHero extends StatelessWidget {
                           runSpacing: GameTokens.space2xs,
                           children: const [
                             _EntitlementTag(
-                              icon: Icons.palette_outlined,
+                              icon: PathGlyph.palette,
                               label: 'Themes',
                             ),
                             _EntitlementTag(
-                              icon: Icons.route_outlined,
+                              icon: PathGlyph.route,
                               label: 'Path tips',
                             ),
                             _EntitlementTag(
-                              icon: Icons.block_rounded,
+                              icon: PathGlyph.blocked,
                               label: 'No banner or exit ads',
                             ),
                           ],
@@ -1617,7 +1614,7 @@ class _PremiumHero extends StatelessWidget {
 class _EntitlementTag extends StatelessWidget {
   const _EntitlementTag({required this.icon, required this.label});
 
-  final IconData icon;
+  final PathGlyph icon;
   final String label;
 
   @override
@@ -1633,7 +1630,7 @@ class _EntitlementTag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: p.route),
+          PathIcon(icon, size: 14, color: p.route),
           const SizedBox(width: 4),
           Flexible(child: Text(label, style: GameText.caption(p))),
         ],

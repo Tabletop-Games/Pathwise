@@ -502,3 +502,11 @@ final class GameAssetCache extends ChangeNotifier {
     }
   }
 }
+
+String attackArtwork(int minutes) => switch (minutes) {
+  1 => 'assets/art/ui/rank_attack1.webp',
+  3 => 'assets/art/ui/rank_attack3.webp',
+  5 => 'assets/art/ui/rank_attack5.webp',
+  // Older saves can contain ten-minute runs.
+  _ => 'assets/art/ui/timer.webp',
+};

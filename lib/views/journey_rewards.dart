@@ -12,6 +12,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'components/puzzle_board.dart';
 import 'components/tip_art.dart';
 
@@ -883,11 +884,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 16,
-                        color: palette.route,
-                      ),
+                      PathIcon(PathGlyph.check, size: 16, color: palette.route),
                       const SizedBox(width: 4),
                       Text(
                         discovery.isCoins
@@ -908,9 +905,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                     if (equipped)
                       ActionPill(
                         label: 'Equipped',
-                        icon: _justApplied
-                            ? Icons.check_circle_rounded
-                            : Icons.check_rounded,
+                        icon: _justApplied ? PathGlyph.check : PathGlyph.check,
                         tone: ActionTone.selected,
                       )
                     else

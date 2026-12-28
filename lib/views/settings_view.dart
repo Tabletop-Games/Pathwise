@@ -15,6 +15,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import '../viewmodels/statistics_viewmodel.dart';
 import 'cloud_save_section.dart';
 import 'components/brand_mark.dart';
@@ -85,7 +86,7 @@ class SettingsView extends StatelessWidget {
                 children: [
                   section('Audio & feedback', [
                     SwitchListTile(
-                      secondary: const Icon(Icons.volume_up_rounded),
+                      secondary: const PathIcon(PathGlyph.sound),
                       title: const Text('Sound effects'),
                       value: model.soundEnabled,
                       onChanged: model.setSoundEnabled,
@@ -116,7 +117,7 @@ class SettingsView extends StatelessWidget {
                         ),
                       ),
                     SwitchListTile(
-                      secondary: const Icon(Icons.vibration_rounded),
+                      secondary: const PathIcon(PathGlyph.vibrate),
                       title: const Text('Haptic feedback'),
                       value: model.haptics,
                       onChanged: model.setHaptics,
@@ -126,13 +127,13 @@ class SettingsView extends StatelessWidget {
                     _NotificationSettingsSection(model: model, palette: p),
                   section('Gameplay', [
                     ListTile(
-                      leading: const Icon(Icons.help_outline_rounded),
+                      leading: const PathIcon(PathGlyph.help),
                       title: const Text('How to play'),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const PathIcon(PathGlyph.chevron),
                       onTap: () => openLevelOneDemo(context),
                     ),
                     SwitchListTile(
-                      secondary: const Icon(Icons.share_outlined),
+                      secondary: const PathIcon(PathGlyph.share),
                       title: const Text('Suggest sharing achievements'),
                       value: model.suggestSharing,
                       onChanged: model.setSharingSuggestions,
@@ -141,10 +142,10 @@ class SettingsView extends StatelessWidget {
                   section('Account & data', [
                     if (cloud != null) const CloudSaveSection(compact: true),
                     ListTile(
-                      leading: const Icon(Icons.emoji_events_outlined),
+                      leading: const PathIcon(PathGlyph.medal),
                       title: const Text('Achievements'),
                       subtitle: const Text('Rewards and Google Play sync'),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const PathIcon(PathGlyph.chevron),
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -159,9 +160,9 @@ class SettingsView extends StatelessWidget {
                             uri.host.isNotEmpty &&
                             uri.userInfo.isEmpty)
                       ListTile(
-                        leading: const Icon(Icons.policy_outlined),
+                        leading: const PathIcon(PathGlyph.policy),
                         title: const Text('Privacy policy'),
-                        trailing: const Icon(Icons.open_in_new),
+                        trailing: const PathIcon(PathGlyph.external),
                         onTap: () async {
                           final opened = await const ShareDestinationService()
                               .openWebPage(uri);
@@ -178,9 +179,9 @@ class SettingsView extends StatelessWidget {
                       ),
                     if (ads.canManagePrivacy)
                       ListTile(
-                        leading: const Icon(Icons.privacy_tip_outlined),
+                        leading: const PathIcon(PathGlyph.privacy),
                         title: const Text('Ad privacy'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const PathIcon(PathGlyph.chevron),
                         onTap: () async {
                           final messenger = ScaffoldMessenger.of(context);
                           if (!ads.privacyRequired) {
@@ -214,7 +215,7 @@ class SettingsView extends StatelessWidget {
                     if (defaultTargetPlatform == TargetPlatform.android)
                       const _CheckForUpdates(),
                     ListTile(
-                      leading: const Icon(Icons.tag_rounded),
+                      leading: const PathIcon(PathGlyph.tag),
                       title: const Text('Version'),
                       trailing: Semantics(
                         label: 'Version $_appVersion',
@@ -228,7 +229,7 @@ class SettingsView extends StatelessWidget {
                     AboutListTile(
                       applicationName: 'Pathwise',
                       applicationVersion: _appVersion,
-                      icon: const Icon(Icons.info_outline_rounded),
+                      icon: const PathIcon(PathGlyph.info),
                       applicationIcon: BrandMark(
                         background: Theme.of(context).colorScheme.primary,
                         ink: Theme.of(context).colorScheme.onPrimary,
@@ -664,7 +665,7 @@ class _AchievementsSummaryCard extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.chevron_right, color: palette.mutedInk),
+          PathIcon(PathGlyph.chevron, color: palette.mutedInk),
         ],
       ),
     );
@@ -731,10 +732,10 @@ class _CheckForUpdatesState extends State<_CheckForUpdates> {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.system_update_outlined),
+    leading: const PathIcon(PathGlyph.update),
     title: const Text('Check for updates'),
     subtitle: _checking ? const Text('Checking Google Play…') : null,
-    trailing: const Icon(Icons.chevron_right),
+    trailing: const PathIcon(PathGlyph.chevron),
     onTap: _checking
         ? null
         : () async {
@@ -835,7 +836,7 @@ class _NotificationSettingsSection extends StatelessWidget {
 
     final tiles = <Widget>[
       SwitchListTile(
-        secondary: const Icon(Icons.notifications_none_rounded),
+        secondary: const PathIcon(PathGlyph.bell),
         title: const Text('Reminders'),
         subtitle: !permitted && prefs.permissionAsked
             ? const Text('Notifications are turned off for Pathwise in Android')

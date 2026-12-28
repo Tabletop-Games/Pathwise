@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../logic/play_games.dart';
 import '../model/app_model.dart';
+import '../ui/art/game_assets.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 
 class LeaderboardsView extends StatefulWidget {
   const LeaderboardsView({super.key});
@@ -44,7 +46,13 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
     final p = context.palette;
-    Widget board(String name, String icon, int score, String detail) {
+    Widget board(
+      String name,
+      String icon,
+      int score,
+      String detail, {
+      bool automatic = false,
+    }) {
       final id = PlayGames.enabled ? PlayGames.boards[name] : null;
       final available = id != null && id.isNotEmpty;
       return Padding(
@@ -79,14 +87,14 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
                     ),
                   ),
                   if (available)
-                    Icon(
-                      Icons.chevron_right_rounded,
+                    PathIcon(
+                      PathGlyph.chevron,
                       color: p.route,
                       semanticLabel: 'View rankings',
                     ),
                 ],
               ),
-              if (available && score > 0)
+              if (!automatic && available && score > 0)
                 GameButton(
                   label: 'Submit score',
                   semanticLabel: 'Submit score for $name',
@@ -140,15 +148,12 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
                                   );
                               return board(
                                 PlayGames.attackName(minutes),
-                                switch (minutes) {
-                                  1 => 'assets/art/ui/rank_attack1.webp',
-                                  3 => 'assets/art/ui/rank_attack3.webp',
-                                  _ => 'assets/art/ui/rank_attack5.webp',
-                                },
+                                attackArtwork(minutes),
                                 best,
                                 best == 0
                                     ? 'Finish an unassisted run to qualify.'
                                     : 'Personal best · $best points',
+                                automatic: true,
                               );
                             },
                           ),

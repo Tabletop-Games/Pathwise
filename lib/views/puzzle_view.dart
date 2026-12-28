@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../catalogue/sync.dart';
 import '../logic/ad_service.dart';
 import '../logic/haptic_service.dart';
-import '../logic/play_games.dart';
 import '../logic/social_sharing.dart';
 import '../logic/sound_service.dart';
 import '../logic/star_rating.dart';
@@ -23,6 +22,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import '../viewmodels/streak_viewmodel.dart';
 import '../viewmodels/time_attack_viewmodel.dart';
 import 'components/ad_banner.dart';
@@ -64,8 +64,8 @@ class _LevelsUnavailable extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                busy ? Icons.cloud_download_outlined : Icons.cloud_off_outlined,
+              PathIcon(
+                busy ? PathGlyph.download : PathGlyph.cloudOff,
                 size: 48,
               ),
               const SizedBox(height: 12),
@@ -163,11 +163,12 @@ class PuzzleView extends StatelessWidget {
                   IconButton(
                     tooltip: 'Debug: drop crate',
                     onPressed: model.forceCrateForDebug,
-                    icon: const Icon(Icons.bug_report_outlined),
+                    icon: const PathIcon(PathGlyph.bug),
                   ),
                 if (!timed && puzzle != null && !model.complete)
                   PopupMenuButton<int>(
                     tooltip: 'Puzzle options',
+                    icon: const PathIcon(PathGlyph.more),
                     onSelected: (_) => _confirmPuzzleRestart(context, model),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 0, child: Text('Restart puzzle')),
@@ -178,12 +179,12 @@ class PuzzleView extends StatelessWidget {
                     tooltip: 'Stop Time Attack',
                     onPressed: () =>
                         _confirmAttackAction(context, model, false),
-                    icon: const Icon(Icons.stop_circle_outlined),
+                    icon: const PathIcon(PathGlyph.stop),
                   ),
                   IconButton(
                     tooltip: 'Restart Time Attack',
                     onPressed: () => _confirmAttackAction(context, model, true),
-                    icon: const Icon(Icons.restart_alt_rounded),
+                    icon: const PathIcon(PathGlyph.replay),
                   ),
                 ],
                 Padding(
@@ -200,8 +201,8 @@ class PuzzleView extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.schedule_rounded,
+                            PathIcon(
+                              PathGlyph.clock,
                               size: 16,
                               color: timed && value.inSeconds < 10
                                   ? palette.route
@@ -312,14 +313,14 @@ class PuzzleView extends StatelessWidget {
                                 runSpacing: GameTokens.space2xs,
                                 children: [
                                   _ControlButton(
-                                    icon: Icons.undo_rounded,
+                                    icon: PathGlyph.undo,
                                     label: 'Undo',
                                     onPressed: model.canUndo
                                         ? model.undo
                                         : null,
                                   ),
                                   _ControlButton(
-                                    icon: Icons.refresh_rounded,
+                                    icon: PathGlyph.replay,
                                     label: 'Clear',
                                     onPressed: model.canClear
                                         ? model.clear
@@ -729,8 +730,8 @@ class _CompletionState extends State<_Completion> {
       model.open(
         next,
         replay:
-            next.mode == PlayMode.daily &&
-            next.checkpoint == null &&
+            (next.mode == PlayMode.levels ||
+                (next.mode == PlayMode.daily && next.checkpoint == null)) &&
             model.result(next) != null,
       ),
     );
@@ -806,13 +807,13 @@ class _CompletionState extends State<_Completion> {
           StatItem(
             value: formatTime(Duration(milliseconds: dailyRun)),
             label: 'Completion time',
-            icon: Icons.schedule_rounded,
+            icon: PathGlyph.clock,
           ),
         if (dailyBest != null)
           StatItem(
             value: formatTime(Duration(milliseconds: dailyBest)),
             label: 'Personal best',
-            icon: Icons.emoji_events_outlined,
+            icon: PathGlyph.medal,
             highlight: model.dailyImprovedBest,
           ),
       ] else ...[
@@ -829,14 +830,14 @@ class _CompletionState extends State<_Completion> {
         StatItem(
           value: formatTime(model.displayElapsed(model.elapsed.value)),
           label: 'Time',
-          icon: Icons.schedule_rounded,
+          icon: PathGlyph.clock,
         ),
       ],
       if (hints > 0)
         StatItem(
           value: '$hints',
           label: hints == 1 ? 'hint used' : 'hints used',
-          icon: Icons.lightbulb_outline_rounded,
+          icon: PathGlyph.hint,
         ),
     ];
     final dailyShare = isFinalDaily
@@ -958,10 +959,8 @@ class _CompletionState extends State<_Completion> {
                     _detailsOpen ? 'Hide details' : 'Reward details',
                     style: GameText.label(palette),
                   ),
-                  icon: Icon(
-                    _detailsOpen
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
+                  icon: PathIcon(
+                    _detailsOpen ? PathGlyph.upChevron : PathGlyph.downChevron,
                   ),
                   onPressed: () => setState(() => _detailsOpen = !_detailsOpen),
                 ),
@@ -1006,7 +1005,7 @@ class _CompletionState extends State<_Completion> {
 
     final replayAction = GameButton(
       label: 'Replay',
-      icon: Icons.replay_rounded,
+      icon: PathGlyph.replay,
       compact: true,
       variant: isLevel
           ? GameButtonVariant.tertiary
@@ -1022,7 +1021,7 @@ class _CompletionState extends State<_Completion> {
         : 'Back';
     final leaveAction = GameButton(
       label: leaveLabel,
-      icon: isLevel ? Icons.map_outlined : null,
+      icon: isLevel ? PathGlyph.map : null,
       compact: true,
       variant: isLevel
           ? GameButtonVariant.tertiary
@@ -1037,12 +1036,12 @@ class _CompletionState extends State<_Completion> {
                 : id.checkpoint == null
                 ? 'Next Daily Challenge'
                 : 'Next checkpoint',
-            icon: Icons.arrow_forward_rounded,
+            icon: PathGlyph.next,
             onPressed: () => _openNextLevel(context, model, next),
           )
         : GameButton(
             label: isFinalDaily ? 'Done' : returnLabel,
-            icon: isLevel ? Icons.map_outlined : null,
+            icon: isLevel ? PathGlyph.map : null,
             onPressed: returnAction,
           );
 
@@ -1067,7 +1066,7 @@ class _CompletionState extends State<_Completion> {
           if (dailyShare != null)
             GameButton(
               label: 'Share result',
-              icon: Icons.share_outlined,
+              icon: PathGlyph.share,
               compact: true,
               variant: GameButtonVariant.secondary,
               onPressed: () => const ShareDestinationService().open(
@@ -1084,7 +1083,7 @@ class _CompletionState extends State<_Completion> {
                 child: GameButton(
                   label: '',
                   semanticLabel: 'Share milestone',
-                  icon: Icons.share_outlined,
+                  icon: PathGlyph.share,
                   compact: true,
                   variant: GameButtonVariant.tertiary,
                   onPressed: () => const ShareDestinationService().open(
@@ -1294,7 +1293,7 @@ class _DailyCelebration extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.emoji_events_rounded, color: palette.route),
+                    PathIcon(PathGlyph.medal, color: palette.route),
                     const SizedBox(width: GameTokens.spaceXs),
                     Flexible(
                       child: Text(
@@ -1540,7 +1539,7 @@ class _HintAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = !model.complete && !model.storageError;
     return _ControlButton(
-      icon: Icons.lightbulb_outline_rounded,
+      icon: PathGlyph.hint,
       label: 'Hint · ${model.hintsRemaining} left',
       onPressed: enabled
           ? () {
@@ -1567,7 +1566,7 @@ class _ControlButton extends StatelessWidget {
     this.primary = false,
   });
 
-  final IconData icon;
+  final PathGlyph icon;
   final String label;
   final VoidCallback? onPressed;
   final bool primary;
@@ -1578,7 +1577,7 @@ class _ControlButton extends StatelessWidget {
     final enabled = onPressed != null;
     final fill = primary && enabled ? p.route : p.quiet;
     final ink = !enabled
-        ? p.mutedInk.withValues(alpha: .6)
+        ? p.mutedInk
         : primary
         ? p.onRoute
         : p.ink;
@@ -1624,10 +1623,7 @@ class _ControlButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconTheme(
-                    data: IconThemeData(color: ink),
-                    child: Icon(icon, size: 18),
-                  ),
+                  PathIcon(icon, size: 20, color: ink, enabled: enabled),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -1943,11 +1939,17 @@ class _AttackResults extends StatelessWidget {
       child: SafeArea(
         child: ResultsScaffold(
           title: results.headline,
+          compactResults: true,
           subtitle: '${results.minutes}-minute challenge',
           hero: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SemanticAssetImage(SemanticAsset.timeAttack, size: 64),
+              Image.asset(
+                attackArtwork(results.minutes),
+                width: 84,
+                height: 84,
+                excludeFromSemantics: true,
+              ),
               const SizedBox(height: GameTokens.spaceXs),
               Semantics(
                 label: 'Score ${results.score}',
@@ -1966,98 +1968,60 @@ class _AttackResults extends StatelessWidget {
               Text('points', style: GameText.caption(p)),
             ],
           ),
-          summary: StatGroupCard(
-            items: [
-              StatItem(
-                value: '${results.solved}',
-                label: 'Puzzles solved',
-                icon: Icons.check_circle_outline_rounded,
-                highlight: results.newBest,
-              ),
-              if (results.coins > 0)
-                StatItem(
-                  value: '+${results.coins}',
-                  label: 'Coins earned',
-                  asset: SemanticAsset.coin,
-                ),
-            ],
-          ),
-          rewards: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (average != null ||
-                  fastest != null ||
-                  results.previousBest > 0)
-                StatGroupCard(
-                  items: [
-                    if (average != null)
-                      StatItem(
-                        value: formatTime(average),
-                        label: 'Average puzzle',
-                        icon: Icons.schedule_rounded,
+          summary: GameCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(
+              children: [
+                for (final (index, (art, label, value)) in [
+                  (PathGlyph.solved, 'Puzzles solved', '${results.solved}'),
+                  if (results.coins > 0)
+                    (PathGlyph.coin, 'Coins earned', '+${results.coins}'),
+                  if (average != null)
+                    (PathGlyph.average, 'Average puzzle', formatTime(average)),
+                  if (fastest != null)
+                    (PathGlyph.fastest, 'Fastest puzzle', formatTime(fastest)),
+                  if (results.previousBest > 0)
+                    (
+                      PathGlyph.medal,
+                      'Previous best',
+                      '${results.previousBest}',
+                    ),
+                ].indexed) ...[
+                  if (index > 0) Divider(height: 1, color: p.cardEdge),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: MergeSemantics(
+                      child: Row(
+                        children: [
+                          PathIcon(art, size: 32, color: p.ink),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(label, style: GameText.body(p))),
+                          const SizedBox(width: 8),
+                          Text(
+                            value,
+                            style: GameText.numeric(GameText.heading(p)),
+                          ),
+                        ],
                       ),
-                    if (fastest != null)
-                      StatItem(
-                        value: formatTime(fastest),
-                        label: 'Fastest puzzle',
-                        icon: Icons.bolt_rounded,
-                      ),
-                    if (results.previousBest > 0)
-                      StatItem(
-                        value: '${results.previousBest}',
-                        label: 'Previous best',
-                        icon: Icons.emoji_events_outlined,
-                      ),
-                  ],
-                ),
-              if (recent.isNotEmpty) ...[
-                const SizedBox(height: GameTokens.spaceSm),
-                _NewAchievements(model: model),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
+          rewards: recent.isEmpty ? null : _NewAchievements(model: model),
           navigation: ResultNavigation(
             primary: GameButton(
               label: 'Play again',
-              icon: Icons.replay_rounded,
+              icon: PathGlyph.replay,
               onPressed: model.openAttack,
             ),
             secondary: [
-              if (results.canRank &&
-                  PlayGames.enabled &&
-                  PlayGames.timeAttackBoard(results.minutes) != null)
-                GameButton(
-                  label: 'Submit score',
-                  icon: Icons.leaderboard_outlined,
-                  compact: true,
-                  variant: GameButtonVariant.secondary,
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final signedIn =
-                        await PlayGames.isSignedIn() ||
-                        await PlayGames.signIn();
-                    final posted =
-                        signedIn &&
-                        await PlayGames.submitTimeAttackScore(
-                          results.minutes,
-                          results.score,
-                        );
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          posted
-                              ? 'Score submitted.'
-                              : 'Could not submit score. Try again later.',
-                        ),
-                      ),
-                    );
-                  },
-                ),
               GameButton(
                 label: 'Share score',
-                icon: Icons.share_outlined,
+                icon: PathGlyph.share,
                 compact: true,
-                variant: GameButtonVariant.secondary,
+                variant: GameButtonVariant.tertiary,
                 onPressed: () => const ShareDestinationService().open(
                   ShareResult.attack(
                     score: results.score,
@@ -2069,9 +2033,9 @@ class _AttackResults extends StatelessWidget {
               ),
               GameButton(
                 label: 'Home',
-                icon: Icons.home_outlined,
+                icon: PathGlyph.home,
                 compact: true,
-                variant: GameButtonVariant.secondary,
+                variant: GameButtonVariant.tertiary,
                 semanticLabel: 'Return Home',
                 onPressed: () =>
                     Navigator.of(context).popUntil((route) => route.isFirst),

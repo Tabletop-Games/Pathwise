@@ -1274,10 +1274,8 @@ class _CloudGate extends StatelessWidget {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(8),
-                            child: Icon(
-                              t < .16
-                                  ? Icons.lock_rounded
-                                  : Icons.lock_open_rounded,
+                            child: PathIcon(
+                              t < .16 ? PathGlyph.lock : PathGlyph.unlock,
                               size: 18,
                               color: palette.onRoute,
                               semanticLabel: t < .16 ? 'Locked' : 'Unlocked',

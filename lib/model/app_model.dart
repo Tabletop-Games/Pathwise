@@ -37,7 +37,9 @@ typedef PuzzleLoader = Future<VerifiedPuzzle> Function(PuzzleSpec spec);
 
 class AppModel extends ChangeNotifier
     implements BoardControls, RejectionControls, AchievementSyncTarget {
+  final Future<bool> Function(int minutes, int score)? submitAttack;
   AppModel({
+    this.submitAttack,
     required this.storage,
     required Map<String, dynamic> snapshot,
     DateTime Function()? today,
@@ -398,6 +400,7 @@ class AppModel extends ChangeNotifier
         run.coins = run.reward;
       }
       attackHistory.add(run);
+      if (run.canRank) unawaited(submitAttack?.call(run.minutes, run.score));
       _celebrateAchievements(previous);
       final beforeAchievements = coinBalance;
       _awardAchievements();
@@ -2458,7 +2461,10 @@ class AppModel extends ChangeNotifier
       newBest = improved;
       if (id.mode == PlayMode.daily) {
         // The regular best may include hints or Clear on an earlier stage.
-        if (id.value == todayKey && time > 0 && totalHints == 0 && !_usedClear &&
+        if (id.value == todayKey &&
+            time > 0 &&
+            totalHints == 0 &&
+            !_usedClear &&
             stages.length == dailyCheckpointCount - 1 &&
             stages.every((stage) => stage.unassisted) &&
             (rankedDailyTime <= 0 || time < rankedDailyTime)) {

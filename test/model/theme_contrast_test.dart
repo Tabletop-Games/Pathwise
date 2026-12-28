@@ -37,6 +37,7 @@ void main() {
         check('muted on ${entry.key}', p.mutedInk, entry.value);
         check('action on ${entry.key}', p.route, entry.value);
       }
+      check('button top', p.onRoute, p.buttonTop);
       check('button bottom', p.onRoute, p.buttonBottom);
       check('route on tile', p.route, p.tile, 3);
       check('route on covered tile', p.route, p.covered, 3);

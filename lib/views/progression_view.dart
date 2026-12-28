@@ -15,6 +15,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
+import '../ui/path_icon.dart';
 import 'components/economy_navigation.dart';
 import 'store_view.dart';
 
@@ -355,7 +356,7 @@ class _ProgressionViewState extends State<ProgressionView> {
           ),
           if (shareItem != null)
             IconButton(
-              icon: Icon(Icons.share_outlined, color: p.mutedInk),
+              icon: PathIcon(PathGlyph.share, color: p.mutedInk),
               tooltip: 'Share ${shareItem.title} milestone',
               onPressed: () => const ShareDestinationService().open(
                 ShareResult.research(shareItem.title, shareItem.limit),
@@ -500,7 +501,7 @@ class _ProgressionViewState extends State<ProgressionView> {
       excludeSemantics: true,
       child: Row(
         children: [
-          Icon(Icons.lock_outline_rounded, size: 14, color: p.mutedInk),
+          PathIcon(PathGlyph.lock, size: 14, color: p.mutedInk),
           const SizedBox(width: GameTokens.space2xs),
           Expanded(
             child: Text(
@@ -734,7 +735,7 @@ class _ProgressionViewState extends State<ProgressionView> {
                 key: ValueKey('boost-cancel-${boost.name}'),
                 tooltip: 'Stop ${boost.title}',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close_rounded, color: p.mutedInk),
+                icon: PathIcon(PathGlyph.close, color: p.mutedInk),
                 onPressed: () => _confirmStopBoost(model, boost),
               ),
             ),
@@ -995,7 +996,7 @@ class _ProgressionViewState extends State<ProgressionView> {
       compact: true,
       expand: false,
       variant: GameButtonVariant.tertiary,
-      icon: used ? null : Icons.play_circle_outline_rounded,
+      icon: used ? null : PathGlyph.play,
       semanticLabel: used
           ? 'Daily video limit reached for ${boost.title}'
           : milestoneLocked
