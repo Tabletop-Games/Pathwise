@@ -41,7 +41,7 @@ Mechanic cells are disjoint. Ice, key, gate and portal cells are never checkpoin
 | `puzzle.dart`, `game_controller.dart` | Rules and route editing |
 | `puzzle_solver.dart` | Exact search: `solve`, `findRoute` |
 | `engine/deduction.dart` | Human-style logic solver and technique catalogue |
-| `engine/hint_explainer.dart` | Names the deduction behind the next move |
+| `test/support/hint_explainer.dart` | Names the deduction behind the next move |
 | `engine/structure.dart` | Wall formation shapes and archetype skeletons |
 | `engine/construct.dart` | One generation attempt and all acceptance gates |
 | `engine/difficulty.dart` | Difficulty score, bands, walk analysis, solve-time estimate |
@@ -190,7 +190,7 @@ A passing validation proves the boards are certified and varied. It does not pro
 
 ## Hints
 
-`explainNextMove(puzzle, solution, route)` returns the technique that decides the next move from the board the player sees (the route so far, the clues and the mechanics), with a sentence and its tier. The hint button still reveals the next cells at the same price. Showing the explanation is the one integration left to build.
+The test helper `explainNextMove(puzzle, solution, route)` returns the technique that decides the next move from the board the player sees (the route so far, the clues and the mechanics), with a sentence and its tier. The hint button still reveals the next cells at the same price. Showing the explanation is the one integration left to build.
 
 ## Developer dashboard
 

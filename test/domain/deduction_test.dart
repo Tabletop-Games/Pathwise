@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pathwise/logic/engine/deduction.dart';
-import 'package:pathwise/logic/engine/hint_explainer.dart';
 import 'package:pathwise/logic/puzzle.dart';
 import 'package:pathwise/logic/puzzle_random.dart';
 import 'package:pathwise/logic/puzzle_solver.dart';
 
 import '../support/boards.dart';
+import '../support/hint_explainer.dart';
 import '../support/reference.dart';
 
 void main() {

@@ -1,5 +1,5 @@
-import '../puzzle.dart';
-import 'deduction.dart';
+import 'package:pathwise/logic/engine/deduction.dart';
+import 'package:pathwise/logic/puzzle.dart';
 
 /// Why the next move of a board is the right one, as a player could reason it
 /// out from the board in front of them.
