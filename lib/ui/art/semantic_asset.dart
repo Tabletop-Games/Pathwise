@@ -215,6 +215,9 @@ enum SemanticAsset {
   boostsNavigation('assets/art/ui/boosts_nav.webp'),
 
   // Store. One ID per coin pack, in ascending size.
+  hintPocket('assets/art/resources/hints_12.webp'),
+  hintSack('assets/art/resources/hints_32.webp'),
+  hintChest('assets/art/resources/hints_80.webp'),
   coinPackStarter('assets/art/resources/coin_stack_1.webp'),
   coinPackBronze('assets/art/resources/coin_stack_2.webp'),
   coinPackSilver('assets/art/resources/coin_stack_3.webp'),
