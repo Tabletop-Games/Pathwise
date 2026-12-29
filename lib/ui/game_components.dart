@@ -76,6 +76,7 @@ class GameButton extends StatelessWidget {
     this.price,
     this.affordable = true,
     this.loading = false,
+    this.cornerRadius,
     this.expand = true,
     this.compact = false,
     this.semanticLabel,
@@ -92,6 +93,7 @@ class GameButton extends StatelessWidget {
   final int? price;
   final bool affordable;
   final bool loading;
+  final double? cornerRadius;
   final bool expand;
 
   /// A 40dp pill for dense rows and cards. The tappable area is still at least
@@ -125,7 +127,11 @@ class GameButton extends StatelessWidget {
         !purchaseBlocked &&
         (variant == GameButtonVariant.primary ||
             variant == GameButtonVariant.purchase);
-    final radius = BorderRadius.circular(GameTokens.pillRadius);
+    final radius = BorderRadius.circular(
+      cornerRadius ??
+          (expand ? GameCard.innerRadiusOf(context) : null) ??
+          GameTokens.pillRadius,
+    );
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -136,9 +142,9 @@ class GameButton extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
           )
         else if (variant == GameButtonVariant.rewarded)
-          PathIcon(PathGlyph.video, size: 24, color: ink, enabled: enabled)
+          PathIcon(PathGlyph.video, size: 24, color: ink)
         else if (icon != null)
-          PathIcon(icon, size: 22, color: ink, enabled: enabled),
+          PathIcon(icon, size: 22, color: ink),
         if (label.isNotEmpty &&
             (loading ||
                 icon != null ||
@@ -164,7 +170,7 @@ class GameButton extends StatelessWidget {
           CoinMark(size: compact ? 16 : 18),
           const SizedBox(width: 4),
           Text(
-            '$price',
+            formatCoins(price!),
             style: GameText.numeric(
               TextStyle(
                 color: ink,
@@ -195,7 +201,7 @@ class GameButton extends StatelessWidget {
             widthFactor: expand ? null : 1,
             child: Material(
               color: Colors.transparent,
-              shape: const StadiumBorder(),
+              shape: RoundedRectangleBorder(borderRadius: radius),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: !enabled
@@ -488,6 +494,7 @@ class _StatGroupItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final centered = item.asset == null && item.icon == null;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -501,11 +508,13 @@ class _StatGroupItem extends StatelessWidget {
         Flexible(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: centered
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
               FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
+                alignment: centered ? Alignment.center : Alignment.centerLeft,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -528,6 +537,7 @@ class _StatGroupItem extends StatelessWidget {
               ),
               Text(
                 item.label,
+                textAlign: centered ? TextAlign.center : TextAlign.start,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: GameText.caption(p),
@@ -766,7 +776,8 @@ class ResultsScaffold extends StatelessWidget {
             textAlign: TextAlign.center,
             style:
                 compactResults &&
-                    MediaQuery.textScalerOf(context).scale(14) > 18
+                    (MediaQuery.textScalerOf(context).scale(14) > 18 ||
+                        MediaQuery.sizeOf(context).height < 600)
                 ? GameText.heading(p)
                 : GameText.display(p),
           ),
@@ -892,6 +903,7 @@ class CosmeticGridCard extends StatelessWidget {
     required this.status,
     required this.onPreview,
     required this.onAction,
+    this.onUpgrade,
     this.price = 0,
     this.affordable = true,
     this.meta,
@@ -904,7 +916,7 @@ class CosmeticGridCard extends StatelessWidget {
   final VoidCallback onPreview;
 
   /// Null disables the control, for example while a purchase is in flight.
-  final VoidCallback? onAction;
+  final VoidCallback? onAction, onUpgrade;
   final int price;
   final bool affordable;
   final String? meta;
@@ -949,31 +961,39 @@ class CosmeticGridCard extends StatelessWidget {
                   style: GameText.caption(p),
                 ),
               const SizedBox(height: 6),
-              switch (status) {
-                CosmeticStatus.equipped => GameButton(
-                  label: 'Equipped',
-                  compact: true,
-                  variant: GameButtonVariant.secondary,
-                  onPressed: null,
-                  semanticLabel: '$name equipped',
-                ),
-                CosmeticStatus.owned => GameButton(
-                  label: 'Equip',
-                  compact: true,
-                  variant: GameButtonVariant.secondary,
-                  onPressed: onAction,
-                  semanticLabel: 'Equip $name',
-                ),
-                CosmeticStatus.locked => GameButton(
-                  label: narrow ? '' : 'Buy',
-                  compact: true,
-                  variant: GameButtonVariant.purchase,
-                  price: price,
-                  affordable: affordable,
-                  onPressed: onAction,
-                  semanticLabel: 'Buy and equip $name for $price coins',
-                ),
-              },
+              if (onUpgrade != null)
+                _ThemeActions(
+                  name: name,
+                  equipped: status == CosmeticStatus.equipped,
+                  onEquip: onAction,
+                  onUpgrade: onUpgrade!,
+                )
+              else
+                switch (status) {
+                  CosmeticStatus.equipped => GameButton(
+                    label: 'Equipped',
+                    compact: true,
+                    variant: GameButtonVariant.secondary,
+                    onPressed: null,
+                    semanticLabel: '$name equipped',
+                  ),
+                  CosmeticStatus.owned => GameButton(
+                    label: 'Equip',
+                    compact: true,
+                    variant: GameButtonVariant.secondary,
+                    onPressed: onAction,
+                    semanticLabel: 'Equip $name',
+                  ),
+                  CosmeticStatus.locked => GameButton(
+                    label: narrow ? '' : 'Buy',
+                    compact: true,
+                    variant: GameButtonVariant.purchase,
+                    price: price,
+                    affordable: affordable,
+                    onPressed: onAction,
+                    semanticLabel: 'Buy and equip $name for $price coins',
+                  ),
+                },
             ],
           );
         },
@@ -1301,4 +1321,75 @@ Future<bool> showStandardDialog(
     ),
   );
   return result ?? false;
+}
+
+class _ThemeActions extends StatelessWidget {
+  const _ThemeActions({
+    required this.name,
+    required this.equipped,
+    required this.onEquip,
+    required this.onUpgrade,
+  });
+  final String name;
+  final bool equipped;
+  final VoidCallback? onEquip;
+  final VoidCallback onUpgrade;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final style = GameText.label(p)
+        .copyWith(fontWeight: FontWeight.w800, fontSize: 13);
+    Widget action(
+      String label,
+      VoidCallback? tap,
+      Color background,
+      Color ink, {
+      bool check = false,
+    }) => Semantics(
+      button: true,
+      label: check ? '$name equipped' : '$label $name',
+      enabled: tap != null,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: tap,
+          child: ExcludeSemantics(
+            child: Container(
+              height: 48,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: check
+                  ? PathIcon(PathGlyph.check, color: ink)
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label, style: style.copyWith(color: ink)),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        Expanded(
+          flex: 5,
+          child: action(
+            'Equip',
+            equipped ? null : onEquip,
+            equipped ? p.route : p.quiet,
+            equipped ? p.onRoute : p.ink,
+            check: equipped,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          flex: 7,
+          child: action('Upgrade', onUpgrade, Colors.transparent, p.route),
+        ),
+      ],
+    );
+  }
 }

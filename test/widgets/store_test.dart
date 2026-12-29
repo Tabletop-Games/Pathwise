@@ -44,10 +44,28 @@ void main() {
     expect(PathTip.values.map((e) => e.name).toSet().length, 19);
     expect(PathTip.classic.price, 0);
     expect(
-      PathTip.values
-          .skip(1)
-          .every((e) => {240, 500, 1000, 1800}.contains(e.price)),
-      isTrue,
+      PathTip.byPrice.map((t) => t.price),
+      orderedEquals([
+        0,
+        125,
+        200,
+        300,
+        350,
+        450,
+        600,
+        750,
+        900,
+        1100,
+        1250,
+        1500,
+        1800,
+        2400,
+        2700,
+        3200,
+        4000,
+        6500,
+        8000,
+      ]),
     );
     expect(PathTip.fromId('invalid'), isNull);
     expect(PathTip.fromId('arrow'), isNull);
@@ -177,12 +195,12 @@ void main() {
       model.buyTip(PathTip.crystal),
     ]);
     expect(results.where((x) => x).length, 1);
-    expect(model.coinBalance, 80);
+    expect(model.coinBalance, 120);
     expect(model.ownsTip(PathTip.crystal), isTrue);
     expect(model.equippedTip, PathTip.crystal);
     final saved = await storage.load();
     final restored = AppModel(storage: storage, snapshot: saved);
-    expect(restored.coinBalance, 80);
+    expect(restored.coinBalance, 120);
     expect(restored.ownsTip(PathTip.crystal), isTrue);
     expect(restored.equippedTip, PathTip.crystal);
     model.dispose();
@@ -287,8 +305,26 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Store'), findsOneWidget);
+      expect(find.text('Store'), findsNWidgets(2));
       expect(find.byKey(const ValueKey('theme-card-field')), findsOneWidget);
+      final ownedCard = find.byKey(const ValueKey('theme-card-blackwater'));
+      final equip = find.descendant(
+        of: ownedCard,
+        matching: find.text('Equip'),
+      );
+      final upgrade = find.descendant(
+        of: ownedCard,
+        matching: find.text('Upgrade'),
+      );
+      expect(
+        tester.getCenter(equip).dy,
+        closeTo(tester.getCenter(upgrade).dy, 1),
+      );
+      expect(
+        tester.getCenter(equip).dx,
+        lessThan(tester.getCenter(upgrade).dx),
+      );
+      expect(find.textContaining('Theme mastery'), findsNothing);
       final grid = tester.widget<SliverGrid>(
         find.descendant(
           of: find.byKey(const PageStorageKey('store-themes')),

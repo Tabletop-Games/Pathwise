@@ -47,7 +47,7 @@ Future<void> showInsufficientCoins(
                     const CoinMark(size: 20),
                     const SizedBox(width: 6),
                     Text(
-                      '$shortfall short',
+                      '${formatCoins(shortfall)} short',
                       style: TextStyle(
                         color: p.ink,
                         fontWeight: FontWeight.w800,
