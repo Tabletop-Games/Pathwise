@@ -7,7 +7,10 @@ import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/ui/path_icon.dart';
 
+import '../support/material_font.dart';
+
 void main() {
+  setUpAll(loadMaterialFont);
   for (final side in [16, 20, 26])
     testWidgets(
       'control silhouettes remain distinct at $side dp on every palette',
@@ -54,16 +57,6 @@ void main() {
               ),
             ),
           );
-          if (entry.key == BoardPalette.palettes.keys.first) {
-            await tester.runAsync(
-              () => Future.wait([
-                for (final icon in icons)
-                  if (icon.asset != null)
-                    precacheImage(AssetImage(icon.asset!), key.currentContext!),
-              ]),
-            );
-            await tester.pump();
-          }
           final boundary =
               key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
           final pixels = await tester.runAsync(() async {

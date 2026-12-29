@@ -225,7 +225,6 @@ enum SemanticAsset {
   removeAds('assets/art/ui/remove_ads.webp'),
   pathTipsForever('assets/art/ui/path_tips_forever.webp'),
   completeCosmetics('assets/art/ui/complete_cosmetics.webp'),
-  store('assets/art/ui/store.webp'),
 
   // Board mechanic emblems (see [semanticAssetForMechanic]).
   mechanicWalls('assets/art/ui/mechanic_walls.webp'),
