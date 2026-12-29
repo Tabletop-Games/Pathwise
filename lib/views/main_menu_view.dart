@@ -845,38 +845,20 @@ class _CounterChip extends StatelessWidget {
     onTap: onTap,
     child: InkResponse(
       onTap: onTap,
-      radius: 32,
+      radius: 28,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: GameTokens.minTouch),
+        constraints: const BoxConstraints(
+          minHeight: GameTokens.minTouch,
+          minWidth: GameTokens.minTouch,
+        ),
         child: Center(
           widthFactor: 1,
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: palette.surface,
-              borderRadius: BorderRadius.circular(GameTokens.pillRadius),
-              border: Border.all(color: palette.cardEdge),
+          child: ResourcePill(
+            icon: SemanticAssetImage(
+              art,
+              size: art == SemanticAsset.hint ? 20 : 25,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SemanticAssetImage(
-                  art,
-                  size: art == SemanticAsset.hint ? 20 : 25,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  value,
-                  style: TextStyle(
-                    color: palette.ink,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    height: 1,
-                  ),
-                ),
-              ],
-            ),
+            value: Text(value, style: ResourcePill.style(palette)),
           ),
         ),
       ),
@@ -1016,7 +998,7 @@ class _AttackSetup extends StatelessWidget {
     final vm = TimeAttackViewModel(model);
     final palette = BoardPalette.palettes[model.theme]!;
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
       appBar: AppBar(
         leading: pageBackButton(context),
         title: const Text('Time Attack'),

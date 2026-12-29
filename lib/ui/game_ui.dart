@@ -782,7 +782,42 @@ class RewardAmount extends StatelessWidget {
   }
 }
 
-/// Balance chip used in headers. Tapping opens the Coins category.
+/// Shared header treatment for coins, streaks and hints.
+class ResourcePill extends StatelessWidget {
+  const ResourcePill({required this.icon, required this.value, super.key});
+  final Widget icon, value;
+
+  static TextStyle style(BoardPalette palette) => GameText.numeric(
+    GameText.label(palette)
+        .copyWith(fontSize: 16, fontWeight: FontWeight.w800, height: 1),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(GameTokens.pillRadius),
+        border: Border.all(color: p.cardEdge),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          icon,
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 100),
+            child: FittedBox(fit: BoxFit.scaleDown, child: value),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class BalanceChip extends StatelessWidget {
   const BalanceChip({
     required this.coins,
@@ -823,40 +858,21 @@ class BalanceChip extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: p.quiet,
-                    borderRadius: BorderRadius.circular(GameTokens.pillRadius),
-                    border: Border.all(color: p.cardEdge),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CoinMark(size: 18),
-                      const SizedBox(width: 6),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 100),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: rewardAnimationId == null
-                              ? _balanceText(coins, p)
-                              : TweenAnimationBuilder<int>(
-                                  key: ValueKey('balance-$rewardAnimationId'),
-                                  tween: IntTween(
-                                    begin: rewardAnimationFrom ?? coins,
-                                    end: coins,
-                                  ),
-                                  duration: const Duration(milliseconds: 900),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (context, value, child) =>
-                                      _balanceText(value, p),
-                                ),
+                ResourcePill(
+                  icon: const CoinMark(size: 20),
+                  value: rewardAnimationId == null
+                      ? _balanceText(coins, p)
+                      : TweenAnimationBuilder<int>(
+                          key: ValueKey('balance-$rewardAnimationId'),
+                          tween: IntTween(
+                            begin: rewardAnimationFrom ?? coins,
+                            end: coins,
+                          ),
+                          duration: const Duration(milliseconds: 900),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, value, child) =>
+                              _balanceText(value, p),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
                 if (rewardAnimationId != null && rewardAmount > 0)
                   Positioned(
@@ -915,13 +931,8 @@ class BalanceChip extends StatelessWidget {
     );
   }
 
-  Widget _balanceText(int value, BoardPalette palette) => Text(
-    formatCoins(value),
-    style: GameText.numeric(
-      GameText.label(palette)
-          .copyWith(fontSize: 16, fontWeight: FontWeight.w800, height: 1),
-    ),
-  );
+  Widget _balanceText(int value, BoardPalette palette) =>
+      Text(formatCoins(value), style: ResourcePill.style(palette));
 }
 
 /// System bars follow the equipped canvas.
