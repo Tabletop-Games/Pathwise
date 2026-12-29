@@ -52,3 +52,9 @@ h2 span { display:grid; place-items:center; width:34px; height:34px; background:
 #nd-page :is(h1, h2, .brand) { letter-spacing:normal }
 .board .blackwater, .dark .board .field { display:none }
 .dark .board .blackwater { display:block }
+.brand { width:fit-content }
+footer nav { display:flex; flex-wrap:wrap; gap:10px 20px; margin-bottom:16px }
+footer a { color:var(--route); text-decoration:underline; text-underline-offset:3px }
+#contents hr { margin:6px 12px; border-color:var(--covered) }
+#nd-page section p + p { margin-top:14px }
+#nd-page .hero h1 { text-wrap:balance }

@@ -1,12 +1,16 @@
-# Pathwise privacy policy
+# Pathwise on GitHub Pages
 
-This branch serves the GitHub Pages project site at /Pathwise/. Use Node 24 and
-`npm ci`, then `npm run dev` for development at /Pathwise/.
+Use Node 24 and `npm ci`. Run `npm run build` then serve the parent of
+the Pathwise checkout with `python -m http.server 3000 --bind 127.0.0.1`.
+Check these paths on the static server:
 
-Edit the policy in app/content.jsx and keep its order aligned with app/sections.js.
-The font, license and launcher icon in public/ come from main. Colors follow
-Field and Blackwater in lib/model/app_themes.dart.
+- /Pathwise/ — app/page.jsx
+- /Pathwise/privacy-policy.html — app/privacy-policy/page.jsx, app/sections.js and app/content.jsx
+- /Pathwise/terms-of-service.html — app/terms-of-service/page.jsx
 
-Run `npm run build` and commit the generated root files and _next/ alongside
-the source. Both index.html and privacy-policy.html serve the same static policy.
-Keep .nojekyll so GitHub Pages publishes the _next directory.
+All pages use SitePage and the Flux panel. Keep the privacy sections in the
+same order as the content. Public assets use main's Bricolage Grotesque,
+launcher icon and half-solved Level 1 in Field and Blackwater.
+
+Commit the three root HTML files, _next/ and exported assets with the source.
+Keep .nojekyll so Pages publishes the _next directory.

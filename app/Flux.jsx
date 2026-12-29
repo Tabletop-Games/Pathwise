@@ -3,13 +3,14 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/flux';
 import { ArrowUp, List, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { sections } from './sections';
+import { SiteLinks } from './SiteLinks';
 
-function Panel() {
+function Panel({ sections }) {
   const { resolvedTheme, setTheme } = useTheme();
-  return <nav aria-label="Policy navigation" className="dock">
+  return <nav aria-label="Page navigation" className="dock">
     <button popoverTarget="contents"><List size={19}/> Contents</button>
     <div id="contents" popover="auto">
+      <SiteLinks/><hr/>
       {sections.map(({ id, title }, i) =>
         <a key={id} href={'#'+id} onClick={event => event.currentTarget.parentElement.hidePopover()}>
           <span>{String(i+1).padStart(2,'0')}</span>{title}
@@ -22,9 +23,9 @@ function Panel() {
   </nav>;
 }
 
-export function Flux({ children }) {
+export function Flux({ children, sections }) {
   return <DocsLayout tree={{ name: 'Pathwise', children: [] }} sidebar={{ enabled: false }}
-    renderNavigationPanel={() => <Panel/>}>
+    renderNavigationPanel={() => <Panel sections={sections}/>}>
     {children}
   </DocsLayout>;
 }

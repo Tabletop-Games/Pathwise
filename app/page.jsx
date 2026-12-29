@@ -1,27 +1,16 @@
-import { DocsPage, DocsTitle, DocsBody } from 'fumadocs-ui/layouts/flux/page';
-import { Board } from './Board';
-import { sections } from './sections';
-import { content } from './content';
+import { SitePage } from './SitePage';
 
-export default function Policy() {
-  return <DocsPage full breadcrumb={{ enabled: false }} footer={{ enabled: false }}>
-    <header id="top">
-      <div className="brand"><img src="/Pathwise/icon.png" width="38" height="38" alt=""/>Pathwise</div>
-      <div className="hero">
-        <div>
-          <DocsTitle>Privacy Policy</DocsTitle>
-          <p>Effective <time dateTime="2026-12-24">December 24, 2026</time></p>
-        </div>
-        <Board/>
-      </div>
-      <p className="intro">Pathwise is an Android puzzle game by Paras Shenmare (Tabletop Games). Here’s what stays on your device, what other services receive, and how you can manage your data.</p>
-    </header>
-    <DocsBody>
-      {sections.map(({id,title}, i) => <section key={id} id={id}>
-        <h2><span aria-hidden="true">{i+1}</span>{title}</h2>
-        {content[i]}
-      </section>)}
-    </DocsBody>
-    <footer>Pathwise · com.shenmareparas.pathwise</footer>
-  </DocsPage>;
+export default function Home() {
+  return <SitePage
+    title="Connect every tile"
+    subtitle="An Android puzzle game by Tabletop Games"
+    intro="Start at 1. Draw a single path through the numbered checkpoints in order, covering every tile exactly once."
+    sections={[
+      { id: 'how-to-play', title: 'Try the first puzzle', body: <p>Look at the board above. The path has just passed 3. Can you reach 4, 5 and 6 without leaving a tile behind? Try visiting the top left corner before you turn toward 4.</p> },
+      { id: 'play', title: 'Choose a challenge', body: <p>Work through the campaign at your own pace, take on the Daily Challenge or race the clock in Time Attack. You can play installed levels offline and optionally sync progress with Google Play Games.</p> },
+      { id: 'help', title: 'Help and information', body: <>
+        <p>For help with a puzzle, purchase or saved game, email <a href="mailto:shenmareparas@gmail.com">shenmareparas@gmail.com</a>.</p>
+        <p>Read the <a href="/Pathwise/privacy-policy.html">Privacy Policy</a> to learn about your data or the <a href="/Pathwise/terms-of-service.html">Terms of Service</a> for the rules of play and purchases.</p>
+      </> },
+    ]}/>;
 }
