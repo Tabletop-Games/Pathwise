@@ -6,11 +6,53 @@ import 'package:pathwise/logic/attack_clock.dart';
 import 'package:pathwise/main.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/user_preferences.dart';
+import 'package:pathwise/ui/art/game_assets.dart';
+import 'package:pathwise/views/components/puzzle_board.dart';
 import 'package:pathwise/views/fortune_view.dart';
+import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
 
 void main() {
+  testWidgets('the first visible Play tap opens a fully painted board', (
+    tester,
+  ) async {
+    final cache = GameAssetCache.instance;
+    final model = AppModel(
+      snapshot: {},
+      storage: MemoryStorage(),
+      loader: (_) async => fixture(),
+    );
+    await tester.runAsync(() async {
+      await cache.preloadBoard();
+      await cache.preloadTip(model.equippedTip);
+    });
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+    );
+    await tester.tap(find.text('Play level 1'));
+    await tester.pump();
+    expect(model.activeId?.level, 1);
+    for (final art in const [
+      SemanticAsset.boardStone,
+      SemanticAsset.boardGold,
+      SemanticAsset.boardIvory,
+      SemanticAsset.boardJade,
+      SemanticAsset.boardPortal,
+      SemanticAsset.boardKey,
+      SemanticAsset.boardLock,
+      SemanticAsset.boardUnlocked,
+      SemanticAsset.mechanicIce,
+    ]) {
+      expect(cache.imageFor(art.path), isNotNull, reason: art.name);
+    }
+    expect(cache.imageFor(tipAssetPath(model.equippedTip)), isNotNull);
+    await tester.pumpAndSettle();
+    expect(find.byType(PuzzleBoard), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    model.dispose();
+  });
+
   testWidgets('startup can retry an initialization failure', (tester) async {
     var attempts = 0;
     final model = AppModel(snapshot: {}, storage: MemoryStorage());

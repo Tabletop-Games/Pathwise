@@ -39,7 +39,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 200;
-  unawaited(GameAssetCache.instance.preloadAll());
+  final boardReady = GameAssetCache.instance.preloadBoard();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       'Pathwise',
@@ -90,7 +90,7 @@ void main() async {
     final catalogue = await CatalogueRuntime.open(
       isOnline: () => connectivity.online,
     );
-    await clockSync;
+    await Future.wait<void>([clockSync, boardReady]);
     session.buildModel = (snapshot) => AppModel(
       storage: storage,
       snapshot: snapshot,
@@ -123,6 +123,7 @@ void main() async {
       session.attach(recovery);
       return recovery;
     }
+    await GameAssetCache.instance.preloadTip(model.equippedTip);
     session.attach(model);
     return model;
   }

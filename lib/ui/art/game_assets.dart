@@ -17,51 +17,6 @@ export 'semantic_asset.dart';
 
 enum BiomeKind { ocean, forest, winter, desert }
 
-/// Maps each of the 27 themes to its corresponding illustrated environment.
-BiomeKind biomeForTheme(PathwiseTheme theme) => switch (theme) {
-  PathwiseTheme.oceanicBreeze ||
-  PathwiseTheme.blackwater ||
-  PathwiseTheme.midnightSlate ||
-  PathwiseTheme.tidal ||
-  PathwiseTheme.crt ||
-  PathwiseTheme.neon => BiomeKind.ocean,
-  PathwiseTheme.field ||
-  PathwiseTheme.forestMint ||
-  PathwiseTheme.koi ||
-  PathwiseTheme.sakura ||
-  PathwiseTheme.highPass => BiomeKind.forest,
-  PathwiseTheme.glacier ||
-  PathwiseTheme.chalk ||
-  PathwiseTheme.amoledCarbon ||
-  PathwiseTheme.royalVelvet ||
-  PathwiseTheme.violet ||
-  PathwiseTheme.orchidNight ||
-  PathwiseTheme.signal => BiomeKind.winter,
-  PathwiseTheme.terracotta ||
-  PathwiseTheme.warmWalnut ||
-  PathwiseTheme.canyon ||
-  PathwiseTheme.parchment ||
-  PathwiseTheme.gilded ||
-  PathwiseTheme.emberGlow ||
-  PathwiseTheme.citrusGrove ||
-  PathwiseTheme.basinGold ||
-  PathwiseTheme.copperSky => BiomeKind.desert,
-};
-
-String vistaAssetPath(BiomeKind biome) => switch (biome) {
-  BiomeKind.ocean => 'assets/art/biomes/ocean_vista.webp',
-  BiomeKind.forest => 'assets/art/biomes/forest_vista.webp',
-  BiomeKind.winter => 'assets/art/biomes/winter_vista.webp',
-  BiomeKind.desert => 'assets/art/biomes/desert_vista.webp',
-};
-
-String biomeAssetPath(BiomeKind biome) => switch (biome) {
-  BiomeKind.ocean => 'assets/art/biomes/ocean.webp',
-  BiomeKind.forest => 'assets/art/biomes/forest.webp',
-  BiomeKind.winter => 'assets/art/biomes/winter.webp',
-  BiomeKind.desert => 'assets/art/biomes/desert.webp',
-};
-
 BiomeKind biomeForChapter(int chapter) =>
     BiomeKind.values[chapter % BiomeKind.values.length];
 
@@ -392,9 +347,26 @@ final class GameAssetCache extends ChangeNotifier {
     return null;
   }
 
-  /// Preloads lightweight shared coin art at startup; tip art loads lazily on
-  /// demand so unused tip textures do not occupy startup CPU/memory.
-  Future<void> preloadAll() async {
+  // Start alongside storage and catalogue I/O. Both gate states must be
+  // ready before input because collecting a key changes them mid-drag.
+  Future<void> preloadBoard() => Future.wait([
+    for (final art in const [
+      SemanticAsset.boardStone,
+      SemanticAsset.boardGold,
+      SemanticAsset.boardIvory,
+      SemanticAsset.boardJade,
+      SemanticAsset.boardKey,
+      SemanticAsset.boardLock,
+      SemanticAsset.boardUnlocked,
+      SemanticAsset.boardPortal,
+      SemanticAsset.mechanicIce,
+    ])
+      _ensureLoaded(art.path),
+  ]);
+
+  Future<void> preloadTip(PathTip tip) => _ensureLoaded(tipAssetPath(tip));
+
+  Future<void> preloadCoin() async {
     const coinPath = 'assets/art/resources/coin.webp';
     if (!_images.containsKey(coinPath)) {
       await _ensureLoaded(coinPath, targetWidth: 96, targetHeight: 96);
@@ -509,4 +481,34 @@ String attackArtwork(int minutes) => switch (minutes) {
   5 => 'assets/art/ui/rank_attack5.webp',
   // Older saves can contain ten-minute runs.
   _ => 'assets/art/ui/timer.webp',
+};
+
+String themeBackground(PathwiseTheme theme) => switch (theme) {
+  PathwiseTheme.field => 'assets/art/biomes/theme_field.webp',
+  PathwiseTheme.oceanicBreeze => 'assets/art/biomes/theme_oceanic_breeze.webp',
+  PathwiseTheme.canyon => 'assets/art/biomes/theme_canyon.webp',
+  PathwiseTheme.glacier => 'assets/art/biomes/theme_glacier.webp',
+  PathwiseTheme.sakura => 'assets/art/biomes/theme_sakura.webp',
+  PathwiseTheme.royalVelvet => 'assets/art/biomes/theme_royal_velvet.webp',
+  PathwiseTheme.crt => 'assets/art/biomes/theme_crt.webp',
+  PathwiseTheme.gilded => 'assets/art/biomes/theme_gilded.webp',
+  PathwiseTheme.citrusGrove => 'assets/art/biomes/theme_citrus_grove.webp',
+  PathwiseTheme.blackwater => 'assets/art/biomes/theme_blackwater.webp',
+  PathwiseTheme.terracotta => 'assets/art/biomes/theme_terracotta.webp',
+  PathwiseTheme.forestMint => 'assets/art/biomes/theme_forest_mint.webp',
+  PathwiseTheme.midnightSlate => 'assets/art/biomes/theme_midnight_slate.webp',
+  PathwiseTheme.orchidNight => 'assets/art/biomes/theme_orchid_night.webp',
+  PathwiseTheme.warmWalnut => 'assets/art/biomes/theme_warm_walnut.webp',
+  PathwiseTheme.chalk => 'assets/art/biomes/theme_chalk.webp',
+  PathwiseTheme.amoledCarbon => 'assets/art/biomes/theme_amoled_carbon.webp',
+  PathwiseTheme.neon => 'assets/art/biomes/theme_neon.webp',
+  PathwiseTheme.tidal => 'assets/art/biomes/theme_tidal.webp',
+  PathwiseTheme.parchment => 'assets/art/biomes/theme_parchment.webp',
+  PathwiseTheme.violet => 'assets/art/biomes/theme_violet.webp',
+  PathwiseTheme.koi => 'assets/art/biomes/theme_koi.webp',
+  PathwiseTheme.basinGold => 'assets/art/biomes/theme_basin_gold.webp',
+  PathwiseTheme.copperSky => 'assets/art/biomes/theme_copper_sky.webp',
+  PathwiseTheme.highPass => 'assets/art/biomes/theme_high_pass.webp',
+  PathwiseTheme.emberGlow => 'assets/art/biomes/theme_ember_glow.webp',
+  PathwiseTheme.signal => 'assets/art/biomes/theme_signal.webp',
 };
