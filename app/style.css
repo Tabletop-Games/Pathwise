@@ -41,7 +41,8 @@ h2 span { display:grid; place-items:center; width:34px; height:34px; background:
 #contents { margin:0; bottom:90px; width:min(310px,92vw); max-height:70dvh; overflow:auto; border-radius:20px; padding:8px }
 #contents a { justify-content:start; padding:0 14px }
 #contents span { color:var(--muted); font-size:13px }
-.dock :is(button,a):hover { background:var(--gold); color:#342b17 }
+#contents a:is(:hover,:focus-visible) span { color:inherit }
+.dock :is(button,a):is(:hover,:focus-visible) { background:var(--gold); color:#342b17 }
 @media(max-width:600px) {
   #nd-page { padding:24px 20px }
   .hero { margin:40px 0 22px }
