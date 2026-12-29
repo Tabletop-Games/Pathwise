@@ -47,7 +47,7 @@ Future<void> openCloudSave(BuildContext context) =>
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (context) => Scaffold(
-          bottomNavigationBar: const GameNavigation(),
+          bottomNavigationBar: const GameNavigation(tab: GameTab.home),
           appBar: AppBar(
             leading: pageBackButton(context),
             title: const Text('Cloud save'),

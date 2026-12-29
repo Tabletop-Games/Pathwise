@@ -11,11 +11,13 @@ import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_components.dart';
+import 'package:pathwise/ui/game_ui.dart' show ResourcePill;
 import 'package:pathwise/ui/path_icon.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/brand_mark.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 import 'package:pathwise/views/fortune_view.dart';
+import 'package:pathwise/views/game_navigation.dart';
 import 'package:pathwise/views/play_games_view.dart';
 import 'package:pathwise/views/store_view.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +28,63 @@ Finder _journeyLevel(int level) =>
     find.byKey(ValueKey('journey-level-$level')).hitTestable();
 
 void main() {
+  testWidgets(
+    'Tab slides follow order and Journey meets the bar above gesture insets',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = FakeViewPadding(bottom: 24);
+      addTearDown(tester.view.reset);
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {'highestUnlocked': 53},
+      );
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+      );
+      await tester.pumpAndSettle();
+      final pills = find.byType(ResourcePill);
+      expect(pills, findsNWidgets(3));
+      expect(
+        tester
+            .widgetList<Container>(
+              find.descendant(of: pills, matching: find.byType(Container)),
+            )
+            .map((box) => box.decoration)
+            .toSet(),
+        hasLength(1),
+      );
+      Future<void> slide(String label, Type destination, bool right) async {
+        await tester.tap(find.byKey(ValueKey('nav-$label')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 130));
+        final x = tester.getTopLeft(find.byType(destination)).dx;
+        expect(x, right ? greaterThan(0) : lessThan(0));
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(find.byType(destination)).dx, 0);
+      }
+
+      await slide('Store', StoreView, true);
+      await slide('Journey', CampaignJourneyView, false);
+      final list = find.byType(ListView).first;
+      final bar = find.byType(GameNavigation);
+      expect(tester.getBottomLeft(list).dy, tester.getTopLeft(bar).dy);
+      await tester.fling(list, const Offset(0, -450), 4500);
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(list).dy, tester.getTopLeft(bar).dy);
+      await tester.tap(find.byKey(const ValueKey('nav-Home')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 130));
+      expect(
+        tester.getTopLeft(find.byType(CampaignJourneyView)).dx,
+        greaterThan(0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CampaignJourneyView), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets(
     'Theme and tip purchases finish from the full preview with one debit',
     (tester) async {

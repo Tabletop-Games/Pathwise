@@ -228,8 +228,11 @@ class _DeveloperViewState extends State<DeveloperView> {
     );
 
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
-      appBar: AppBar(title: const Text('Developer dashboard')),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
+      appBar: AppBar(
+        leading: pageBackButton(context),
+        title: const Text('Developer dashboard'),
+      ),
       body: AtmosphericBackdrop(
         child: SafeArea(
           child: Center(
@@ -767,8 +770,11 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
     final model = context.watch<AppModel>();
     final palette = BoardPalette.palettes[model.theme]!;
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
-      appBar: AppBar(title: Text(widget.title)),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
+      appBar: AppBar(
+        leading: pageBackButton(context),
+        title: Text(widget.title),
+      ),
       body: AtmosphericBackdrop(
         child: SafeArea(
           child: Center(
@@ -1125,8 +1131,11 @@ class _TestSoundsViewState extends State<_TestSoundsView> {
     ];
 
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
-      appBar: AppBar(title: const Text('Test Sounds')),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
+      appBar: AppBar(
+        leading: pageBackButton(context),
+        title: const Text('Test Sounds'),
+      ),
       body: AtmosphericBackdrop(
         child: SafeArea(
           child: Center(
@@ -1252,8 +1261,11 @@ class _TestHapticsView extends StatelessWidget {
     }
 
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
-      appBar: AppBar(title: const Text('Test Haptics')),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
+      appBar: AppBar(
+        leading: pageBackButton(context),
+        title: const Text('Test Haptics'),
+      ),
       body: AtmosphericBackdrop(
         child: SafeArea(
           child: Center(
@@ -1357,8 +1369,11 @@ class _NotificationDebugView extends StatelessWidget {
     final palette = context.palette;
     if (notifications == null) {
       return Scaffold(
-        bottomNavigationBar: const GameNavigation(),
-        appBar: AppBar(title: const Text('Notification Diagnostics')),
+        bottomNavigationBar: const GameNavigation(tab: GameTab.home),
+        appBar: AppBar(
+          leading: pageBackButton(context),
+          title: const Text('Notification Diagnostics'),
+        ),
         body: const Center(child: Text('NotificationService unavailable.')),
       );
     }
@@ -1370,8 +1385,11 @@ class _NotificationDebugView extends StatelessWidget {
     ).format(context);
 
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
-      appBar: AppBar(title: const Text('Notification Diagnostics')),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
+      appBar: AppBar(
+        leading: pageBackButton(context),
+        title: const Text('Notification Diagnostics'),
+      ),
       body: AtmosphericBackdrop(
         child: SafeArea(
           child: Center(

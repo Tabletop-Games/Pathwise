@@ -308,7 +308,6 @@ class _MainMenuViewState extends State<MainMenuView>
             );
           }
         },
-        onJourney: () => _openJourney(context),
       ),
       appBar: AppBar(
         automaticallyImplyLeading: false,

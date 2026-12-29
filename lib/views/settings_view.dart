@@ -71,7 +71,7 @@ class SettingsView extends StatelessWidget {
     final volumePercent = (model.soundVolume * 100).round();
 
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
       appBar: AppBar(
         leading: pageBackButton(context),
         toolbarHeight: 56,
@@ -277,7 +277,7 @@ class StatisticsView extends StatelessWidget {
     );
 
     return Scaffold(
-      bottomNavigationBar: const GameNavigation(),
+      bottomNavigationBar: const GameNavigation(tab: GameTab.home),
       appBar: AppBar(
         leading: pageBackButton(context),
         toolbarHeight: 56,

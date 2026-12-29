@@ -21,122 +21,213 @@ class GameNavigation extends StatelessWidget {
   const GameNavigation({super.key, this.tab, this.onHome, this.onJourney});
   final GameTab? tab;
   final VoidCallback? onHome, onJourney;
+
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final navigator = Navigator.of(context);
-    void switchTo(Widget page) {
+    void select(GameTab target) {
+      if (ModalRoute.isCurrentOf(context) == false) return;
+      final navigator = Navigator.of(context);
+      if (target == GameTab.home) {
+        if (onHome != null) {
+          onHome!();
+        } else {
+          navigator.popUntil((r) => r.isFirst);
+        }
+        return;
+      }
+      if (target == GameTab.journey && onJourney != null) {
+        onJourney!();
+        return;
+      }
+      if (target == tab) {
+        final atRoot = switch (target) {
+          GameTab.store =>
+            context.findAncestorWidgetOfExactType<StoreView>() != null,
+          GameTab.progress =>
+            context.findAncestorWidgetOfExactType<ProgressHub>() != null,
+          _ => true,
+        };
+        if (atRoot) return;
+      }
+      if (target == GameTab.journey) CampaignJourneyView.prepare(context);
+      final from = tab ?? GameTab.home;
+      final duration = MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 260);
       navigator.pushAndRemoveUntil<void>(
-        MaterialPageRoute(builder: (_) => page),
+        PageRouteBuilder<void>(
+          transitionDuration: duration,
+          reverseTransitionDuration: duration,
+          pageBuilder: (_, _, _) => switch (target) {
+            GameTab.home => throw StateError('Home is the root route'),
+            GameTab.journey => const CampaignJourneyView(),
+            GameTab.store => const StoreView(),
+            GameTab.progress => const ProgressHub(),
+          },
+          transitionsBuilder: (context, animation, _, child) {
+            // Back always reveals Home, even after a right-to-left tab change.
+            final returning = animation.status == AnimationStatus.reverse;
+            final source = returning ? GameTab.home : from;
+            final sign = target.index < source.index ? -1.0 : 1.0;
+            final t = Curves.easeInOutCubic.transform(animation.value);
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                FractionalTranslation(
+                  translation: Offset(
+                    (1 - t) *
+                        sign *
+                        (Directionality.of(context) == TextDirection.rtl
+                            ? -1
+                            : 1),
+                    0,
+                  ),
+                  child: child,
+                ),
+                // Keep the bar stationary across the two moving Scaffolds.
+                if (animation.isAnimating)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: AbsorbPointer(
+                      child: ExcludeSemantics(
+                        child: _TabBar(
+                          position:
+                              source.index + (target.index - source.index) * t,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
         (r) => r.isFirst,
       );
     }
 
-    void journey() {
-      if (onJourney != null) {
-        onJourney!();
-        return;
-      }
-      if (tab == GameTab.journey) return;
-      CampaignJourneyView.prepare(context);
-      switchTo(const CampaignJourneyView());
-    }
+    return _TabBar(
+      position: tab?.index.toDouble(),
+      onSelect: select,
+      returnToJourney: onJourney != null && tab == null,
+    );
+  }
+}
+
+class _TabBar extends StatelessWidget {
+  const _TabBar({
+    required this.position,
+    this.onSelect,
+    this.returnToJourney = false,
+  });
+  final double? position;
+  final ValueChanged<GameTab>? onSelect;
+  final bool returnToJourney;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
 
     return Material(
-      color: palette.surface,
+      color: p.surface,
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
+          child: Stack(
             children: [
-              for (final (label, icon, action)
-                  in <(String, IconData, VoidCallback)>[
-                    (
-                      'Home',
-                      Icons.home_rounded,
-                      onHome ?? () => navigator.popUntil((r) => r.isFirst),
+              if (position != null)
+                Positioned(
+                  top: 4,
+                  left: 0,
+                  right: 0,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / GameTab.values.length,
+                    alignment: AlignmentDirectional(
+                      2 * position! / (GameTab.values.length - 1) - 1,
+                      0,
                     ),
-                    ('Journey', Icons.map_outlined, journey),
-                    (
-                      'Store',
-                      Icons.storefront_rounded,
-                      () {
-                        if (tab != GameTab.store) switchTo(const StoreView());
-                      },
-                    ),
-                    (
-                      'Progress',
-                      Icons.emoji_events_outlined,
-                      () {
-                        if (context
-                                .findAncestorWidgetOfExactType<ProgressHub>() ==
-                            null)
-                          switchTo(const ProgressHub());
-                      },
-                    ),
-                  ])
-                Expanded(
-                  child: Semantics(
-                    key: ValueKey('nav-$label'),
-                    selected: label.toLowerCase() == tab?.name,
-                    button: true,
-                    child: InkWell(
-                      key: tab == GameTab.home && label == 'Store'
-                          ? const ValueKey('store-card')
-                          : null,
-                      borderRadius: BorderRadius.circular(24),
-                      splashFactory: NoSplash.splashFactory,
-                      highlightColor: palette.route.withValues(alpha: .09),
-                      onTap: action,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: label.toLowerCase() == tab?.name
-                                    ? palette.route
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: Icon(
-                                icon,
-                                size: 23,
-                                color: label.toLowerCase() == tab?.name
-                                    ? palette.onRoute
-                                    : palette.mutedInk,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              label,
-                              semanticsLabel:
-                                  label == 'Journey' &&
-                                      onJourney != null &&
-                                      tab == null
-                                  ? 'Return to Journey'
-                                  : label == 'Home' && tab == null
-                                  ? 'Return Home'
-                                  : null,
-                              textAlign: TextAlign.center,
-                              style: GameText.caption(palette).copyWith(
-                                color: label.toLowerCase() == tab?.name
-                                    ? palette.route
-                                    : palette.mutedInk,
-                              ),
-                            ),
-                          ],
+                    child: Center(
+                      child: Container(
+                        width: 51,
+                        height: 31,
+                        decoration: BoxDecoration(
+                          color: p.route,
+                          borderRadius: BorderRadius.circular(24),
                         ),
                       ),
                     ),
                   ),
                 ),
+              Row(
+                children: [
+                  for (final item in GameTab.values)
+                    Expanded(child: _destination(context, item)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _destination(BuildContext context, GameTab item) {
+    final p = context.palette;
+    final active = position?.round();
+    final (label, icon) = switch (item) {
+      GameTab.home => ('Home', Icons.home_rounded),
+      GameTab.journey => ('Journey', Icons.map_outlined),
+      GameTab.store => ('Store', Icons.storefront_rounded),
+      GameTab.progress => ('Progress', Icons.emoji_events_outlined),
+    };
+    final selected = active == item.index;
+    final overPill =
+        position != null &&
+        (position! - item.index).abs() *
+                MediaQuery.sizeOf(context).width /
+                GameTab.values.length <
+            25;
+    return Semantics(
+      key: onSelect == null ? null : ValueKey('nav-$label'),
+      selected: selected,
+      button: true,
+      child: InkWell(
+        key: onSelect != null && active == 0 && item == GameTab.store
+            ? const ValueKey('store-card')
+            : null,
+        borderRadius: BorderRadius.circular(24),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: p.route.withValues(alpha: .09),
+        onTap: onSelect == null ? null : () => onSelect!(item),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 31,
+                child: Center(
+                  child: Icon(
+                    icon,
+                    size: 23,
+                    color: overPill ? p.onRoute : p.mutedInk,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                semanticsLabel: item == GameTab.journey && returnToJourney
+                    ? 'Return to Journey'
+                    : item == GameTab.home && position == null
+                    ? 'Return Home'
+                    : null,
+                style: GameText.caption(p)
+                    .copyWith(color: selected ? p.route : p.mutedInk),
+              ),
             ],
           ),
         ),

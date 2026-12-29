@@ -68,7 +68,7 @@ class _MasteryState extends State<ThemeMasteryView> {
     return Theme(
       data: p.theme,
       child: Scaffold(
-        bottomNavigationBar: const GameNavigation(),
+        bottomNavigationBar: const GameNavigation(tab: GameTab.store),
         backgroundColor: p.canvas,
         body: SafeArea(
           child: Center(

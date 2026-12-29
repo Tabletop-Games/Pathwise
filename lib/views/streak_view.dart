@@ -30,7 +30,7 @@ class StreakView extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayFor(palette),
       child: Scaffold(
-        bottomNavigationBar: const GameNavigation(),
+        bottomNavigationBar: const GameNavigation(tab: GameTab.home),
         appBar: AppBar(
           leading: pageBackButton(context),
           toolbarHeight: 56,
