@@ -1,0 +1,30 @@
+'use client';
+
+import { DocsLayout } from 'fumadocs-ui/layouts/flux';
+import { ArrowUp, List, Moon, Sun } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { sections } from './sections';
+
+function Panel() {
+  const { resolvedTheme, setTheme } = useTheme();
+  return <nav aria-label="Policy navigation" className="dock">
+    <button popoverTarget="contents"><List size={19}/> Contents</button>
+    <div id="contents" popover="auto">
+      {sections.map(({ id, title }, i) =>
+        <a key={id} href={'#'+id} onClick={event => event.currentTarget.parentElement.hidePopover()}>
+          <span>{String(i+1).padStart(2,'0')}</span>{title}
+        </a>)}
+    </div>
+    <button aria-label="Toggle color theme" onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>
+      <Moon size={18} className="dark:hidden"/><Sun size={18} className="hidden dark:block"/>
+    </button>
+    <a href="#top" aria-label="Back to top"><ArrowUp size={19}/></a>
+  </nav>;
+}
+
+export function Flux({ children }) {
+  return <DocsLayout tree={{ name: 'Pathwise', children: [] }} sidebar={{ enabled: false }}
+    renderNavigationPanel={() => <Panel/>}>
+    {children}
+  </DocsLayout>;
+}
