@@ -317,13 +317,14 @@ Future<void> _screens(
     } else {
       await shot(name);
     }
+    if (name == 'theme-preview') {
+      expect(find.byType(ThemeMasteryView), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
     // Dialogs and the connection overlay have their own dismissal flows.
-    if (!const {
-      'theme-preview',
-      'tip-preview',
-      'insufficient',
-      'connection',
-    }.contains(name)) {
+    if (!const {'tip-preview', 'insufficient', 'connection'}.contains(name)) {
       expect(find.byType(BackButton), findsOneWidget, reason: name);
       final back = tester.getRect(find.byType(BackButton));
       expect(back.left, greaterThanOrEqualTo(12), reason: name);

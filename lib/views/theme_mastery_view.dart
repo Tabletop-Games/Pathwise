@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
+import '../model/economy.dart';
 import '../model/theme_mastery.dart';
 import '../model/user_preferences.dart';
 import '../ui/game_components.dart';
@@ -13,7 +14,8 @@ import 'components/puzzle_board.dart';
 import 'game_navigation.dart';
 
 class ThemeMasteryView extends StatefulWidget {
-  const ThemeMasteryView(this.theme, {super.key});
+  const ThemeMasteryView(this.theme, {this.preview = false, super.key});
+  final bool preview;
   final PathwiseTheme theme;
   @override
   State<ThemeMasteryView> createState() => _MasteryState();
@@ -50,7 +52,9 @@ class _MasteryState extends State<ThemeMasteryView> {
         t = widget.theme,
         p = BoardPalette.palettes[t]!;
     final rank = m.themeRank(t), active = m.themeStyle(t);
-    final stage = selection ?? rank.next ?? active;
+    final stage =
+        selection ??
+        (widget.preview || !m.ownsTheme(t) ? active : rank.next ?? active);
     final owned = stage.index <= rank.index;
     final cost = m.themeStagePrice(stage);
     final missing = cost - m.coinBalance;
@@ -245,18 +249,19 @@ class _MasteryState extends State<ThemeMasteryView> {
                           style: GameText.title(p),
                         ),
                         const SizedBox(height: 12),
-                        if (!m.ownsTheme(t)) ...[
-                          Text(
-                            'Unlock ${t.label} in the Store first.',
-                            textAlign: TextAlign.center,
-                            style: GameText.body(p),
-                          ),
-                          const SizedBox(height: 12),
+                        if (!m.ownsTheme(t))
                           GameButton(
-                            label: 'Back to Store',
-                            onPressed: () => Navigator.maybePop(context),
-                          ),
-                        ] else if (owned)
+                            label: stage == ThemeStage.original
+                                ? 'Buy & equip'
+                                : 'Buy base theme',
+                            variant: GameButtonVariant.purchase,
+                            price: economy.themePrice(t),
+                            affordable: m.coinBalance >= economy.themePrice(t),
+                            onPressed: busy
+                                ? null
+                                : () => Navigator.pop(context, true),
+                          )
+                        else if (owned)
                           GameButton(
                             label: active == stage
                                 ? 'Applied'

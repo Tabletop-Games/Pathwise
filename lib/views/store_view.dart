@@ -259,12 +259,12 @@ class _StoreViewState extends State<StoreView> {
           price: price,
           affordable: model.coinBalance >= price,
           onUpgrade: owned ? () => _mastery(theme) : null,
-          onPreview: () => _themePreview(model, theme),
+          onPreview: () => _mastery(theme, preview: true),
           onAction: _busy
               ? null
               : owned
               ? () => model.setTheme(theme)
-              : () => _themePreview(model, theme),
+              : () => _mastery(theme, preview: true),
         );
       },
     );
@@ -756,87 +756,21 @@ class _StoreViewState extends State<StoreView> {
 
   // ---- Previews and purchases ----------------------------------------------
 
-  void _mastery(PathwiseTheme theme) => Navigator.of(context)
-      .push<void>(MaterialPageRoute(builder: (_) => ThemeMasteryView(theme)));
-  Future<void> _themePreview(AppModel model, PathwiseTheme theme) async {
-    final candidate = BoardPalette.palettes[theme]!;
-    final owned = model.ownsTheme(theme);
-    final price = economy.themePrice(theme);
-    await showDialog<void>(
-      context: context,
-      builder: (dialog) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: overlayFor(candidate),
-        child: Theme(
-          data: candidate.theme,
-          child: GameDialog(
-            title: theme.label,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: candidate.canvas,
-                image: DecorationImage(
-                  image: AssetImage(themeBackground(theme)),
-                  fit: BoxFit.cover,
-                  alignment: Alignment.bottomCenter,
-                ),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(26),
-                child: LevelOneBoardPreview(
-                  palette: candidate,
-                  tip: model.equippedTip,
-                ),
-              ),
-            ),
-            actions: [
-              if (owned)
-                GameButton(
-                  label: 'Upgrade',
-                  expand: false,
-                  onPressed: () {
-                    Navigator.pop(dialog);
-                    _mastery(theme);
-                  },
-                ),
-              GameButton(
-                label: 'Close',
-                variant: GameButtonVariant.tertiary,
-                expand: false,
-                onPressed: () => Navigator.pop(dialog),
-              ),
-              if (model.theme != theme)
-                if (owned)
-                  GameButton(
-                    label: 'Equip',
-                    expand: false,
-                    onPressed: () {
-                      model.setTheme(theme);
-                      Navigator.pop(dialog);
-                    },
-                  )
-                else
-                  GameButton(
-                    label: 'Buy & equip',
-                    variant: GameButtonVariant.purchase,
-                    price: price,
-                    affordable: model.coinBalance >= price,
-                    expand: false,
-                    semanticLabel:
-                        'Buy and equip ${theme.label} for $price coins',
-                    onPressed: () {
-                      Navigator.pop(dialog);
-                      _purchase(
-                        model,
-                        theme.label,
-                        price,
-                        () => model.unlockTheme(theme),
-                      );
-                    },
-                  ),
-            ],
-          ),
-        ),
+  Future<void> _mastery(PathwiseTheme theme, {bool preview = false}) async {
+    if (_busy) return;
+    final confirm = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ThemeMasteryView(theme, preview: preview),
       ),
+    );
+    if (!mounted || confirm != true) return;
+    final model = context.read<AppModel>();
+    if (model.ownsTheme(theme)) return;
+    await _purchase(
+      model,
+      theme.label,
+      economy.themePrice(theme),
+      () => model.unlockTheme(theme),
     );
   }
 

@@ -21,6 +21,7 @@ import 'package:pathwise/views/fortune_view.dart';
 import 'package:pathwise/views/game_navigation.dart';
 import 'package:pathwise/views/play_games_view.dart';
 import 'package:pathwise/views/store_view.dart';
+import 'package:pathwise/views/theme_mastery_view.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
@@ -66,8 +67,6 @@ void main() {
         expect(tester.getTopLeft(find.byType(destination)).dx, 0);
       }
 
-      await slide('Store', StoreView, true);
-      await slide('Journey', CampaignJourneyView, false);
       for (var visit = 0; visit < 3; visit++) {
         await slide('Journey', CampaignJourneyView, true);
         await slide('Progress', ProgressHub, true);
@@ -75,6 +74,8 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('nav-Home')));
         await tester.pumpAndSettle();
       }
+      await slide('Store', StoreView, true);
+      await slide('Journey', CampaignJourneyView, false);
       final list = find.byType(ListView).first;
       final bar = find.byType(GameNavigation);
       expect(tester.getBottomLeft(list).dy, tester.getTopLeft(bar).dy);
@@ -124,7 +125,9 @@ void main() {
         await tap(find.descendant(of: card, matching: find.byType(GameButton)));
         expect(
           find.descendant(
-            of: find.byType(Dialog),
+            of: id.startsWith('theme')
+                ? find.byType(ThemeMasteryView)
+                : find.byType(Dialog),
             matching: find.byType(LevelOneBoardPreview),
           ),
           findsOneWidget,
@@ -1204,7 +1207,9 @@ void main() {
     expect(find.text('Share Theme Discovery'), findsNothing);
     expect(model.theme.label, 'Field');
     expect(model.coinBalance, 50);
-    await tester.tap(find.text('Close'));
+    expect(find.byType(ThemeMasteryView), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(of: card, matching: find.byType(GameButton)),
