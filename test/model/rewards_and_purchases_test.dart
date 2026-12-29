@@ -226,6 +226,29 @@ void main() {
     },
   );
 
+  test(
+    'a lost streak preserves qualifying Daily earnings across a restart',
+    () async {
+      final store = MemoryStorage();
+      final m = create(store, {
+        'nativeAchievements': {'eligibleDailies': 20},
+      });
+      addTearDown(m.dispose);
+      expect(m.dailyStreak, 0);
+      await m.open(m.daily);
+      complete(m);
+      expect(m.completionCoins, 15);
+      await m.flush();
+      final restored = create(store, await store.load());
+      addTearDown(restored.dispose);
+      final balance = restored.coinBalance;
+      expect(restored.qualifyingDailies, greaterThanOrEqualTo(20));
+      await restored.open(restored.daily, replay: true);
+      complete(restored);
+      expect(restored.coinBalance, balance);
+    },
+  );
+
   test('reward days survive restart and reject rollback', () async {
     var now = DateTime(2026, 11, 23, 23, 59);
     final store = MemoryStorage();
@@ -367,7 +390,7 @@ void main() {
       )..setHaptics(false);
       expect(model.dailyRecoveryDate, '2026-12-06');
       expect(await model.buyFreeze(), isTrue);
-      expect(model.coinBalance, 200);
+      expect(model.coinBalance, 350);
       await model.flush();
       model.dispose();
       now = DateTime(2026, 12, 9);

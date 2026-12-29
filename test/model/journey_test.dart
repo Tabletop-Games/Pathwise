@@ -27,6 +27,38 @@ class _MemoryStorage extends GameStateStorage {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'Chapter 10 pays 50 and one hint once, even after a failed save',
+    () async {
+      final store = MemoryStorage();
+      final m = journeyModel(store, {
+        'results': {
+          for (var i = 226; i < 250; i++)
+            'levels/$i': {'milliseconds': 1000, 'hints': 0},
+        },
+      });
+      addTearDown(m.dispose);
+      await clear(m, 250);
+      expect(m.completionCoins, 6 + m.attemptStars);
+      final coins = m.coinBalance;
+      final hints = m.hintsRemaining;
+      store.fail = true;
+      expect(await m.claimChapter(9), false);
+      expect(m.coinBalance, coins);
+      expect(m.hintsRemaining, hints);
+      expect(m.chapterReady(9), true);
+      store.fail = false;
+      await m.flush();
+      expect(await m.claimChapter(9), true);
+      expect(m.coinBalance, coins + 50);
+      expect(m.hintsRemaining, hints + 1);
+      final restored = journeyModel(store, await store.load());
+      addTearDown(restored.dispose);
+      expect(await restored.claimChapter(9), false);
+      expect(restored.coinBalance, coins + 50);
+    },
+  );
+
   test('track boundaries match visible region widths', () {
     expect(
       <double>[0, .24, .33, .45, .50, .55, .66, .76, 1].map(multiplierAt),
@@ -156,7 +188,7 @@ void main() {
     expect(restored.pendingChapterChests, [older, newer]);
     expect(await restored.claimChapter(older), true);
     expect(await restored.claimChapter(older), false);
-    expect(restored.coinBalance, coins + chapterRewardCoins);
+    expect(restored.coinBalance, coins + chapterRewardCoins(older));
     expect(restored.hintsRemaining, hints + chapterRewardHints);
     final remote = CloudEnvelope.decode(
       CloudEnvelope.wrap(await store.load(), revision: 1, savedAt: 1).encode(),

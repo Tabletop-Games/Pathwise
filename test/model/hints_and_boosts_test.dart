@@ -15,6 +15,36 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'mastery purchase saves a large wallet and rolls back on failure',
+    () async {
+      final storage = MemoryStorage();
+      final app = model(storage, {
+        'progression': {
+          'ranks': {'magnet': 10},
+        },
+      });
+      addTearDown(app.dispose);
+      await app.applyVerifiedPurchase(
+        'funds',
+        coins: 6000000000,
+        themes: false,
+      );
+      final before = app.coinBalance;
+      storage.fail = true;
+      expect(await app.research(Research.magnet), false);
+      expect(app.coinBalance, before);
+      expect(app.progression.rank(Research.magnet), 10);
+      storage.fail = false;
+      await app.flush();
+      expect(await app.research(Research.magnet), true);
+      final restored = model(storage, await storage.load());
+      addTearDown(restored.dispose);
+      expect(restored.coinBalance, before - Research.magnet.price(10));
+      expect(restored.progression.effect(Research.magnet), 11);
+      expect(await restored.research(Research.magnet), isFalse);
+    },
+  );
+  test(
     'failed progression writes restore coins, ranks and inventory',
     () async {
       final storage = MemoryStorage();
@@ -47,9 +77,9 @@ void main() {
     final storage = MemoryStorage();
     final app = model(storage);
     expect(app.hintsRemaining, 3);
+    expect(await app.buyHint(), true);
     expect(await app.buyHint(), false);
     await app.applyVerifiedPurchase('funds', coins: 900, themes: false);
-    expect(await app.buyHint(), true);
     for (var index = 0; index < 10; index++) {
       expect(await app.buyHint(), true);
     }

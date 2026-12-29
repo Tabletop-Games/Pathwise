@@ -5,8 +5,8 @@ import 'time_attack.dart';
 
 enum Research {
   magnet('Coin Magnet', 'Level coins', 40, 10, 1),
-  golden('Golden Route', 'Hint-free clear coins', 80, 8, 1),
-  fortune('Daily Fortune', 'Daily clear coins', 90, 8, 2),
+  golden('Golden Route', 'Hint-free clear coins', 45, 8, 1),
+  fortune('Daily Fortune', 'Daily clear coins', 60, 8, 2),
   mastery('Milestone Mastery', 'Achievement coins', 140, 6, 3),
   hunter('Treasure Hunter', 'Crate interval reduction', 100, 8, 3),
   collector(
@@ -18,7 +18,7 @@ enum Research {
   ),
   efficiency('Boost Efficiency', 'Boost duration percent', 140, 8, 2),
   savings('Smart Savings', 'Consumable discount percent', 120, 6, 1),
-  momentum('Momentum', 'Coins every fifth first clear', 120, 8, 2),
+  momentum('Momentum', 'Coins every fifth first clear', 55, 8, 2),
   specialist('Daily Specialist', 'Seven-day streak coins', 160, 6, 5),
   tuning('Boost Tuning', 'Boost duration percentage points', 180, 8, 1, true),
   procurement(
@@ -42,20 +42,53 @@ enum Research {
     this.title,
     this.benefit,
     this.base,
-    this.limit,
+    this.coreLimit,
     this.increment, [
     this.advanced = false,
   ]);
   final String title, benefit;
-  final int base, limit, increment;
+  final int base, coreLimit, increment;
+
+  // Extra ranks only for recurring income. Discounts, timers and one-time
+  // payouts retain their original ceilings.
+  int get limit =>
+      coreLimit +
+      switch (this) {
+        magnet || golden || momentum => 50,
+        fortune => 20,
+        _ => 0,
+      };
+  static const masterySet = 10;
   final bool advanced;
+  int get masteryIncrement => switch (this) {
+    magnet => 1,
+    golden => 1,
+    momentum => 5,
+    fortune => 10,
+    _ => 0,
+  };
+
+  // Only purchases are gated. Existing ranks always keep their benefits.
+  int requiredClears(int rank) {
+    final n = max(0, rank - coreLimit);
+    return this == fortune
+        ? 30 * n + 5 * n * (n - 1)
+        : 100 * n + 50 * n * (n - 1);
+  }
+
+  int remainingClears(int rank, int campaign, int daily) =>
+      max(0, requiredClears(rank) - (this == fortune ? daily : campaign));
+
   int effectAt(int rank) {
     final owned = rank < 0
         ? 0
         : rank > limit
         ? limit
         : rank;
-    return owned * increment;
+    // The last rank in each mastery set pays twice the normal increase.
+    final sets = max(0, owned - coreLimit) ~/ masterySet;
+    return min(owned, coreLimit) * increment +
+        (max(0, owned - coreLimit) + sets) * masteryIncrement;
   }
 
   Research? get prerequisite => switch (this) {
@@ -66,17 +99,35 @@ enum Research {
   };
   int price(int rank) {
     RangeError.checkValueInInterval(rank, 0, limit - 1);
+    if (rank >= coreLimit) {
+      final n = rank - coreLimit;
+      return switch (this) {
+        magnet => 150 + 3 * n,
+        golden => 125 + 3 * n,
+        momentum => 150 + 3 * n,
+        fortune => 150 + 6 * n,
+        _ => throw StateError('No mastery for $name'),
+      };
+    }
+    // Recurring branches lead into short-payback mastery.
+    if (masteryIncrement > 0) {
+      return switch (this) {
+        magnet || golden => base + 10 * rank,
+        momentum || fortune => base + 12 * rank,
+        _ => throw StateError('No mastery for $name'),
+      };
+    }
     return advanced
-        ? base * [1, 2, 4, 7, 11, 16, 22, 30, 40, 52][rank]
+        ? base * [1, 2, 3, 5, 7, 10, 14, 19][rank]
         : base * (rank + 2) * (rank + 3) ~/ 6;
   }
 }
 
 enum Boost {
-  doubleTen('Quick Charge', 5, 60, 2),
-  doubleSixty('Endurance', 15, 160, 2),
-  tripleFifteen('Power Surge', 5, 130, 3),
-  quadrupleTen('Royal Rush', 3, 150, 4);
+  doubleTen('Quick Charge', 5, 25, 2),
+  doubleSixty('Endurance', 15, 65, 2),
+  tripleFifteen('Power Surge', 5, 50, 3),
+  quadrupleTen('Royal Rush', 3, 45, 4);
 
   const Boost(this.title, this.minutes, this.price, this.multiplier);
   final String title;
@@ -85,20 +136,22 @@ enum Boost {
 
 typedef Crate = ({String id, int coins});
 
-const crateTopPrize = 90;
+const crateTopPrize = 125;
 
 int crateCoins(int roll) =>
     switch (RangeError.checkValueInInterval(roll, 0, 99)) {
-      < 35 => 20,
-      < 65 => 35,
-      < 85 => 55,
-      < 95 => 75,
+      < 35 => 30,
+      < 65 => 45,
+      < 85 => 65,
+      < 95 => 90,
       _ => crateTopPrize,
     };
 
 final class Progression {
   Progression(Map<String, dynamic> data)
-    : ranks = Map<String, int>.from(data['ranks'] as Map? ?? {}),
+    : themeRanks = Map<String, int>.from(data['themeRanks'] as Map? ?? {}),
+      themeStyles = Map<String, int>.from(data['themeStyles'] as Map? ?? {}),
+      ranks = Map<String, int>.from(data['ranks'] as Map? ?? {}),
       inventory = Map<String, int>.from(data['inventory'] as Map? ?? {}),
       active = Map<String, int>.from(data['active'] as Map? ?? {}),
       serial = data['serial'] as int? ?? 0,
@@ -111,6 +164,7 @@ final class Progression {
     }
   }
 
+  final Map<String, int> themeRanks, themeStyles;
   final Map<String, int> ranks, inventory, active;
   final crateDrops = <BootTime>[];
   int serial, crateWait, legendary;
@@ -185,6 +239,8 @@ final class Progression {
   }
 
   Map<String, Object?> toJson() => {
+    if (themeRanks.isNotEmpty) 'themeRanks': themeRanks,
+    if (themeStyles.isNotEmpty) 'themeStyles': themeStyles,
     'ranks': ranks,
     'inventory': inventory,
     'active': active,

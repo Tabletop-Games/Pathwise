@@ -29,6 +29,7 @@ import 'notification_preferences.dart';
 import 'play_streak.dart';
 import 'product_catalog.dart';
 import 'progression.dart';
+import 'theme_mastery.dart';
 import 'time_attack.dart';
 import 'user_preferences.dart';
 
@@ -391,13 +392,17 @@ class AppModel extends ChangeNotifier
       run.finished = true;
       _attackTicker?.cancel();
       _attackTicker = null;
+      final reward = economy.attackReward(
+        run.clears.length,
+        chapter: chapterFor(highestUnlocked),
+      );
       if (_wallet.add(
         'attack/${run.id}',
         'Time Attack reward',
-        run.reward,
+        reward,
         _today(),
       )) {
-        run.coins = run.reward;
+        run.coins = reward;
       }
       attackHistory.add(run);
       if (run.canRank) unawaited(submitAttack?.call(run.minutes, run.score));
@@ -443,6 +448,8 @@ class AppModel extends ChangeNotifier
     final serialBefore = progression.serial;
     final mapsBefore = [
       for (final map in [
+        progression.themeRanks,
+        progression.themeStyles,
         progression.ranks,
         progression.inventory,
         progression.active,
@@ -475,10 +482,17 @@ class AppModel extends ChangeNotifier
     }
   }
 
+  int researchClearsLeft(Research item) => item.remainingClears(
+    progression.rank(item),
+    highestUnlocked - 1,
+    qualifyingDailies,
+  );
+
   Future<bool> research(Research item) => _saveProgressionMutation(() {
     final rank = progression.rank(item);
     if (rank >= item.limit ||
         !progression.unlocked(item) ||
+        researchClearsLeft(item) > 0 ||
         !_wallet.add(
           'research/${item.name}/$rank',
           item.title,
@@ -1069,7 +1083,7 @@ class AppModel extends ChangeNotifier
     if (!_wallet.add(
       'journey/chapter/$chapter',
       'Chapter treasure',
-      chapterRewardCoins,
+      chapterRewardCoins(chapter),
       _today(),
     ))
       return false;
@@ -1520,6 +1534,7 @@ class AppModel extends ChangeNotifier
   double get soundVolume => _prefs.soundVolume;
   bool get suggestSharing => _prefs.suggestSharing;
   NotificationPreferences get notificationPreferences => _prefs.notifications;
+  int get qualifyingDailies => _achievements.eligibleDailies;
   bool get dailySolvedToday => result(daily) != null;
   bool get streakQualifiedToday => streak.lastEarned == todayKey;
   bool get streakProtectedToday => streak.days[todayKey] == 'protected';
@@ -1693,6 +1708,40 @@ class AppModel extends ChangeNotifier
         }
         return tx;
       }).toList();
+  ThemeStage themeRank(PathwiseTheme t) =>
+      ThemeStage.fromRank(progression.themeRanks[t.name]);
+  ThemeStage themeStyle(PathwiseTheme t) => !ownsTheme(t)
+      ? ThemeStage.original
+      : ThemeStage.fromRank(
+          min(
+            progression.themeStyles[t.name] ?? themeRank(t).index,
+            themeRank(t).index,
+          ),
+        );
+
+  int themeStagePrice(ThemeStage stage) => stage.cost(
+    first: !progression.themeRanks.values.any((rank) => rank >= stage.index),
+  );
+
+  Future<bool> applyThemeStage(PathwiseTheme t, ThemeStage stage) =>
+      _saveProgressionMutation(() {
+        if (!ownsTheme(t) || _cosmeticMutation) return false;
+        final rank = themeRank(t);
+        if (stage.index > rank.index) {
+          if (rank.next != stage ||
+              !_wallet.add(
+                'themeMastery/${t.name}/${stage.name}',
+                '${t.label} · ${stage.title}',
+                -themeStagePrice(stage),
+                _today(),
+              ))
+            return false;
+          progression.themeRanks[t.name] = stage.index;
+        }
+        progression.themeStyles[t.name] = stage.index;
+        return true;
+      });
+
   bool ownsTheme(PathwiseTheme theme) => hasThemePass || _owned.contains(theme);
   int get ownedThemes =>
       hasThemePass ? PathwiseTheme.values.length : _owned.length;
@@ -1890,16 +1939,6 @@ class AppModel extends ChangeNotifier
 
   int get adsToday => _coinAdDays.values.where((day) => day == todayKey).length;
 
-  /// The milestone bonus for today has already been paid.
-  bool get coinMilestoneClaimed =>
-      _wallet.contains('ad-milestone/${dayKey(_today())}');
-
-  /// The next eligible video also earns the milestone bonus. Mirrors the rule
-  /// in [grantAdBonus], so the Store never promises a bonus that will not pay.
-  bool get nextCoinVideoEarnsMilestone =>
-      canEarnAdBonus &&
-      adsToday + 1 == economy.coinAdMilestone &&
-      !coinMilestoneClaimed;
   bool get canEarnAdBonus =>
       !storageError &&
       _rewardDayAvailable &&
@@ -1910,30 +1949,16 @@ class AppModel extends ChangeNotifier
     if (_disposed || !canEarnAdBonus) return false;
     final now = _today();
     final day = dayKey(now);
-    final milestone = 'ad-milestone/$day';
-    final earnsMilestone =
-        adsToday + 1 == economy.coinAdMilestone && !_wallet.contains(milestone);
+    final reward = economy.rewardedAdCoins;
     final walletSnap = _wallet.snapshot();
-    if (!_wallet.add(
-      'ad/$id',
-      'Optional video bonus',
-      economy.rewardedAdCoins,
-      now,
-    )) {
+    if (!_wallet.add('ad/$id', 'Coin video', reward, now)) {
       return false;
     }
     final prevDay = _coinAdDays[id];
     final prevLastDay = _lastRewardedDay;
     _coinAdDays[id] = day;
     _markRewardDay(day);
-    if (earnsMilestone) {
-      _wallet.add(
-        milestone,
-        'Fourth video bonus',
-        economy.coinAdMilestoneBonus,
-        now,
-      );
-    }
+
     if (!await flush()) {
       _wallet.restore(walletSnap);
       if (prevDay == null) {
@@ -2526,6 +2551,7 @@ class AppModel extends ChangeNotifier
             : 0;
         final coinsEarned = id.mode == PlayMode.levels
             ? economy.campaignClearCoins(
+                chapter: chapterFor(id.level),
                 multiplier: mult,
                 magnetBonus: progression.effect(Research.magnet),
                 goldenBonus: goldenBonus,
@@ -2535,6 +2561,8 @@ class AppModel extends ChangeNotifier
                 stars: levelStars,
               )
             : economy.dailyClearCoins(
+                priorEligibleDays: qualifyingDailies,
+                chapter: chapterFor(highestUnlocked),
                 multiplier: mult,
                 fortuneBonus: progression.effect(Research.fortune),
                 goldenBonus: goldenBonus,

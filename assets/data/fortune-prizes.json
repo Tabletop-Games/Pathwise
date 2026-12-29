@@ -1,8 +1,8 @@
 [
-  {"id":"sprout","label":"8 coins","weight":30,"coins":8},
+  {"id":"sprout","label":"10 coins","weight":30,"coins":10},
   {"id":"leaf","label":"15 coins","weight":25,"coins":15},
   {"id":"branch","label":"25 coins","weight":20,"coins":25},
   {"id":"grove","label":"40 coins","weight":15,"coins":40},
-  {"id":"ridge","label":"70 coins","weight":8,"coins":70},
-  {"id":"summit","label":"100 coins","weight":2,"coins":100}
+  {"id":"ridge","label":"60 coins","weight":8,"coins":60},
+  {"id":"summit","label":"125 coins","weight":2,"coins":125}
 ]

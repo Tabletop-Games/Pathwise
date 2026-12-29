@@ -64,7 +64,7 @@ void main() {
   });
 
   test('six equal wedges always land on the preselected coin, independent of weights', () {
-    expect(catalog.prizes.map((p) => p.coins), [8, 15, 25, 40, 70, 100]);
+    expect(catalog.prizes.map((p) => p.coins), [10, 15, 25, 40, 60, 125]);
     expect(catalog.prizes.map((p) => p.weight), [30, 25, 20, 15, 8, 2]);
     expect(FortuneCatalog.segmentTurns * 360, 60);
     var rotation = 0.0;
@@ -115,16 +115,16 @@ void main() {
       app.spinFreeFortune(catalog, random: FixedRoll(0)),
       app.spinFreeFortune(catalog, random: FixedRoll(0)),
     ]);
-    expect(draws.whereType<FortunePrize>().single.coins, 8);
+    expect(draws.whereType<FortunePrize>().single.coins, 10);
     expect(app.coinBalance, 50);
     final saved = await storage.load();
     app.dispose();
     app = launch(saved);
     final recovered = app.pendingFortune!;
-    expect(recovered.coins, 8);
+    expect(recovered.coins, 10);
     expect(await app.settleFortune(recovered), isTrue);
     expect(await app.settleFortune(recovered), isFalse);
-    expect(app.coinBalance, 58);
+    expect(app.coinBalance, 60);
     expect(app.hintsRemaining, 3);
     app.dispose();
 
@@ -136,7 +136,7 @@ void main() {
     clock = (boot: 1, milliseconds: 500 + fortuneWindowMs);
     expect(
       (await app.spinFreeFortune(catalog, random: FixedRoll(0)))!.coins,
-      8,
+      10,
     );
     await app.settleFortune(app.pendingFortune!);
     clock = (boot: 2, milliseconds: 100);
@@ -144,10 +144,10 @@ void main() {
     clock = (boot: 2, milliseconds: fortuneWindowMs);
     expect(
       (await app.spinFreeFortune(catalog, random: FixedRoll(0)))!.coins,
-      8,
+      10,
     );
     await app.settleFortune(app.pendingFortune!);
-    expect(app.coinBalance, 74);
+    expect(app.coinBalance, 80);
     app.dispose();
   });
 
@@ -163,7 +163,7 @@ void main() {
         app.spinRewardedFortune(catalog, 'first', random: FixedRoll(0)),
         app.spinRewardedFortune(catalog, 'first', random: FixedRoll(99)),
       ]);
-      expect(prizes.nonNulls.single.coins, 8);
+      expect(prizes.nonNulls.single.coins, 10);
       await app.settleFortune(prizes.nonNulls.single);
       for (var spin = 2; spin <= 9; spin++) {
         expect(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'game_state.dart';
 import 'native_achievements.dart';
 import 'user_preferences.dart';
@@ -5,28 +7,32 @@ import 'user_preferences.dart';
 /// Stable cosmetic identifiers with rarity-tiered Economy 2.0 pricing.
 enum PathTip {
   classic('Classic', 0),
-  crystal('Crystal', 240),
-  star('Star', 240),
-  cat('Cat', 240),
-  dog('Dog', 240),
-  rabbit('Rabbit', 240),
-  fox('Fox', 500),
-  panda('Panda', 500),
-  frog('Frog', 500),
-  penguin('Penguin', 500),
-  turtle('Turtle', 500),
-  bee('Bee', 500),
-  ghost('Ghost', 1000),
-  robot('Robot', 1000),
-  ufo('UFO', 1000),
-  flame('Flame', 1000),
-  rocket('Rocket', 1000),
-  dragon('Dragon', 1800),
-  phoenix('Phoenix', 1800);
+  crystal('Crystal', 200),
+  star('Star', 125),
+  cat('Cat', 600),
+  dog('Dog', 750),
+  rabbit('Rabbit', 900),
+  fox('Fox', 450),
+  panda('Panda', 1100),
+  frog('Frog', 350),
+  penguin('Penguin', 1800),
+  turtle('Turtle', 2400),
+  bee('Bee', 1500),
+  ghost('Ghost', 300),
+  robot('Robot', 3200),
+  ufo('UFO', 4000),
+  flame('Flame', 1250),
+  rocket('Rocket', 2700),
+  dragon('Dragon', 6500),
+  phoenix('Phoenix', 8000);
 
   const PathTip(this.label, this.price);
   final String label;
   final int price;
+
+  static final byPrice = List<PathTip>.unmodifiable(
+    values.toList()..sort((a, b) => a.price.compareTo(b.price)),
+  );
 
   static PathTip? fromId(Object? id) {
     for (final tip in values) {
@@ -42,18 +48,34 @@ class EconomyRules {
   const EconomyRules();
 
   int get starterCoins => 50;
-  int dailyStreakReward(int day) => 10 + 5 * ((day < 1 ? 0 : day - 1) ~/ 5);
+  // Early five-day rewards, then a gentler monthly increase.
+  int streakInterval(int completed) => completed < 30 ? 5 : 30;
+  int dailyStreakReward(int day) {
+    final completed = day < 1 ? 0 : day - 1;
+    return completed < 30
+        ? 10 + 5 * (completed ~/ 5)
+        : 40 + 5 * ((completed - 30) ~/ 30);
+  }
+
+  /// Chapter 1 starts at five. The first increase lands at chapter 10.
+  int journeyBonus(int chapter) => math.sqrt(chapter ~/ 9).floor();
+  int campaignBase(int chapter) =>
+      clearReward(PlayMode.levels) + journeyBonus(chapter);
+  int dailyJourneyBonus(int chapter) => 5 * journeyBonus(chapter);
+  int dailyExperience(int priorEligibleDays) =>
+      5 * math.sqrt(math.max(0, priorEligibleDays ~/ 10)).floor();
+
   static const automaticAdGap = Duration(minutes: 3);
   Duration get afterRewardedGap => const Duration(minutes: 1);
   int get exitsPerInterstitial => 5;
-  int get rewardedAdCoins => 20;
+  int get rewardedAdCoins => 25;
   int nativeAchievementCoins(NativeAchievement item) {
     final family = nativeAchievements
         .where((other) => other.metric == item.metric)
         .toList();
     final position = family.indexOf(item);
     if (position < 0) return 10;
-    return ((position + 1) * 10).clamp(10, 200);
+    return 10 + 5 * position * (position + 3);
   }
 
   int playGamesAchievementXp(NativeAchievement item) {
@@ -75,13 +97,12 @@ class EconomyRules {
 
   int get rewardedAdsPerDay => 6;
   int get starterHints => 3;
-  int get hintPrice => 80;
+  int get hintPrice => 50;
   int get coinAdMilestone => 4;
-  int get coinAdMilestoneBonus => 40;
   int get cratesPerWindow => 8;
-  int attackReward(int solves) =>
-      solves < 2 ? 0 : (solves < 8 ? solves : 8) * 3;
-  int get freezePrice => 300;
+  int attackReward(int solves, {int chapter = 0}) =>
+      solves < 2 ? 0 : (solves < 8 ? solves : 8) * (3 + journeyBonus(chapter));
+  int get freezePrice => 150;
   int get maxFreezes => 2;
   int clearReward(PlayMode mode) => switch (mode) {
     PlayMode.levels => 5,
@@ -97,8 +118,9 @@ class EconomyRules {
     required int goldenBonus,
     required int momentumBonus,
     int stars = 0,
+    int chapter = 0,
   }) =>
-      (clearReward(PlayMode.levels) + stars) * multiplier +
+      (campaignBase(chapter) + stars) * multiplier +
       magnetBonus +
       goldenBonus +
       momentumBonus;
@@ -107,9 +129,16 @@ class EconomyRules {
   /// timed boosts multiply only the base reward; research bonuses are additive.
   int dailyClearCoins({
     required int multiplier,
+    int chapter = 0,
+    int priorEligibleDays = 0,
     required int fortuneBonus,
     required int goldenBonus,
-  }) => clearReward(PlayMode.daily) * multiplier + fortuneBonus + goldenBonus;
+  }) =>
+      clearReward(PlayMode.daily) * multiplier +
+      dailyJourneyBonus(chapter) +
+      dailyExperience(priorEligibleDays) +
+      fortuneBonus +
+      goldenBonus;
 
   /// Post-completion rewarded video bonus on campaign first clears.
   /// Multiplies the full earned completion reward (`coins * (multiplier - 1)`).
@@ -118,9 +147,9 @@ class EconomyRules {
 
   String tipRarity(PathTip tip) => switch (tip.price) {
     <= 0 => 'Starter',
-    <= 240 => 'Common',
-    <= 500 => 'Uncommon',
-    <= 1000 => 'Rare',
+    <= 450 => 'Common',
+    <= 1500 => 'Uncommon',
+    <= 4000 => 'Rare',
     _ => 'Epic',
   };
 
@@ -129,23 +158,29 @@ class EconomyRules {
     PathwiseTheme.blackwater ||
     PathwiseTheme.terracotta ||
     PathwiseTheme.signal => 0,
-    PathwiseTheme.forestMint || PathwiseTheme.warmWalnut => 120,
-    PathwiseTheme.glacier || PathwiseTheme.midnightSlate => 200,
-    PathwiseTheme.oceanicBreeze || PathwiseTheme.royalVelvet => 320,
-    PathwiseTheme.chalk || PathwiseTheme.amoledCarbon => 500,
-    PathwiseTheme.canyon => 1500,
-    PathwiseTheme.tidal => 2500,
-    PathwiseTheme.parchment || PathwiseTheme.violet => 500,
-    PathwiseTheme.koi || PathwiseTheme.crt => 800,
-    PathwiseTheme.neon => 4000,
-    PathwiseTheme.gilded => 6000,
-    PathwiseTheme.basinGold => 800,
-    PathwiseTheme.copperSky => 1500,
-    PathwiseTheme.highPass => 2500,
-    PathwiseTheme.sakura => 800,
-    PathwiseTheme.emberGlow => 1800,
-    PathwiseTheme.citrusGrove => 3200,
-    PathwiseTheme.orchidNight => 5000,
+    PathwiseTheme.chalk => 125,
+    PathwiseTheme.forestMint => 150,
+    PathwiseTheme.amoledCarbon => 300,
+    PathwiseTheme.canyon => 500,
+    PathwiseTheme.highPass => 750,
+    PathwiseTheme.oceanicBreeze => 900,
+    PathwiseTheme.glacier => 1200,
+    PathwiseTheme.midnightSlate => 1500,
+    PathwiseTheme.citrusGrove => 1800,
+    PathwiseTheme.basinGold => 2200,
+    PathwiseTheme.violet => 2500,
+    PathwiseTheme.koi => 3000,
+    PathwiseTheme.parchment => 3600,
+    PathwiseTheme.emberGlow => 4200,
+    PathwiseTheme.sakura => 4800,
+    PathwiseTheme.warmWalnut => 5500,
+    PathwiseTheme.tidal => 6500,
+    PathwiseTheme.crt => 7500,
+    PathwiseTheme.orchidNight => 8500,
+    PathwiseTheme.royalVelvet => 10000,
+    PathwiseTheme.copperSky => 12000,
+    PathwiseTheme.neon => 14000,
+    PathwiseTheme.gilded => 16000,
   };
 }
 
@@ -160,8 +195,8 @@ enum Achievement {
   timeTrial('Time trial', 'Solve 3 puzzles in one Time Attack', 25),
   twentyFive('Surveyor', 'Clear 25 levels', 50),
   hundred('Cartographer', 'Clear 100 levels', 100),
-  fiveHundred('Navigator', 'Clear 500 levels', 250),
-  thousand('Trail legend', 'Clear 1,000 levels', 500),
+  fiveHundred('Navigator', 'Clear 500 levels', 350),
+  thousand('Trail legend', 'Clear 1,000 levels', 750),
   researcher('Applied research', 'Buy 10 research ranks', 50),
   legendaryCrate('Legendary supply', 'Collect a legendary crate', 60);
 

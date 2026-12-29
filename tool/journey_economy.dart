@@ -1,9 +1,7 @@
-import 'package:pathwise/model/economy.dart';
-import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/journey.dart';
 
 void main() {
-  final base = economy.clearReward(PlayMode.levels);
+  // First chapter, before any increase in the campaign base.
   for (final (label, clears, normalPerClear, fraction, exhausted) in [
     ('Casual, no ads', 3, 5, 0.0, false),
     ('Casual, occasional ads', 3, 5, .20, false),
@@ -22,11 +20,11 @@ void main() {
     }
     final normal = normalPerClear * clears;
     final videos = clears * .9 * fraction;
-    final bonus = videos * base * extraMultiplier;
+    final bonus = videos * normalPerClear * extraMultiplier;
     final discoveries = clears / discoveryInterval;
     final claims = discoveries * fraction;
     final fallback = exhausted ? claims * discoveryFallbackCoins : 0.0;
-    final chestCoins = clears * chapterRewardCoins / chapterSize;
+    final chestCoins = clears * chapterRewardCoins(0) / chapterSize;
     final chestHints = clears * chapterRewardHints / chapterSize;
     final previous = normal + bonus + fallback;
     final total = previous + chestCoins;

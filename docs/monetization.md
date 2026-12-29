@@ -38,3 +38,20 @@ The five permanent product IDs are `pathwise_premium_all_access`, `pathwise_comp
 The app verifies the Play-signed purchase on the device against the configured licensing public key, checks package, product and token, saves the grant (keyed by a hash of the purchase token) and only then consumes or acknowledges it. Pending and cancelled purchases never grant. On start the app asks Google Play which permanent products the account owns and sets entitlements to match, so refunds and reinstalls are reconciled. Consumed coin packs cannot be rebuilt from Billing after save loss. If billing is unavailable the Coins and Premium tabs show one shared message and no price button, never an invented price.
 
 Product IDs are in `lib/model/product_catalog.dart`.
+
+### Proposed launch prices
+
+Independent US and India launch targets. Play Console controls live prices. Keep the client on the localized billing response.
+
+| Product | USD | INR |
+| --- | ---: | ---: |
+| 500 coins | 0.99 | 29 |
+| 1,250 coins | 1.99 | 59 |
+| 3,000 coins | 3.99 | 119 |
+| 7,500 coins | 8.99 | 269 |
+| 18,000 coins | 17.99 | 549 |
+| Remove Ads | 2.99 | 99 |
+| Path Tips Forever | 3.99 | 129 |
+| Themes Forever | 5.99 | 199 |
+| Complete Cosmetics | 7.99 | 259 |
+| Premium | 9.99 | 329 |

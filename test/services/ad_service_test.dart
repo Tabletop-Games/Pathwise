@@ -357,11 +357,11 @@ void main() {
     expect(await model.grantAdBonus('second'), isTrue);
     expect(await model.grantAdBonus('third'), isTrue);
     expect(await model.grantAdBonus('fourth'), isTrue);
-    expect(model.coinBalance, 170);
+    expect(model.coinBalance, 150);
     expect(await model.grantAdBonus('fifth'), isTrue);
     expect(await model.grantAdBonus('sixth'), isTrue);
     expect(await model.grantAdBonus('seventh'), isFalse);
-    expect(model.coinBalance, 210);
+    expect(model.coinBalance, 200);
     model.dispose();
     debugDefaultTargetPlatformOverride = null;
   });

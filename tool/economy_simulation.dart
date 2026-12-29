@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:pathwise/catalogue/versions.dart';
 import 'package:pathwise/logic/star_rating.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/fortune.dart';
@@ -9,7 +11,10 @@ import 'package:pathwise/model/journey.dart';
 import 'package:pathwise/model/native_achievements.dart';
 import 'package:pathwise/model/product_catalog.dart';
 import 'package:pathwise/model/progression.dart';
+import 'package:pathwise/model/theme_mastery.dart';
 import 'package:pathwise/model/user_preferences.dart';
+
+int themeTarget = 27;
 
 typedef Profile = ({
   String name,
@@ -28,6 +33,37 @@ typedef Profile = ({
 });
 
 const profiles = <Profile>[
+  (
+    name: 'Daily-only',
+    minutes: 8,
+    attendance: 1,
+    secondsPerBoard: 60,
+    crateRate: .40,
+    videos: 0,
+    strategic: false,
+    pay: false,
+    premium: false,
+    offline: false,
+    maxResearchStart: false,
+    allCosmeticsStart: false,
+    mixedDifficulty: true,
+  ),
+  (
+    name: 'Weekend',
+    minutes: 10,
+    attendance: 2 / 7,
+    secondsPerBoard: 60,
+    crateRate: .40,
+    videos: 0,
+    strategic: false,
+    pay: false,
+    premium: false,
+    offline: false,
+    maxResearchStart: false,
+    allCosmeticsStart: false,
+    mixedDifficulty: true,
+  ),
+
   (
     name: 'Casual',
     minutes: 15,
@@ -50,6 +86,36 @@ const profiles = <Profile>[
     secondsPerBoard: 30,
     crateRate: .65,
     videos: 2,
+    strategic: false,
+    pay: false,
+    premium: false,
+    offline: false,
+    maxResearchStart: false,
+    allCosmeticsStart: false,
+    mixedDifficulty: true,
+  ),
+  (
+    name: 'Regular-no-ads',
+    minutes: 30,
+    attendance: .90,
+    secondsPerBoard: 30,
+    crateRate: .65,
+    videos: 0,
+    strategic: false,
+    pay: false,
+    premium: false,
+    offline: false,
+    maxResearchStart: false,
+    allCosmeticsStart: false,
+    mixedDifficulty: true,
+  ),
+  (
+    name: 'Regular-six-videos',
+    minutes: 30,
+    attendance: .90,
+    secondsPerBoard: 30,
+    crateRate: .65,
+    videos: 6,
     strategic: false,
     pay: false,
     premium: false,
@@ -210,11 +276,17 @@ const profiles = <Profile>[
   ),
 ];
 
-const horizons = [1, 7, 30, 90, 180, 365, 730, 1095];
+const horizons = [1, 7, 30, 90, 180, 365, 730, 1095, 1825, 3650, 5475, 7300];
 const solveSpeeds = [5, 10, 15, 30, 60, 120, 240];
 const navOverheadSeconds = 4;
 const adDurationSeconds = 30;
 
+final liveLevels =
+    jsonDecode(
+          File('assets/catalogue/manifest.json').readAsStringSync(),
+        )['totalLevels']
+        as int;
+late final int? campaignLimit;
 final researchRanks = Research.values.fold(0, (sum, item) => sum + item.limit);
 final coinThemes =
     PathwiseTheme.values.where((item) => economy.themePrice(item) > 0).toList()
@@ -272,6 +344,15 @@ class SimPlayer {
   int threeStarLevels = 0, precisionClears = 0, eligibleDailies = 0;
   int coins, earned, hints;
   int spent = 0, activeMinutes = 0, level = 0, journeyClears = 0;
+  int coreDay = 0, first200 = 0;
+  int campaignEnd = 0,
+      cosmeticsEnd = 0,
+      missedHints = 0,
+      requests = 0,
+      lastRankDay = 0,
+      longestGap = 0;
+  int themeBuys = 0, themeSpend = 0, themeEnd = 0;
+  final themeDays = List.filled(ThemeStage.values.last.index, 0);
   int firstRank = 0, firstTheme = 0, build = 0, finished = 0;
   int streak = 0, freezes = 0, sessions = 0, clean = 0, bestAttack = 0;
   int get ranks =>
@@ -310,8 +391,9 @@ class SimPlayer {
     activeMinutes += profile.minutes;
     final online = !profile.offline;
     final videos = online ? profile.videos : 0;
-    final wheelVideos = (videos ~/ 2).clamp(0, _wheelVideosPerDay);
-    final coinVideos = (videos - wheelVideos).clamp(
+    final storeOnly = profile.name == 'Regular-six-videos';
+    final wheelVideos = videos >= 6 && !storeOnly ? 1 : 0;
+    final coinVideos = (storeOnly ? videos : (videos + 1) ~/ 2).clamp(
       0,
       economy.rewardedAdsPerDay,
     );
@@ -323,29 +405,17 @@ class SimPlayer {
     }
 
     if (coinVideos > 0) {
-      credit(
-        'coin_videos',
-        coinVideos * economy.rewardedAdCoins +
-            (coinVideos >= economy.coinAdMilestone
-                ? economy.coinAdMilestoneBonus
-                : 0),
-      );
+      credit('coin_videos', coinVideos * economy.rewardedAdCoins);
     }
 
-    // Boost ads: up to 3x doubleTen, 1x tripleFifteen if >=4 coin ads
-    if (online && videos >= 3) {
-      progression.inventory.update(
-        Boost.doubleTen.name,
-        (v) => v + 1,
-        ifAbsent: () => 1,
-      );
-    }
-    if (online && coinVideos >= economy.coinAdMilestone) {
-      progression.inventory.update(
-        Boost.tripleFifteen.name,
-        (v) => v + 1,
-        ifAbsent: () => 1,
-      );
+    // Reserve all ad time up front, including optional claims.
+    var remaining = videos - wheelVideos - coinVideos;
+    if (remaining > 0 && profile.strategic && sessions.isEven) {
+      final b = coinVideos >= economy.coinAdMilestone
+          ? Boost.tripleFifteen
+          : Boost.doubleTen;
+      progression.inventory.update(b.name, (v) => v + 1, ifAbsent: () => 1);
+      remaining--;
     }
 
     final payDay = (number - 1) % 30 == 0;
@@ -357,7 +427,9 @@ class SimPlayer {
     }
 
     progression.active.clear();
-    final adOverhead = (wheelVideos + coinVideos) * adDurationSeconds;
+    final adOverhead = videos * adDurationSeconds;
+    final dailyOnly = profile.name == 'Daily-only';
+    final limit = profile.offline ? bundledLevels : campaignLimit;
     final sessionSeconds = max(60, profile.minutes * 60 - adOverhead);
     final start = number * fortuneWindowMs;
 
@@ -367,13 +439,16 @@ class SimPlayer {
     if (attackMode) {
       final avgStep = profile.secondsPerBoard + navOverheadSeconds;
       final solves = max(1, (180 / avgStep).floor());
-      credit('time_attack', economy.attackReward(solves));
+      credit(
+        'time_attack',
+        economy.attackReward(solves, chapter: chapterFor(level + 1)),
+      );
       bestAttack = max(bestAttack, solves);
       elapsed += 180;
     }
 
     // Strategic boost usage
-    if (profile.strategic && coins >= 120) {
+    if (profile.strategic && coins >= 120 && (limit == null || level < limit)) {
       Boost? chosen;
       if ((progression.inventory[Boost.tripleFifteen.name] ?? 0) > 0) {
         chosen = Boost.tripleFifteen;
@@ -397,14 +472,17 @@ class SimPlayer {
     }
 
     // Crates during active online campaign play
-    if (online && videos > 0) {
+    if (remaining > 0 && (limit == null || level < limit)) {
       for (var second = elapsed + 10; second <= sessionSeconds; second += 10) {
         progression.accrueCrateTime(10000);
         final crate = progression.considerCrate((
           boot: 1,
           milliseconds: start + second * 1000,
         ), () => random.nextInt(100));
-        if (crate != null && random.nextDouble() <= profile.crateRate) {
+        if (crate != null &&
+            remaining > 1 &&
+            random.nextDouble() <= profile.crateRate) {
+          remaining--;
           credit('crates', crate.coins);
           if (crate.coins == crateTopPrize) progression.legendary++;
         }
@@ -412,12 +490,16 @@ class SimPlayer {
     }
 
     final daily =
-        random.nextDouble() < .90 && (profile.minutes >= 25 || number.isEven);
-    streak = daily ? streak + 1 : 0;
+        dailyOnly ||
+        (random.nextDouble() < .90 && (profile.minutes >= 25 || number.isEven));
+    if (!daily) streak = 0;
 
     // Simulate individual puzzle clears with realistic mixed difficulty
     var didDaily = false;
     while (elapsed < sessionSeconds) {
+      final playingDaily = !didDaily && daily;
+      if (!playingDaily && (dailyOnly || (limit != null && level >= limit)))
+        break;
       final difficultyFactor = profile.mixedDifficulty
           ? (0.7 + 0.6 * random.nextDouble()) * (1.0 + min(0.35, level / 4000))
           : 1.0;
@@ -426,19 +508,27 @@ class SimPlayer {
         (profile.secondsPerBoard * difficultyFactor).round() +
             navOverheadSeconds,
       );
-      if (elapsed + stepSec > sessionSeconds) break;
-      elapsed += stepSec;
+      final duration = stepSec * (playingDaily ? dailyCheckpointCount : 1);
+      if (elapsed + duration > sessionSeconds) {
+        if (playingDaily) streak = 0;
+        break;
+      }
+      elapsed += duration;
       final nowMs = start + elapsed * 1000;
 
       var usedHint = false;
       if (random.nextDouble() < (profile.strategic ? 0.05 : 0.12)) {
+        requests++;
         if (hints > 0) {
           hints--;
           usedHint = true;
-        } else if (online && videos > 0 && random.nextDouble() < 0.5) {
+        } else if (remaining > 0 && random.nextDouble() < 0.5) {
+          remaining--;
           usedHint = true; // hint ad
         } else if (debit(economy.hintPrice)) {
           usedHint = true;
+        } else {
+          missedHints++;
         }
       }
       if (!usedHint) clean++;
@@ -446,10 +536,13 @@ class SimPlayer {
 
       if (!didDaily && daily) {
         didDaily = true;
+        streak++;
         eligibleDailies++;
         credit(
           'daily_challenge',
           economy.dailyClearCoins(
+            priorEligibleDays: eligibleDailies - 1,
+            chapter: chapterFor(level + 1),
             multiplier: progression.multiplier(nowMs),
             fortuneBonus: progression.effect(Research.fortune),
             goldenBonus: goldenBonus,
@@ -461,6 +554,7 @@ class SimPlayer {
         }
       } else {
         level++;
+        if (level == limit) campaignEnd = number;
         journeyClears++;
         final puzzleSize = level <= 30
             ? 4
@@ -489,16 +583,15 @@ class SimPlayer {
         final momentumBonus = level % 5 == 0
             ? progression.effect(Research.momentum)
             : 0;
-        credit(
-          'levels',
-          economy.campaignClearCoins(
-            multiplier: activeMult,
-            magnetBonus: progression.effect(Research.magnet),
-            goldenBonus: goldenBonus,
-            momentumBonus: momentumBonus,
-            stars: stars,
-          ),
+        final clearCoins = economy.campaignClearCoins(
+          chapter: chapterFor(level),
+          multiplier: activeMult,
+          magnetBonus: progression.effect(Research.magnet),
+          goldenBonus: goldenBonus,
+          momentumBonus: momentumBonus,
+          stars: stars,
         );
+        credit('levels', clearCoins);
 
         // Occasional replay improvement (+1 star on ~8% of sub-3-star clears)
         if (stars < 3 && profile.strategic && random.nextDouble() < 0.08) {
@@ -506,25 +599,23 @@ class SimPlayer {
         }
 
         // Post-completion ad multiplier (~20% take rate for video viewers)
-        if (online && videos > 0 && random.nextDouble() < 0.20) {
-          final mult = random.nextDouble() < 0.25 ? 4 : 3;
+        if (remaining > 0 && random.nextDouble() < 0.20) {
+          remaining--;
+          final mult = multiplierAt(random.nextDouble());
           credit(
             'completion_ads',
-            economy.completionBonusCoins(
-              mult,
-              coins: economy.clearReward(PlayMode.levels) + stars,
-            ),
+            economy.completionBonusCoins(mult, coins: clearCoins),
           );
         }
 
         // Chapter treasure every 25 levels
         if (level % chapterSize == 0) {
-          credit('chapter_treasures', chapterRewardCoins);
+          credit('chapter_treasures', chapterRewardCoins(chapterFor(level)));
           hints += chapterRewardHints;
         }
 
         // Mystery reward every 10 eligible campaign clears
-        if (journeyClears % discoveryInterval == 0) {
+        if (remaining > 0 && journeyClears % discoveryInterval == 0) {
           final cycle = journeyClears ~/ discoveryInterval;
           final reward = selectMysteryReward(
             cycle: cycle,
@@ -532,20 +623,19 @@ class SimPlayer {
             ownedThemes: ownedThemes,
             hasThemePass: profile.premium,
           );
-          if (online && (videos > 0 || random.nextDouble() < 0.35)) {
-            if (reward.isCoins) {
-              credit('mystery_rewards', reward.coinAmount);
-            } else if (reward.boost case final b?) {
-              progression.inventory.update(
-                b.name,
-                (v) => v + 1,
-                ifAbsent: () => 1,
-              );
-            } else if (reward.tip case final t?) {
-              ownedTips.add(t);
-            } else if (reward.theme case final th?) {
-              ownedThemes.add(th);
-            }
+          remaining--;
+          if (reward.isCoins) {
+            credit('mystery_rewards', reward.coinAmount);
+          } else if (reward.boost case final b?) {
+            progression.inventory.update(
+              b.name,
+              (v) => v + 1,
+              ifAbsent: () => 1,
+            );
+          } else if (reward.tip case final t?) {
+            ownedTips.add(t);
+          } else if (reward.theme case final th?) {
+            ownedThemes.add(th);
           }
         }
       }
@@ -585,11 +675,53 @@ class SimPlayer {
         credit('native_achievements', economy.nativeAchievementCoins(item));
       }
     }
+    final previousRanks = ranks;
+    if (themeTarget > 0 &&
+        themeBuys == 0 &&
+        coins >= ThemeStage.living.cost(first: true) + 2 * economy.hintPrice) {
+      final cost = ThemeStage.living.cost(first: true);
+      if (debit(cost)) {
+        themeBuys++;
+        themeSpend += cost;
+        themeDays[0] = number;
+      }
+    }
     _shop(number);
+    // Collect one favourite at a time after ordinary purchases.
+    final stages = ThemeStage.values.last.index;
+    while (themeBuys < min(ownedThemes.length, themeTarget) * stages) {
+      final cost = ThemeStage.values[1 + themeBuys % stages].cost(
+        first: themeBuys < stages,
+      );
+      if (coins < cost + economy.freezePrice + 2 * economy.hintPrice ||
+          !debit(cost))
+        break;
+      themeBuys++;
+      themeSpend += cost;
+      if (themeBuys <= stages) themeDays[themeBuys - 1] = number;
+      if (themeBuys == stages * themeTarget) themeEnd = number;
+    }
+    if (coreDay == 0 &&
+        Research.values.every((r) => progression.rank(r) >= r.coreLimit))
+      coreDay = number;
+    if (first200 == 0 && ranks >= 200) first200 = number;
+    if (previousRanks != ranks) {
+      longestGap = max(longestGap, number - lastRankDay);
+      lastRankDay = number;
+    }
+    if (cosmeticsEnd == 0 &&
+        ownedThemes.length == PathwiseTheme.values.length &&
+        ownedTips.length == PathTip.values.length)
+      cosmeticsEnd = number;
+    if (coins != earned - spent || remaining < 0)
+      throw StateError('Budget mismatch');
   }
 
   void _shop(int number) {
-    if (profile.strategic && streak >= 5 && freezes == 0 && coins >= 400) {
+    if (profile.strategic &&
+        streak >= 5 &&
+        freezes == 0 &&
+        coins >= economy.freezePrice + 2 * economy.hintPrice) {
       if (debit(economy.freezePrice)) freezes++;
     }
     for (var attempt = 0; attempt < 12; attempt++) {
@@ -598,6 +730,12 @@ class SimPlayer {
               .where(
                 (item) =>
                     progression.unlocked(item) &&
+                    item.remainingClears(
+                          progression.rank(item),
+                          level,
+                          eligibleDailies,
+                        ) ==
+                        0 &&
                     progression.rank(item) < item.limit,
               )
               .toList()
@@ -740,7 +878,7 @@ void writeRatesCsv(StringBuffer csv) {
     'consumable,freeze_price,${economy.freezePrice},Coin cost per streak freeze',
   );
   csv.writeln(
-    'chapter,treasure_coins,$chapterRewardCoins,Per 25 campaign levels',
+    'chapter,treasure_coins,${chapterRewardCoins(0)},First chapter only',
   );
   csv.writeln(
     'chapter,treasure_hints,$chapterRewardHints,Per 25 campaign levels',
@@ -758,12 +896,24 @@ void writeRatesCsv(StringBuffer csv) {
   }
 }
 
-/// Simulation assumption: wheel video spins have no product cap, so the model
-/// assumes a dedicated player watches at most this many a day.
-const _wheelVideosPerDay = 6;
-
-void main() {
-  final reportDir = Directory('build/economy_reports');
+void main(List<String> args) {
+  if (args.contains('--favorite')) themeTarget = 1;
+  if (args.contains('--skip-themes')) themeTarget = 0;
+  campaignLimit = args.contains('--live') ? liveLevels : null;
+  final seeds = args.contains('--quick') ? 3 : 24;
+  final careers = StringBuffer()
+    ..writeln(
+      'profile,seed,first_rank_day,rank_30_day,cosmetics_day,all_purchases_day,campaign_day,levels,ranks,gross,spend,balance,missed_hints,hint_requests,longest_rank_gap_days,core_day,rank_200_day,theme_buys,theme_spend,theme_end,living,craft,weather,dusk',
+    );
+  final reportDir = Directory(
+    args.contains('--live')
+        ? 'build/economy_live'
+        : themeTarget == 1
+        ? 'build/economy_favorite'
+        : themeTarget == 0
+        ? 'build/economy_skip'
+        : 'build/economy_reports',
+  );
   if (!reportDir.existsSync()) reportDir.createSync(recursive: true);
 
   final researchCost = Research.values
@@ -786,7 +936,7 @@ void main() {
   );
 
   print(
-    'Economy 2.0 Summary:\n'
+    'Economy Summary:\n'
     '  Research ($researchRanks ranks): $researchCost coins\n'
     '  Coin Themes (${coinThemes.length}): $themeCost coins\n'
     '  Paid Tips (${paidTips.length}): $tipCost coins\n'
@@ -795,22 +945,66 @@ void main() {
     'Mystery Coin EV: ${mysteryCoinEv.toStringAsFixed(2)} coins',
   );
 
+  final drops = StringBuffer()..writeln("profile,seed,month,spareCoins");
   final simCsv = StringBuffer()
     ..writeln(
-      'profile,day,p10_earned,median_earned,p90_earned,median_balance,median_spent,coins_per_hour,research_pct,themes_pct,tips_pct,median_levels',
+      'profile,day,p10_earned,median_earned,p90_earned,median_balance,median_spent,coins_per_hour,research_pct,themes_pct,tips_pct,median_levels,median_ranks,p10_ranks,p90_ranks',
     );
 
   for (final profile in profiles) {
     final rows = {for (final day in horizons) day: <Snapshot>[]};
     final players = [
-      for (var seed = 0; seed < 24; seed++)
+      for (var seed = 0; seed < seeds; seed++)
         SimPlayer(profile, Random(1173 + seed * 419)),
     ];
     for (final player in players) {
       for (var day = 1; day <= horizons.last; day++) {
         player.day(day);
+        // Shadow budget after existing purchases, without changing play.
+        if (day * 12 ~/ 365 > (day - 1) * 12 ~/ 365) {
+          drops.writeln(
+            [
+              profile.name,
+              players.indexOf(player),
+              day * 12 ~/ 365,
+              max(
+                0,
+                player.coins - 2 * economy.hintPrice - economy.freezePrice,
+              ),
+            ].join(","),
+          );
+        }
         rows[day]?.add(player.snapshot());
       }
+      final p = player;
+      careers.writeln(
+        [
+          profile.name,
+          players.indexOf(p),
+          p.firstRank,
+          p.build,
+          p.cosmeticsEnd,
+          p.finished,
+          p.campaignEnd,
+          p.level,
+          p.ranks,
+          p.earned,
+          p.spent,
+          p.coins,
+          p.missedHints,
+          p.requests,
+          max(
+            p.longestGap,
+            p.finished == 0 ? horizons.last - p.lastRankDay : 0,
+          ),
+          p.coreDay,
+          p.first200,
+          p.themeBuys,
+          p.themeSpend,
+          p.themeEnd,
+          ...p.themeDays,
+        ].join(','),
+      );
     }
     print(
       '\n${profile.name} (${profile.minutes}m/day, ${profile.secondsPerBoard}s/puzzle)',
@@ -840,11 +1034,12 @@ void main() {
         '$day | $medEarned | $medBal | $medCph | $medRes | $medTh | $medTip | $medLvl',
       );
       simCsv.writeln(
-        '${profile.name},$day,${percentile(s.map((x) => x.earned), 0.1)},$medEarned,${percentile(s.map((x) => x.earned), 0.9)},$medBal,$medSpent,$medCph,$medRes,$medTh,$medTip,$medLvl',
+        '${profile.name},$day,${percentile(s.map((x) => x.earned), 0.1)},$medEarned,${percentile(s.map((x) => x.earned), 0.9)},$medBal,$medSpent,$medCph,$medRes,$medTh,$medTip,$medLvl,${median(s.map((x) => x.ranks))},${percentile(s.map((x) => x.ranks), .1)},${percentile(s.map((x) => x.ranks), .9)}',
       );
     }
   }
 
+  File('${reportDir.path}/careers.csv').writeAsStringSync(careers.toString());
   final boostCsv = StringBuffer();
   writeBoostProfitabilityCsv(boostCsv);
   final researchCsv = StringBuffer();
@@ -852,13 +1047,14 @@ void main() {
   final ratesCsv = StringBuffer();
   writeRatesCsv(ratesCsv);
 
-  File('build/economy_reports/economy_simulation.csv')
+  File('${reportDir.path}/economy_simulation.csv')
       .writeAsStringSync(simCsv.toString());
-  File('build/economy_reports/boost_profitability.csv')
+  File("${reportDir.path}/monthly.csv").writeAsStringSync(drops.toString());
+  File('${reportDir.path}/boost_profitability.csv')
       .writeAsStringSync(boostCsv.toString());
-  File('build/economy_reports/research_payback.csv')
+  File('${reportDir.path}/research_payback.csv')
       .writeAsStringSync(researchCsv.toString());
-  File('build/economy_reports/economy_rates.csv')
+  File('${reportDir.path}/economy_rates.csv')
       .writeAsStringSync(ratesCsv.toString());
-  print('\nWrote CSV reports to build/economy_reports/*.csv');
+  print('\nWrote CSV reports to ${reportDir.path}');
 }

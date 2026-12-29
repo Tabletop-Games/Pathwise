@@ -93,10 +93,16 @@ void main() {
     });
 
     test('daily video limits hold within a day', () async {
-      for (var i = 0; i < economy.rewardedAdsPerDay; i++) {
+      for (var i = 0; i < 6; i++) {
+        final before = model.coinBalance;
         expect(await model.grantAdBonus('ad-$i'), isTrue, reason: 'video $i');
+        expect(model.coinBalance - before, 25);
       }
       expect(await model.grantAdBonus('ad-extra'), isFalse);
+      expect(model.coinBalance, economy.starterCoins + 150);
+      today = today.add(const Duration(days: 1));
+      expect(await model.grantAdBonus('tomorrow'), isTrue);
+      expect(model.coinBalance, economy.starterCoins + 175);
     });
   });
 }

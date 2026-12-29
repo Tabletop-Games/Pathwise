@@ -6,7 +6,9 @@ import 'user_preferences.dart';
 
 const chapterSize = 25;
 const discoveryInterval = 10;
-const chapterRewardCoins = 25;
+
+/// Zero-based chapter. Five-coin steps grow farther apart over time.
+int chapterRewardCoins(int chapter) => 25 + 5 * math.sqrt(3 * chapter).floor();
 const chapterRewardHints = 1;
 const discoveryFallbackCoins = 25;
 const accessibleMultiplier = 3;
@@ -64,12 +66,12 @@ const mysteryCategoryWeights = <MysteryCategory, int>{
   MysteryCategory.theme: 10,
 };
 
-/// Weighted coin reward sizes (EV = 38.25 coins).
+/// Weighted coin reward sizes (EV = 55.00 coins).
 const mysteryCoinWeights = <({int coins, int weight})>[
-  (coins: 25, weight: 50),
-  (coins: 40, weight: 30),
-  (coins: 60, weight: 15),
-  (coins: 100, weight: 5),
+  (coins: 35, weight: 50),
+  (coins: 55, weight: 30),
+  (coins: 90, weight: 15),
+  (coins: 150, weight: 5),
 ];
 
 /// Weighted boost reward tiers.
@@ -80,20 +82,20 @@ const mysteryBoostWeights = <({Boost boost, int weight})>[
   (boost: Boost.quadrupleTen, weight: 10),
 ];
 
-int mysteryTipWeight(PathTip tip) => switch (tip.price) {
-  <= 0 => 0,
-  <= 120 => 10,
-  <= 250 => 5,
-  <= 500 => 2,
-  _ => 1,
+int mysteryTipWeight(PathTip tip) => switch (economy.tipRarity(tip)) {
+  'Common' => 10,
+  'Uncommon' => 5,
+  'Rare' => 2,
+  'Epic' => 1,
+  _ => 0,
 };
 
 int mysteryThemeWeight(PathwiseTheme theme) {
   final price = economy.themePrice(theme);
   if (price <= 0) return 0;
-  if (price <= 220) return 10;
-  if (price <= 1000) return 5;
-  if (price <= 4500) return 2;
+  if (price <= 500) return 10;
+  if (price <= 2500) return 5;
+  if (price <= 8000) return 2;
   return 1;
 }
 
