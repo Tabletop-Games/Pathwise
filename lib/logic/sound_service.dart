@@ -57,7 +57,16 @@ final class PlatformSoundBackend implements SoundBackend {
   Future<void> preload(List<String> assets) async {
     if (!_supported || assets.isEmpty) return;
     try {
-      await _channel.invokeMethod<void>('preload', {'assets': assets});
+      // Android opens each SoundPool descriptor on its platform thread.
+      // Yield between small batches so input can be dispatched.
+      const batch = 3;
+      for (var i = 0; i < assets.length && _supported; i += batch) {
+        await _channel.invokeMethod<void>('preload', {
+          'assets': assets.skip(i).take(batch).toList(),
+        });
+        if (i + batch < assets.length)
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
     } on MissingPluginException {
       _supported = false;
     } on PlatformException {
@@ -115,6 +124,7 @@ final class PlatformSoundBackend implements SoundBackend {
   Future<void> dispose() async {
     if (!_supported) return;
     try {
+      _supported = false;
       await _channel.invokeMethod<void>('dispose');
     } on MissingPluginException {
       _supported = false;
