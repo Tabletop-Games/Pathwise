@@ -43,7 +43,7 @@ Crate timers are excluded from the economy digest because they change every few 
 | Connection returns | Pass now |
 | Settings → Cloud save → Sync now | Pass now |
 | Before a coin-pack purchase | Pass required, or the purchase is blocked |
-| Before a coin pack is consumed | Pass attempted. Failure does not block consumption |
+| Before a coin or hint pack is consumed | Pass attempted. Failure does not block consumption |
 
 Passes are serialized. Failures retry after 10 seconds, then 30 seconds, 2 minutes and 5 minutes. Nothing is uploaded per pointer movement.
 
@@ -87,7 +87,7 @@ Planning compares digests, not a history, so no step is applied twice.
 
 ## Purchases and the cloud
 
-- A coin pack needs a signed-in account and a successful pass before the store opens.
+- A coin or hint pack needs a signed-in account and a successful pass before the store opens.
 - The verified grant is saved on the device first (`purchase/<token hash>`), then a pass is attempted, then the purchase is consumed. If the pass fails, consumption still happens, because the grant is durable locally and the next pass uploads it. The alternative, waiting for the cloud, risks Google's acknowledgement deadlines with no real protection, since the local copy is the only record either way.
 - Permanent products (Remove Ads, Themes Forever, Path Tips Forever, Complete Cosmetics and Premium) are acknowledged and remain restorable through Google Play, not through the cloud save. On each start the app asks Google Play which permanent products the Play account owns and sets the entitlements to match. A refund therefore removes an entitlement even if the cloud save still lists it.
 
@@ -104,7 +104,7 @@ The accepted limitations below are the trade-offs of avoiding a hosted backend:
 
 1. **Modified clients can change local state.** Digests detect corruption and accidental edits; they do not stop a determined user from computing a valid digest. Coins are not tamper-proof.
 2. **The cloud save is not an authoritative transaction ledger.** It is the last state a device uploaded. Two devices that are offline at the same time can each spend the same coins locally; the conflict prompt then makes the player choose, which is the only safe outcome without a server.
-3. **Consumed coin packs can be lost** if every copy of the save is lost before the cloud accepts it. Google Play no longer lists consumed purchases, so they cannot be rebuilt from Billing alone.
+3. **Consumed coin and hint packs can be lost** if every copy of the save is lost before the cloud accepts it. Google Play no longer lists consumed purchases, so they cannot be rebuilt from Billing alone.
 4. **Advertisement rewards are verified on the device.** A modified client can claim a reward. Rewards are limited per day on the device, which only stops accidental over-claiming.
 5. **Refund reconciliation is limited to what Google Play reports** when the app starts, plus Google's own purchase history. A refund that happens while a player is offline with the app closed is applied the next time the app starts online.
 6. **Device time is not trusted.** Daily rewards and cooldowns use the device clock. Changing the clock can reset a daily limit. Time Attack deadlines use the elapsed-time clock, which does not reset on a clock change.
