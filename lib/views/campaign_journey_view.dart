@@ -114,7 +114,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
     if (scroll == null || !scroll.hasClients) return;
     final viewportHeight =
         scroll.position.viewportDimension +
-        MediaQuery.paddingOf(context).vertical +
+        MediaQuery.paddingOf(context).top +
         48;
     final target = _focusedOffset(
       _slotForLevel(math.min(level, _maxLevelForExtent(_extent))),
@@ -199,7 +199,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
         : 'Chapter ${chapter + 1}';
     final clears = model.chapterClears(chapter);
     final insets = MediaQuery.paddingOf(context);
-    final bottom = insets.bottom;
+
     final panel = palette.surface.withValues(alpha: highContrast ? 1 : .97);
     Widget control(Widget child) => Material(
       color: panel,
@@ -334,7 +334,10 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarColor: palette.surface,
+        systemNavigationBarIconBrightness: palette.dark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarContrastEnforced: false,
       ),
       child: Scaffold(
@@ -382,7 +385,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
                           painter: _JourneyWorldPainter(
                             cache: _world,
                             scroll: _scroll!,
-                            bottomInset: bottom,
+
                             extent: _extent,
                             palette: palette,
                             highContrast: highContrast,
@@ -395,10 +398,8 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
                     // layer below the system icons. The reverse list retains
                     // its bottom origin, so the trail and stops stay aligned.
                     Padding(
-                      padding: EdgeInsets.only(
-                        top: insets.top + 48,
-                        bottom: bottom,
-                      ),
+                      // Scaffold already ends the viewport at the navigation bar.
+                      padding: EdgeInsets.only(top: insets.top + 48),
                       child: ListView.builder(
                         key: ObjectKey(_scroll),
                         padding: EdgeInsets.zero,
@@ -430,7 +431,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
                         right: 0,
                         top: top ? 0 : null,
                         bottom: top ? null : 0,
-                        height: top ? insets.top + 44 : insets.bottom + 12,
+                        height: top ? insets.top + 44 : 12,
                         child: IgnorePointer(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
@@ -459,10 +460,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
                             ? scroll.offset
                             : scroll.initialScrollOffset;
                         final edge =
-                            constraints.maxHeight -
-                            bottom -
-                            limit * _extent +
-                            offset;
+                            constraints.maxHeight - limit * _extent + offset;
                         if (edge <= 0) return const SizedBox.shrink();
                         // Bleed the artwork past the screen edge, above the terrain
                         // scrim. Keep the lock anchored to the playable viewport.

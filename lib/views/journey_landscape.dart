@@ -313,7 +313,7 @@ class _JourneyWorldPainter extends CustomPainter {
   _JourneyWorldPainter({
     required this.cache,
     required this.scroll,
-    required this.bottomInset,
+
     required this.extent,
     required this.palette,
     required this.highContrast,
@@ -322,7 +322,7 @@ class _JourneyWorldPainter extends CustomPainter {
 
   final _WorldCache cache;
   final ScrollController scroll;
-  final double bottomInset;
+
   final double extent;
   final BoardPalette palette;
   final bool highContrast;
@@ -392,7 +392,7 @@ class _JourneyWorldPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final offset = _scrollOffset() - bottomInset;
+    final offset = _scrollOffset();
     final signature = (
       size,
       extent,
@@ -1152,7 +1152,6 @@ class _JourneyWorldPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_JourneyWorldPainter oldDelegate) =>
-      bottomInset != oldDelegate.bottomInset ||
       scroll != oldDelegate.scroll ||
       extent != oldDelegate.extent ||
       palette != oldDelegate.palette ||
