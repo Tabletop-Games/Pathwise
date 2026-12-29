@@ -76,7 +76,10 @@ void main() {
     );
     // Packs show no invented price and no repeated unavailable text.
     expect(find.text('Price unavailable'), findsNothing);
-    expect(find.text('500'), findsOneWidget);
+    expect(find.text('500 coins'), findsOneWidget);
+    expect(find.text('12 hints'), findsOneWidget);
+    expect(find.text('Best value'), findsNothing);
+    expect(find.textContaining('% vs'), findsNothing);
     await tester.tap(find.text('Premium'));
     await tester.pumpAndSettle();
     // One shared status line, no per-product Unavailable text.

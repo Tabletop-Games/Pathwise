@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/cloud/cloud_save_provider.dart';
 import 'package:pathwise/cloud/cloud_sync_service.dart';
@@ -57,6 +58,32 @@ import '../support/material_font.dart';
 /// PNG per screen and a contact sheet of every path tip, so the output can be
 /// inspected.
 final _captureDir = Platform.environment['PATHWISE_CAPTURE_DIR'];
+
+// Fixture prices exercise the localized price strips and value badges offline.
+class _PreviewPacks extends BillingService {
+  _PreviewPacks() : super(persist: (_) async => false) {
+    const prices = [3.79, 7.69, 14.99, 30.99, 57.99];
+    for (final ids in [coinPackOrder, hintPackOrder]) {
+      for (final (i, id) in ids.indexed) {
+        products.add(
+          ProductDetails(
+            id: id,
+            title: id,
+            description: id,
+            price: 'AED ${prices[i]}',
+            rawPrice: prices[i],
+            currencyCode: 'AED',
+          ),
+        );
+      }
+    }
+  }
+  @override
+  bool get enabled => true;
+  @override
+  Future<void> buy(ProductDetails product) async =>
+      throw StateError('Preview only');
+}
 
 class _PreviewAds extends AdService {
   bool available = true;
@@ -213,6 +240,10 @@ Future<void> _screens(
   final billing = BillingService(persist: (_) async => true);
   addTearDown(ads.dispose);
   addTearDown(billing.dispose);
+  final previewAds = _PreviewAds();
+  addTearDown(previewAds.dispose);
+  final packs = _PreviewPacks();
+  addTearDown(packs.dispose);
   final key = GlobalKey();
   if (_captureDir != null) {
     // Image.asset decodes asynchronously. Warm the same providers before those
@@ -266,7 +297,16 @@ Future<void> _screens(
   }) async {
     if (only != null && !only.contains(name)) return;
     final model = _model(theme);
-    await tester.pumpWidget(_shell(key, model, ads, billing, home()));
+    final packScreen = name == 'store-coins' || name == 'store-hints';
+    await tester.pumpWidget(
+      _shell(
+        key,
+        model,
+        packScreen ? previewAds : ads,
+        packScreen ? packs : billing,
+        home(),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 50));
     if (after != null) await after();
     if (name == 'theme-upgrade') {
@@ -355,6 +395,17 @@ Future<void> _screens(
     'store-coins',
     () => const StoreView(),
     after: () => tab('Coins'),
+  );
+  await screen(
+    'store-hints',
+    () => const StoreView(section: StoreSection.coins),
+    after: () async {
+      final list = tester.widget<ListView>(
+        find.byKey(const PageStorageKey('store-coins')),
+      );
+      list.controller!.jumpTo(list.controller!.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    },
   );
   await screen(
     'store-upgrades',
@@ -1171,6 +1222,7 @@ void main() {
           'store-themes',
           'store-tips',
           'store-coins',
+          'store-hints',
           'store-upgrades',
           'research',
           'journey',
