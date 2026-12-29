@@ -37,6 +37,7 @@ import 'package:pathwise/views/developer_view.dart';
 import 'package:pathwise/views/fortune_view.dart';
 import 'package:pathwise/views/game_navigation.dart';
 import 'package:pathwise/views/journey_rewards.dart';
+import 'package:pathwise/views/leaderboards_view.dart';
 import 'package:pathwise/views/level_one_demo.dart';
 import 'package:pathwise/views/mechanic_tutorial_view.dart';
 import 'package:pathwise/views/play_games_view.dart';
@@ -45,6 +46,7 @@ import 'package:pathwise/views/puzzle_view.dart';
 import 'package:pathwise/views/settings_view.dart';
 import 'package:pathwise/views/store_view.dart';
 import 'package:pathwise/views/streak_view.dart';
+import 'package:pathwise/views/theme_mastery_view.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
@@ -267,7 +269,13 @@ Future<void> _screens(
     await tester.pumpWidget(_shell(key, model, ads, billing, home()));
     await tester.pump(const Duration(milliseconds: 50));
     if (after != null) await after();
-    await shot(name);
+    if (name == 'theme-upgrade') {
+      // The preview loops its scenery animation while visible.
+      await tester.pump(const Duration(milliseconds: 500));
+      await checkScreen(name);
+    } else {
+      await shot(name);
+    }
     // Dialogs and the connection overlay have their own dismissal flows.
     if (!const {
       'theme-preview',
@@ -304,8 +312,17 @@ Future<void> _screens(
     if (only == null || only.contains('home')) {
       await shot('home');
       await tester.tap(find.text('Progress'));
-      await shot('progress-menu');
+      await shot('progress-hub');
       Navigator.of(tester.element(find.text('Research'))).pop();
+      await tester.pumpAndSettle();
+    }
+    if (only == null) {
+      await tester.ensureVisible(find.text('Time Attack'));
+      await tester.tap(find.text('Time Attack'));
+      await shot('time-attack-setup');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Play level 1'));
       await tester.pumpAndSettle();
     }
     if (only == null || only.contains('puzzle')) {
@@ -554,6 +571,8 @@ Future<void> _screens(
   await screen('streak', () => const StreakView());
   await screen('stats', () => const StatisticsView());
   await screen('achievements', () => const PlayGamesView());
+  await screen('leaderboards', () => const LeaderboardsView());
+  await screen('theme-upgrade', () => ThemeMasteryView(theme));
   await screen('settings', () => const SettingsView());
   if (only == null) {
     final model = _model(theme);
