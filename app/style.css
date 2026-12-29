@@ -22,7 +22,7 @@ body { background:var(--paper); color:var(--ink); font-family:Bricolage,sans-ser
 .brand { font-size:23px; font-weight:800; letter-spacing:-.045em }
 .brand img { border-radius:11px }
 .hero { justify-content:space-between; margin:58px 0 26px }
-.board { width:23%; transform:rotate(6deg); margin-right:6px }
+.board { width:23%; transform:rotate(5deg); margin-right:6px }
 #nd-page h1 { font-size:clamp(34px,8vw,74px); line-height:1; letter-spacing:-.065em; font-weight:800 }
 .hero p,footer { color:var(--muted); font-size:15px; margin-top:16px }
 .intro { font-size:clamp(18px,2.7vw,22px); line-height:1.5; margin-bottom:36px }

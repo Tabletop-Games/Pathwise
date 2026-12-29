@@ -1,19 +1,36 @@
+// Row-major cells from main's docs/media/pathwise-feature-graphic.png.
+const checkpoints = [10, 5, 11, 7, 2, 8, 13, 18, 16];
+const route = [10, 5, 0, 1, 6, 11, 12, 7, 2, 3, 4, 9, 8];
+const x = cell => (cell % 5) * 100 + 50;
+const y = cell => Math.floor(cell / 5) * 100 + 50;
+
 export function Board() {
   return (
-    <svg className="board" viewBox="0 0 196 146" aria-hidden="true">
-      {Array.from({length: 12}, (_, i) => (
-        <rect key={i} x={i%4*50} y={Math.floor(i/4)*50} width="46" height="46" rx="12"
-          fill={i===0 || i===3 ? 'var(--tile)' : 'var(--covered)'} />
+    <svg className="board" viewBox="-8 -8 516 516" aria-hidden="true">
+      <rect x="-4" y="-4" width="508" height="508" rx="40"
+        fill="var(--surface)" stroke="var(--gold)" strokeWidth="8"/>
+      {Array.from({ length: 25 }, (_, cell) => (
+        <rect key={cell} x={x(cell)-47} y={y(cell)-47} width="94" height="94"
+          rx={cell === 0 || cell === 4 || cell === 20 || cell === 24 ? 25 : 8}
+          fill={route.includes(cell) ? 'var(--covered)' : 'var(--tile)'} />
       ))}
-      <path d="M23 123V73H73V23H123V73H173V123H73" stroke="var(--route)"
-        strokeWidth="12" strokeLinejoin="round" strokeLinecap="round" fill="none"/>
-      {[[23,123],[123,23],[73,123]].map(([x,y],i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r="17" fill={i===2 ? 'var(--gold)' : 'var(--route)'} />
-          <text x={x} y={y+7} textAnchor="middle" fill={i===2 ? '#342b17' : 'var(--on-route)'}
-            fontWeight="800" fontSize="21">{i+1}</text>
-        </g>
-      ))}
+      <polyline points={route.map(cell => [x(cell), y(cell)].join(',')).join(' ')}
+        stroke="var(--route)" strokeWidth="26" strokeLinejoin="round" fill="none"/>
+      {checkpoints.map((cell, i) => {
+        const tip = cell === route.at(-1);
+        const visited = route.includes(cell);
+        return (
+          <g key={cell} transform={`translate(${x(cell)} ${y(cell)})`}>
+            <circle cy="3" r="32" fill="#80551b"/>
+            <circle r="30" stroke="#b8802c" strokeWidth="4"
+              fill={tip ? 'var(--gold)' : visited ? 'var(--route)' : 'var(--surface)'}/>
+            <text y="11" textAnchor="middle" fontWeight="800" fontSize="34"
+              fill={tip ? '#342b17' : visited ? 'var(--on-route)' : 'var(--ink)'}>
+              {i+1}
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }
