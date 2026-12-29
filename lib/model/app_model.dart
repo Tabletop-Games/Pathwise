@@ -1979,6 +1979,7 @@ class AppModel extends ChangeNotifier
       applyVerifiedPurchase(
         grant,
         coins: storeProducts[product]?.coins ?? 0,
+        hints: storeProducts[product]?.hints ?? 0,
         themes: product == themePassProduct,
         removeAds: product == removeAdsProduct,
         bundle: product == premiumProduct,
@@ -1990,6 +1991,7 @@ class AppModel extends ChangeNotifier
     String grant, {
     required int coins,
     required bool themes,
+    int hints = 0,
     bool removeAds = false,
     bool bundle = false,
     bool pathTips = false,
@@ -1999,6 +2001,7 @@ class AppModel extends ChangeNotifier
     if (_disposed ||
         storageError ||
         (coins <= 0 &&
+            hints <= 0 &&
             !themes &&
             !removeAds &&
             !bundle &&
@@ -2006,6 +2009,9 @@ class AppModel extends ChangeNotifier
             !cosmetics)) {
       return false;
     }
+    final hintEvent = 'purchase/$grant';
+    final addedHints = hints > 0 && _hintEvents.add(hintEvent);
+    if (addedHints) _hintBalance += hints;
     final prevPermanent = Set<String>.of(_permanent);
     final walletSnap = _wallet.snapshot();
     if (themes) _permanent.add(themePassProduct);
@@ -2020,6 +2026,10 @@ class AppModel extends ChangeNotifier
     }
     _awardAchievements();
     if (!await flush()) {
+      if (addedHints) {
+        _hintEvents.remove(hintEvent);
+        _hintBalance -= hints;
+      }
       _permanent
         ..clear()
         ..addAll(prevPermanent);

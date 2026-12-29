@@ -32,6 +32,51 @@ AppModel app(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('paid hints survive reload, deduplicate receipts and allow repeat purchases', () async {
+    final store = MemoryStorage();
+    final model = create(store);
+    addTearDown(model.dispose);
+    final balance = model.coinBalance;
+    final initial = model.hintsRemaining;
+    expect(await model.applyVerifiedProduct('a', 'pathwise_hints_12'), isTrue);
+    expect(await model.applyVerifiedProduct('a', 'pathwise_hints_12'), isTrue);
+    expect(model.hintsRemaining, initial + 12);
+    final restored = create(store, await store.load());
+    addTearDown(restored.dispose);
+    expect(
+      await restored.applyVerifiedProduct('a', 'pathwise_hints_12'),
+      isTrue,
+    );
+    expect(restored.hintsRemaining, initial + 12);
+    expect(
+      await restored.applyVerifiedProduct('b', 'pathwise_hints_12'),
+      isTrue,
+    );
+    expect(restored.hintsRemaining, initial + 24);
+    expect(restored.coinBalance, balance);
+  });
+
+  test('failed hint pack save rolls back before Play consumption', () async {
+    final store = MemoryStorage();
+    final model = create(store);
+    addTearDown(model.dispose);
+    final before = model.hintsRemaining;
+    store.fail = true;
+    expect(
+      await model.applyVerifiedProduct('receipt', 'pathwise_hints_80'),
+      isFalse,
+    );
+    expect(model.hintsRemaining, before);
+    store.fail = false;
+    final retry = create(store, await store.load());
+    addTearDown(retry.dispose);
+    expect(
+      await retry.applyVerifiedProduct('receipt', 'pathwise_hints_80'),
+      isTrue,
+    );
+    expect(retry.hintsRemaining, before + 80);
+  });
+
   test('level unlock, achievement and reward are durably idempotent including replay', () async {
     final store = MemoryStorage();
     final model = create(store);

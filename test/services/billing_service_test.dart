@@ -47,34 +47,44 @@ void main() {
     expect(calls, ['verify', 'persist', 'finalize']);
   });
 
-  test('the product catalogue has five ascending coin packs and five permanent products', () {
-    final packs = [
-      for (final entry in storeProducts.entries)
-        if (entry.value.coins > 0) entry,
-    ];
-    expect(packs, hasLength(5));
-    expect([
-      for (final pack in packs) pack.value.coins,
-    ], orderedEquals([500, 1250, 3000, 7500, 18000]));
-    expect({for (final id in storeProducts.keys) id}, hasLength(10));
-    expect(entitlementProducts, hasLength(5));
-    expect(storeProducts.containsKey('pathwise_premium'), isFalse);
-    expect(storeProducts.containsKey('pathwise_complete_premium'), isFalse);
-    for (final pack in packs) {
-      expect(consumable(pack.key), isTrue, reason: pack.key);
-    }
-    for (final id in [
-      themePassProduct,
-      removeAdsProduct,
-      premiumProduct,
-      pathTipsProduct,
-      cosmeticsProduct,
-    ]) {
-      expect(storeProducts.containsKey(id), isTrue, reason: id);
-      expect(consumable(id), isFalse, reason: id);
-    }
-    expect(consumable('pathwise_unknown'), isFalse);
-  });
+  test(
+    'the product catalogue has coin packs, hint packs and permanent products',
+    () {
+      final packs = [
+        for (final entry in storeProducts.entries)
+          if (entry.value.coins > 0) entry,
+      ];
+      expect(packs, hasLength(5));
+      expect([
+        for (final pack in packs) pack.value.coins,
+      ], orderedEquals([500, 1250, 3000, 7500, 18000]));
+      expect(storeProducts, hasLength(13));
+      final hints = storeProducts.entries.where((e) => e.value.hints > 0);
+      expect(hints.map((e) => e.value.hints), [12, 32, 80]);
+      for (final item in hints) {
+        expect(consumable(item.key), isTrue);
+        expect(item.value.coins, 0);
+        expect(effectiveCapabilities([item.key]), isEmpty);
+      }
+      expect(entitlementProducts, hasLength(5));
+      expect(storeProducts.containsKey('pathwise_premium'), isFalse);
+      expect(storeProducts.containsKey('pathwise_complete_premium'), isFalse);
+      for (final pack in packs) {
+        expect(consumable(pack.key), isTrue, reason: pack.key);
+      }
+      for (final id in [
+        themePassProduct,
+        removeAdsProduct,
+        premiumProduct,
+        pathTipsProduct,
+        cosmeticsProduct,
+      ]) {
+        expect(storeProducts.containsKey(id), isTrue, reason: id);
+        expect(consumable(id), isFalse, reason: id);
+      }
+      expect(consumable('pathwise_unknown'), isFalse);
+    },
+  );
 
   test('without build configuration billing is off and does nothing', () async {
     final service = BillingService(persist: (_) async => true);
