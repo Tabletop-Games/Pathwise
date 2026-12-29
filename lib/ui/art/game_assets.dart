@@ -426,6 +426,15 @@ final class GameAssetCache extends ChangeNotifier {
 
   /// Evicts Journey-specific terrain and prop textures when leaving the Journey
   /// screen so decoded bitmaps do not remain pinned across other views.
+  int _journeyUsers = 0;
+  void retainJourney() => _journeyUsers++;
+  void releaseJourney() {
+    assert(_journeyUsers > 0);
+    if (--_journeyUsers == 0) evictJourneyAssets();
+  }
+
+  @visibleForTesting
+  int get journeyImageCount => _images.keys.where(_isJourneyAsset).length;
   int _journeyGeneration = 0;
   int _revision = 0;
   int get revision => _revision;
@@ -433,10 +442,9 @@ final class GameAssetCache extends ChangeNotifier {
   void evictJourneyAssets() {
     _journeyGeneration++;
     _revision++;
-    final keys = <String>[
-      for (final biome in BiomeKind.values) journeyTerrainPath(biome),
-      ...journeyPropPaths,
-    ];
+    // A new visit must not join a decode from the previous generation.
+    _loading.removeWhere((path, _) => _isJourneyAsset(path));
+    final keys = _images.keys.where(_isJourneyAsset).toList();
     for (final key in keys) {
       final image = _images.remove(key);
       image?.dispose();
@@ -444,8 +452,8 @@ final class GameAssetCache extends ChangeNotifier {
   }
 
   static bool _isJourneyAsset(String assetPath) =>
-      assetPath.startsWith('assets/art/biomes/') ||
-      assetPath.startsWith('assets/art/journey/');
+      assetPath.startsWith('assets/art/journey/') ||
+      journeyPropPaths.contains(assetPath);
 
   Future<void> _load(
     String assetPath, {
@@ -455,13 +463,18 @@ final class GameAssetCache extends ChangeNotifier {
     final generation = _isJourneyAsset(assetPath) ? _journeyGeneration : -1;
     try {
       final data = await rootBundle.load(assetPath);
+      if (generation != -1 && generation != _journeyGeneration) return;
       final codec = await ui.instantiateImageCodec(
-        data.buffer.asUint8List(),
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
         targetWidth: targetWidth,
         targetHeight: targetHeight,
       );
-      final frame = await codec.getNextFrame();
-      codec.dispose();
+      late final ui.FrameInfo frame;
+      try {
+        frame = await codec.getNextFrame();
+      } finally {
+        codec.dispose();
+      }
       if (generation != -1 && generation != _journeyGeneration) {
         frame.image.dispose();
         return;

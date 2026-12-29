@@ -67,6 +67,13 @@ void main() {
 
       await slide('Store', StoreView, true);
       await slide('Journey', CampaignJourneyView, false);
+      for (var visit = 0; visit < 3; visit++) {
+        await slide('Journey', CampaignJourneyView, true);
+        await slide('Progress', ProgressHub, true);
+        expect(GameAssetCache.instance.journeyImageCount, 0);
+        await tester.tap(find.byKey(const ValueKey('nav-Home')));
+        await tester.pumpAndSettle();
+      }
       final list = find.byType(ListView).first;
       final bar = find.byType(GameNavigation);
       expect(tester.getBottomLeft(list).dy, tester.getTopLeft(bar).dy);

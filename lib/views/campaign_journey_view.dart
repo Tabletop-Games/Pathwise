@@ -151,9 +151,16 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
   }
 
   @override
+  void initState() {
+    super.initState();
+    GameAssetCache.instance.retainJourney();
+  }
+
+  @override
   void dispose() {
     _reveal.dispose();
     _world.clear();
+    GameAssetCache.instance.releaseJourney();
     _scroll?.dispose();
     super.dispose();
   }

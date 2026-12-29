@@ -53,7 +53,7 @@ class GameNavigation extends StatelessWidget {
       final from = tab ?? GameTab.home;
       final duration = MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 260);
+          : const Duration(milliseconds: 215);
       navigator.pushAndRemoveUntil<void>(
         PageRouteBuilder<void>(
           transitionDuration: duration,
@@ -69,7 +69,10 @@ class GameNavigation extends StatelessWidget {
             final returning = animation.status == AnimationStatus.reverse;
             final source = returning ? GameTab.home : from;
             final sign = target.index < source.index ? -1.0 : 1.0;
-            final t = Curves.easeInOutCubic.transform(animation.value);
+            // Reverse the easing as well as the direction on return.
+            final t = returning
+                ? 1 - Curves.easeOutCubic.transform(1 - animation.value)
+                : Curves.easeOutCubic.transform(animation.value);
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -82,7 +85,7 @@ class GameNavigation extends StatelessWidget {
                             : 1),
                     0,
                   ),
-                  child: child,
+                  child: RepaintBoundary(child: child),
                 ),
                 // Keep the bar stationary across the two moving Scaffolds.
                 if (animation.isAnimating)
