@@ -22,7 +22,9 @@ body { background:var(--paper); color:var(--ink); font-family:Bricolage,sans-ser
 .brand { font-size:23px; font-weight:800; letter-spacing:-.045em }
 .brand img { border-radius:11px }
 .hero { justify-content:space-between; margin:58px 0 26px }
-.board { flex:0 0 26%; transform:rotate(5deg) }
+.board { flex:0 0 26%; align-self:stretch; position:relative }
+/* Fit the rotated square inside the height set by the header text. */
+.board img { position:absolute; right:0; top:50%; height:100%; width:auto; max-width:100%; object-fit:contain; transform:translateY(-50%) rotate(5deg) scale(.923) }
 #nd-page h1 { font-size:clamp(26px,7.9vw,70px); line-height:1; font-weight:800 }
 .hero p,footer { color:var(--muted); font-size:15px; margin-top:16px }
 .intro { font-size:clamp(18px,2.7vw,22px); line-height:1.5; margin-bottom:36px }
