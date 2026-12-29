@@ -9,10 +9,12 @@ import '../logic/haptic_service.dart';
 import '../logic/sound_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
+import '../model/theme_mastery.dart';
 import '../model/user_preferences.dart';
 import 'art/game_assets.dart';
 import 'game_art.dart';
 import 'path_icon.dart';
+import 'theme_scene.dart';
 
 /// Triggers coordinated UI feedback when [AppModel] is in scope.
 void playUiFeedback(
@@ -31,6 +33,11 @@ void playUiFeedback(
 abstract final class GameTokens {
   static const double gap = 8;
   static const double margin = 16;
+  // Keep inset surfaces concentric. A deep inset ends in a square corner.
+  static double innerRadius(double outer, double inset) =>
+      math.max(0.0, outer - inset);
+  static double outerRadius(double inner, double inset) => inner + inset;
+
   static const double cardRadius = 20;
   static const double pillRadius = 999;
   static const double minTouch = 48;
@@ -179,43 +186,53 @@ extension GameColors on BoardPalette {
 }
 
 /// Keep text-heavy lists quiet. On boards and reward screens, the lower
-/// edge shows the campaign biome or falls back to the equipped theme.
+/// edge shows the equipped theme’s illustration.
 class AtmosphericBackdrop extends StatelessWidget {
   const AtmosphericBackdrop({
     required this.child,
     this.scenic = false,
-    this.biome,
     this.plain = false,
     super.key,
   });
 
   final Widget child;
   final bool scenic;
-  final BiomeKind? biome;
   final bool plain;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    if (plain ||
-        p._isSignal ||
-        p == BoardPalette.palettes[PathwiseTheme.amoledCarbon] ||
-        MediaQuery.highContrastOf(context)) {
+    if (plain || MediaQuery.highContrastOf(context)) {
       return Material(color: p.canvas, child: child);
     }
     final theme = BoardPalette.palettes.entries
-        .firstWhere((entry) => entry.value == p)
+        .firstWhere((e) => e.value == p)
         .key;
-    final path = vistaAssetPath(biome ?? biomeForTheme(theme));
-    final strength = scenic ? (p.dark ? .44 : .78) : (p.dark ? .16 : .26);
+    final quiet = p._isSignal || theme == PathwiseTheme.amoledCarbon;
+    if (quiet && !scenic) return Material(color: p.canvas, child: child);
+    final style = context.select<AppModel?, ThemeStage>(
+      (m) => m?.themeStyle(theme) ?? ThemeStage.original,
+    );
+    if (style != ThemeStage.original) {
+      return ThemeScene(
+        theme: theme,
+        stage: style,
+        scenic: scenic,
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
+    final path = themeBackground(theme);
+    final strength = quiet
+        ? .18
+        : scenic
+        ? (p.dark ? .44 : .78)
+        : (p.dark ? .16 : .26);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.canvas,
         image: DecorationImage(
           image: AssetImage(path),
-          fit: MediaQuery.sizeOf(context).aspectRatio > 1
-              ? BoxFit.cover
-              : BoxFit.fill,
+          fit: BoxFit.cover,
           alignment: Alignment.bottomCenter,
           opacity: strength,
         ),
@@ -227,7 +244,7 @@ class AtmosphericBackdrop extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors: [
               p.canvas,
-              p.canvasMid.withValues(alpha: .78),
+              p.canvas,
               p.canvasBottom.withValues(alpha: scenic ? .12 : .40),
               p.canvasBottom.withValues(alpha: scenic ? .24 : .80),
             ],
@@ -241,6 +258,9 @@ class AtmosphericBackdrop extends StatelessWidget {
 }
 
 class GameCard extends StatelessWidget {
+  static double? innerRadiusOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CardCorners>()?.radius;
+
   const GameCard({
     required this.child,
     this.onTap,
@@ -261,6 +281,11 @@ class GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final inset = padding.resolve(Directionality.of(context)).bottom;
+    final content = _CardCorners(
+      radius: GameTokens.innerRadius(GameTokens.cardRadius, inset),
+      child: Padding(padding: padding, child: child),
+    );
     final customColor = color;
     final body = Material(
       elevation: p._isSignal
@@ -289,12 +314,7 @@ class GameCard extends StatelessWidget {
                 )
               : null,
         ),
-        child: onTap == null
-            ? Padding(padding: padding, child: child)
-            : InkWell(
-                onTap: onTap,
-                child: Padding(padding: padding, child: child),
-              ),
+        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
       ),
     );
     if (semanticLabel == null) return body;
@@ -305,6 +325,23 @@ class GameCard extends StatelessWidget {
       child: ExcludeSemantics(child: body),
     );
   }
+}
+
+class _CardCorners extends InheritedWidget {
+  const _CardCorners({required this.radius, required super.child});
+  final double radius;
+  @override
+  bool updateShouldNotify(_CardCorners oldWidget) => radius != oldWidget.radius;
+}
+
+String formatCoins(int amount) {
+  final digits = amount.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+  return buffer.toString();
 }
 
 /// A small coin glyph for prices and balances.
@@ -355,7 +392,7 @@ class PricePill extends StatelessWidget {
           CoinMark(size: 16),
           const SizedBox(width: 5),
           Text(
-            '$price',
+            formatCoins(price),
             style: GameText.numeric(
               TextStyle(
                 color: ink,
@@ -540,7 +577,9 @@ class GameSegmented<T> extends StatelessWidget {
             color: p.quiet,
             border: Border.all(color: p.cardEdge),
             borderRadius: BorderRadius.circular(
-              split ? 28 : GameTokens.pillRadius,
+              split
+                  ? GameTokens.outerRadius(GameTokens.minTouch / 2, 4 + 1)
+                  : GameTokens.pillRadius,
             ),
           ),
           child: Column(
@@ -588,7 +627,9 @@ class GameSegmented<T> extends StatelessWidget {
                                     ? p.route
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(
-                                  GameTokens.pillRadius,
+                                  split
+                                      ? GameTokens.minTouch / 2
+                                      : GameTokens.pillRadius,
                                 ),
                               ),
                               child: Padding(
@@ -875,7 +916,7 @@ class BalanceChip extends StatelessWidget {
   }
 
   Widget _balanceText(int value, BoardPalette palette) => Text(
-    '$value',
+    formatCoins(value),
     style: GameText.numeric(
       GameText.label(palette)
           .copyWith(fontSize: 16, fontWeight: FontWeight.w800, height: 1),
@@ -971,6 +1012,7 @@ class GameDialog extends StatelessWidget {
 
 Future<T?> showGameDialog<T>(
   BuildContext context, {
+  AnimationStyle? animationStyle,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) => showDialog<T>(
@@ -978,7 +1020,7 @@ Future<T?> showGameDialog<T>(
   barrierDismissible: barrierDismissible,
   animationStyle: MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
-      : null,
+      : animationStyle,
   builder: builder,
 );
 
