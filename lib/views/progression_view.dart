@@ -247,7 +247,7 @@ class _ProgressionViewState extends State<ProgressionView> {
                         GameTokens.spaceSm,
                         GameTokens.space2xs,
                         GameTokens.spaceSm,
-                        GameTokens.spaceXs,
+                        GameTokens.spaceXs + 10,
                       ),
                       child: GameSegmented<_ProgressionTab>(
                         selected: _tab,

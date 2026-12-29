@@ -570,95 +570,115 @@ class GameSegmented<T> extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return LayoutBuilder(
       builder: (context, box) {
-        final split = segments.length == 4 && box.maxWidth < 324 * scale;
-        return Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: p.quiet,
-            border: Border.all(color: p.cardEdge),
-            borderRadius: BorderRadius.circular(
-              split
-                  ? GameTokens.outerRadius(GameTokens.minTouch / 2, 4 + 1)
-                  : GameTokens.pillRadius,
+        final split = segments.length == 4 && box.maxWidth < 288 * scale;
+        const inset = 9.0;
+        return Stack(
+          children: [
+            Positioned.fill(
+              top: 6,
+              bottom: 6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.quiet,
+                  border: Border.all(color: p.cardEdge),
+                  borderRadius: BorderRadius.circular(
+                    split
+                        ? GameTokens.outerRadius(
+                            GameTokens.minTouch / 2 - inset,
+                            3,
+                          )
+                        : GameTokens.pillRadius,
+                  ),
+                ),
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final group
-                  in split ? [segments.take(2), segments.skip(2)] : [segments])
-                Row(
-                  children: [
-                    for (final segment in group)
-                      Expanded(
-                        child: Semantics(
-                          button: true,
-                          selected: segment.value == selected,
-                          label: segment.label,
-                          excludeSemantics: true,
-                          onTap: () {
-                            playUiFeedback(
-                              context,
-                              haptic: HapticEvent.tab,
-                              sound: SoundEvent.tab,
-                            );
-                            onChanged(segment.value);
-                          },
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              playUiFeedback(
-                                context,
-                                haptic: HapticEvent.tab,
-                                sound: SoundEvent.tab,
-                              );
-                              onChanged(segment.value);
-                            },
-                            child: AnimatedContainer(
-                              constraints: const BoxConstraints(
-                                minHeight: GameTokens.minTouch,
-                              ),
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : GameTokens.quick,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: segment.value == selected
-                                    ? p.route
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(
-                                  split
-                                      ? GameTokens.minTouch / 2
-                                      : GameTokens.pillRadius,
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  segment.label,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final group
+                      in split
+                          ? [segments.take(2), segments.skip(2)]
+                          : [segments])
+                    Row(
+                      children: [
+                        for (final segment in group)
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected: segment.value == selected,
+                              label: segment.label,
+                              excludeSemantics: true,
+                              onTap: () {
+                                playUiFeedback(
+                                  context,
+                                  haptic: HapticEvent.tab,
+                                  sound: SoundEvent.tab,
+                                );
+                                onChanged(segment.value);
+                              },
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  playUiFeedback(
+                                    context,
+                                    haptic: HapticEvent.tab,
+                                    sound: SoundEvent.tab,
+                                  );
+                                  onChanged(segment.value);
+                                },
+                                child: AnimatedContainer(
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: inset,
+                                  ),
+                                  constraints: const BoxConstraints(
+                                    minHeight: GameTokens.minTouch - 2 * inset,
+                                  ),
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : GameTokens.quick,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
                                     color: segment.value == selected
-                                        ? p.onRoute
-                                        : p.mutedInk,
+                                        ? p.route
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(
+                                      split
+                                          ? GameTokens.minTouch / 2 - inset
+                                          : GameTokens.pillRadius,
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      segment.label,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                        color: segment.value == selected
+                                            ? p.onRoute
+                                            : p.mutedInk,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                  ],
-                ),
-            ],
-          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );
