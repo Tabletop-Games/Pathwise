@@ -7,7 +7,10 @@ export function SitePage({ title, subtitle, intro, sections }) {
   return <Flux sections={sections.map(({id,title}) => ({id,title}))}>
   <DocsPage full breadcrumb={{ enabled: false }} footer={{ enabled: false }}>
     <header id="top">
-      <a href="/Pathwise/" className="brand"><img src="/Pathwise/icon.png" width="38" height="38" alt=""/>Pathwise</a>
+      <div className="masthead">
+        <a href="/Pathwise/" className="brand"><img src="/Pathwise/icon.png" width="38" height="38" alt=""/>Pathwise</a>
+        <a className="store-link" href="https://play.google.com/store/apps/details?id=com.shenmareparas.pathwise">Google Play <span aria-hidden="true">↗</span></a>
+      </div>
       <div className="hero">
         <div>
           <DocsTitle>{title}</DocsTitle>

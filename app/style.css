@@ -61,3 +61,12 @@ footer a { color:var(--route); text-decoration:underline; text-underline-offset:
 #contents hr { margin:6px 12px; border-color:var(--covered) }
 #nd-page section p + p { margin-top:14px }
 #nd-page .hero h1 { text-wrap:balance }
+
+.masthead { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.store-link { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 16px; border-radius:24px; background:var(--route); color:var(--on-route); font-size:15px; font-weight:650 }
+.store-link:is(:hover,:focus-visible) { background:var(--gold); color:#342b17 }
+@media(max-width:400px) {
+  .brand { font-size:17px; gap:6px }
+  .brand img { width:30px; height:30px }
+  .store-link { padding:0 10px; font-size:13px }
+}
