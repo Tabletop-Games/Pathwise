@@ -59,3 +59,7 @@ CI cannot cover these; do them on a device or emulator before a Play release:
 ## Inspecting an installed build
 
 `aapt dump badging app-release.apk` shows the application ID (`com.shenmareparas.pathwise`), API requirement, version code and ABIs. `apksigner verify --print-certs app-release.apk` shows the signing certificate; an update needs the same package ID and a compatible signature. The debug package (`com.shenmareparas.pathwise.debug`) keeps its own data.
+
+## Store listing
+
+Review the Android screenshots against the signed release. Verify new product IDs with a Play license tester. Keep the AAB, mapping, native symbols and checksums from the same build together. If Play has already accepted a version code, increment it before uploading a replacement.

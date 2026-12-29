@@ -67,3 +67,7 @@ Do not add a new audit report or historical document for each task. History belo
 - Never commit credentials. CI scans tracked files for private keys and tokens.
 
 For Android startup changes, follow the first-frame rules in [the design system](docs/design-system.md#first-playable-frame) and run `test/widgets/startup_theme_test.dart` alongside the affected flows.
+
+## Runtime checks
+
+For changes to Journey image ownership or routing, exercise repeated tab transitions and verify cleanup after leaving the last map. See [performance checks](docs/development.md#release-performance-checks).

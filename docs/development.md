@@ -75,7 +75,7 @@ Tests live under `test/`, one folder per responsibility, and import the library 
 | `model/` | `AppModel` behaviour and persistence: save round trips, rewards and purchases, hints and boosts, Journey and mystery rewards, stars, statistics, Time Attack, transactions and rollback, developer tools, theme contrast |
 | `cloud/` | Cloud envelope, sync planning, the sync service and provider selection |
 | `services/` | Ads and frequency, billing, connectivity, notifications, audio and haptics, sharing, native achievements |
-| `viewmodels/` | The four ViewModels |
+| `viewmodels/` | Presentation logic and screen coordinators |
 | `widgets/` | Screens and flows, board rendering and rejection, Store, Journey, navigation, tutorials, settings, plus `ui_captures_test.dart` |
 | `architecture/` | Import boundaries, Android identity and launch resources, asset validation |
 
@@ -118,3 +118,9 @@ from both sources, independent 4 × 3 contact sheets for Pixel_8 and Flutter
 remain blank. Device captures are read-only: the collector does not spin the
 wheel, buy items or watch ads.
 The timestamped folder opens in Finder when the run finishes.
+
+## Release performance checks
+
+Use a disposable Android emulator or a test phone with the release APK. Repeat Home → Journey → fling both directions → Store → Progress → Home. Collect `adb shell dumpsys meminfo com.shenmareparas.pathwise` on Home between loops. Compare steady-state PSS and swap alongside process identity. Use Flutter frame timing or SurfaceFlinger for the Flutter surface. A zero frame count from gfxinfo cannot establish smoothness.
+
+For the Play listing, use reviewed Android captures. Keep generated marketing exports outside the runtime asset directories.
