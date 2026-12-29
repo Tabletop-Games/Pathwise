@@ -8,6 +8,7 @@ import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
+import 'game_navigation.dart';
 
 String _when(DateTime? time) {
   if (time == null) return 'Not synced yet';
@@ -46,6 +47,7 @@ Future<void> openCloudSave(BuildContext context) =>
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (context) => Scaffold(
+          bottomNavigationBar: const GameNavigation(),
           appBar: AppBar(
             leading: pageBackButton(context),
             title: const Text('Cloud save'),
@@ -118,12 +120,16 @@ class CloudSaveSection extends StatelessWidget {
       if (cloud.status != CloudSyncStatus.unsupported && !cloud.signedIn)
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            GameTokens.spaceMd,
+            GameTokens.spaceSm,
             0,
-            GameTokens.spaceMd,
+            GameTokens.spaceSm,
             GameTokens.spaceSm,
           ),
           child: GameButton(
+            cornerRadius: GameTokens.innerRadius(
+              GameTokens.cardRadius,
+              GameTokens.spaceSm,
+            ),
             label: 'Sign in to back up progress',
             loading: busy,
             onPressed: busy ? null : cloud.signIn,

@@ -9,6 +9,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
+import 'game_navigation.dart';
 
 class LeaderboardsView extends StatefulWidget {
   const LeaderboardsView({super.key});
@@ -111,6 +112,7 @@ class _LeaderboardsViewState extends State<LeaderboardsView> {
 
     final time = model.rankedDailyTime;
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(tab: GameTab.progress),
       body: AtmosphericBackdrop(
         scenic: true,
         child: SafeArea(

@@ -35,6 +35,7 @@ import 'package:pathwise/views/components/tip_art.dart';
 import 'package:pathwise/views/connection_view.dart';
 import 'package:pathwise/views/developer_view.dart';
 import 'package:pathwise/views/fortune_view.dart';
+import 'package:pathwise/views/game_navigation.dart';
 import 'package:pathwise/views/journey_rewards.dart';
 import 'package:pathwise/views/level_one_demo.dart';
 import 'package:pathwise/views/mechanic_tutorial_view.dart';
@@ -47,6 +48,7 @@ import 'package:pathwise/views/streak_view.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
+import '../support/material_font.dart';
 
 /// Renders the screen suite on all 27 themes and checks that nothing
 /// overflows or throws. When `PATHWISE_CAPTURE_DIR` is set it also writes a
@@ -299,7 +301,13 @@ Future<void> _screens(
       ),
     );
     await tester.pumpAndSettle();
-    if (only == null || only.contains('home')) await shot('home');
+    if (only == null || only.contains('home')) {
+      await shot('home');
+      await tester.tap(find.text('Progress'));
+      await shot('progress-menu');
+      Navigator.of(tester.element(find.text('Research'))).pop();
+      await tester.pumpAndSettle();
+    }
     if (only == null || only.contains('puzzle')) {
       await tester.tap(find.text('Play level 1'));
       // The live puzzle clock keeps scheduling frames. Capture after the
@@ -345,6 +353,15 @@ Future<void> _screens(
       _shell(key, model, ads, billing, const PuzzleView()),
     );
     await tester.pump(const Duration(milliseconds: 500));
+    for (final label in ['Coins', 'Seconds', 'Hints']) {
+      expect(
+        find.descendant(
+          of: find.byType(StatGroupCard),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+      );
+    }
     expect(find.text('Optional'), findsNothing);
     expect(find.text('Stop').hitTestable(), findsOneWidget);
     expect(find.text('Next level').hitTestable(), findsOneWidget);
@@ -523,7 +540,7 @@ Future<void> _screens(
   await screen('boosts', () => const ProgressionView(boosts: true));
   // FortuneWheelPainter reads the decoded coin directly from GameAssetCache;
   // Image precaching alone does not wait for that CustomPainter texture.
-  await tester.runAsync(GameAssetCache.instance.preloadAll);
+  await tester.runAsync(GameAssetCache.instance.preloadCoin);
   await screen(
     'wheel',
     () => const FortuneView(),
@@ -558,7 +575,7 @@ Future<void> _screens(
     await shot('cloud-save');
     expect(
       tester.getRect(find.byType(AtmosphericBackdrop)).bottom,
-      size.height,
+      tester.getRect(find.byType(GameNavigation)).top,
     );
     final stopSync = find.text('Stop cloud sync on this device');
     await tester.ensureVisible(stopSync);
@@ -573,7 +590,7 @@ Future<void> _screens(
     expect(find.text('Sign in to back up progress'), findsOneWidget);
     expect(
       tester.getRect(find.byType(AtmosphericBackdrop)).bottom,
-      size.height,
+      tester.getRect(find.byType(GameNavigation)).top,
     );
     await tester.pumpWidget(const SizedBox.shrink());
     cloud.dispose();
@@ -651,21 +668,7 @@ void main() {
         ..addFont(Future.value(ByteData.sublistView(font.readAsBytesSync())));
       await loader.load();
     }
-    // Icons render as boxes unless the Material icon font is loaded.
-    var dir = File(Platform.resolvedExecutable).parent;
-    for (var i = 0; i < 8; i++, dir = dir.parent) {
-      final icons = File(
-        '${dir.path}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      );
-      if (icons.existsSync()) {
-        final loader = FontLoader(
-          'MaterialIcons',
-        )..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
-        await loader.load();
-        break;
-      }
-      if (dir.path == dir.parent.path) break;
-    }
+    await loadMaterialFont();
   });
 
   testWidgets('round results, streak protection and cloud recovery render', (
@@ -937,6 +940,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     await capture('research-purchased-rank', 'Rank 1 / 10');
+    model.progression.ranks[Research.magnet.name] = Research.magnet.limit - 1;
+    await mount(const ProgressionView());
+    await capture('research-mastery', 'Double increase on the next rank');
     model.progression.ranks[Research.magnet.name] = Research.magnet.limit;
     await mount(const ProgressionView());
     await capture('research-max-rank', 'Max rank');
@@ -1074,6 +1080,15 @@ void main() {
         }
       }
     }
+    // Reverse direction while the previous fling is still moving.
+    for (final dy in [180.0, -180.0, 180.0, -180.0]) {
+      final before = scroll.offset;
+      await tester.fling(find.byType(ListView).first, Offset(0, dy), 6500);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect((scroll.offset - before) * dy, greaterThan(0));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
     // Chapter 49 bends toward the opposite shore from chapter 1.
     scroll.jumpTo(
       (48 * 27 + 5.5) * list.itemExtent! -
@@ -1318,15 +1333,15 @@ void main() {
         ),
     ], columns: 4);
     await sheet(
-      'chapter-illustrations',
+      'theme-backgrounds',
       [
-        for (final biome in BiomeKind.values)
+        for (final theme in PathwiseTheme.values)
           (
-            biome.name,
+            theme.label,
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Image.asset(
-                biomeAssetPath(biome),
+                themeBackground(theme),
                 height: 90,
                 width: 280,
                 fit: BoxFit.cover,

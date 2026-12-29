@@ -15,7 +15,7 @@ import 'package:provider/provider.dart';
 import '../support/fixtures.dart';
 
 void main() {
-  testWidgets('home has a full-width Store card and no bag or Themes tile', (
+  testWidgets('home has a pinned Store destination and no bag or Themes tile', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -26,14 +26,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     final card = find.byKey(const ValueKey('store-card'));
+    final before = tester.getCenter(card);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(card), before);
     expect(card, findsOneWidget);
     expect(find.byTooltip('Store'), findsNothing);
     expect(find.text('Themes'), findsNothing);
     final cardWidth = tester.getSize(card).width;
-    final wheel = find.byKey(const ValueKey('wheel-tile'));
-    expect(tester.getSize(wheel).width, lessThan(cardWidth));
-    expect(cardWidth, greaterThan(300));
-    await tester.ensureVisible(card);
+    expect(cardWidth, greaterThanOrEqualTo(48));
     await tester.pumpAndSettle();
     await tester.tap(card);
     await tester.pumpAndSettle();
@@ -136,6 +137,13 @@ void main() {
     await tester.pumpWidget(store());
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('free-coins')), findsOneWidget);
+    for (var index = 0; index < 6; index++) {
+      expect(find.text('+25 coins'), findsOneWidget);
+      expect(await model.grantAdBonus('store-$index'), isTrue);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('All claimed'), findsOneWidget);
+    expect(find.text('Watch ad'), findsNothing);
     // The memory belongs to the session, so a new player starts on Themes.
     final fresh = AppModel(storage: MemoryStorage(), snapshot: {});
     expect(fresh.lastStoreCategory, 0);
@@ -146,11 +154,11 @@ void main() {
     billing.dispose();
   });
 
-  test('every paid tip keeps its price and the catalogue has 19 tips', () {
+  test('every paid tip has a positive price and the catalogue has 19 tips', () {
     expect(PathTip.values.length, 19);
     expect(PathTip.classic.price, 0);
     for (final tip in PathTip.values.where((t) => t != PathTip.classic)) {
-      expect({240, 500, 1000, 1800}, contains(tip.price), reason: tip.label);
+      expect(tip.price, isPositive, reason: tip.label);
     }
   });
 

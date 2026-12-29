@@ -11,7 +11,6 @@ import '../model/economy.dart';
 import '../model/game_state.dart';
 import '../model/journey.dart';
 import '../model/native_achievements.dart';
-import '../model/progression.dart';
 import '../model/user_preferences.dart';
 import '../ui/art/game_assets.dart';
 import '../ui/game_art.dart';
@@ -27,9 +26,9 @@ import 'components/chapter_reward_dialog.dart';
 import 'connection_view.dart';
 import 'developer_view.dart';
 import 'fortune_view.dart';
+import 'game_navigation.dart';
 import 'level_one_demo.dart';
 import 'play_games_view.dart';
-import 'progression_view.dart';
 import 'puzzle_view.dart';
 import 'settings_view.dart';
 import 'store_view.dart';
@@ -81,12 +80,9 @@ Future<void> openPuzzle(
         if (returning) return;
         returning = true;
         try {
-          if (model.chapterCompletedThisVisit) {
-            // The chest covers the map while terrain finishes decoding.
+          // Start decoding during the transition without blocking navigation.
+          if (!fromJourney)
             unawaited(CampaignJourneyView.prepare(routeContext));
-          } else {
-            await CampaignJourneyView.prepare(routeContext);
-          }
           if (!routeContext.mounted || !puzzle.isCurrent) return;
           if (fromJourney) {
             navigator.pop();
@@ -128,6 +124,7 @@ Future<void> openPuzzle(
 
 Future<void> _openJourney(BuildContext context) async {
   if (ModalRoute.isCurrentOf(context) != true) return;
+  unawaited(CampaignJourneyView.prepare(context));
   await Navigator.of(
     context,
   ).push<void>(MaterialPageRoute(builder: (_) => const CampaignJourneyView()));
@@ -149,6 +146,7 @@ class MainMenuView extends StatefulWidget {
 
 class _MainMenuViewState extends State<MainMenuView>
     with WidgetsBindingObserver {
+  final _scroll = ScrollController();
   bool _launchChecked = false;
 
   @override
@@ -157,8 +155,6 @@ class _MainMenuViewState extends State<MainMenuView>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkLaunch();
-      if (!mounted) return;
-      unawaited(CampaignJourneyView.prepare(context));
     });
   }
 
@@ -227,6 +223,7 @@ class _MainMenuViewState extends State<MainMenuView>
 
   @override
   void dispose() {
+    _scroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -267,7 +264,7 @@ class _MainMenuViewState extends State<MainMenuView>
     }
     _wasOnline = online;
     _eligibleForWarmup = eligible;
-    final vm = HomeViewModel(model: model, ads: context.read<AdService>());
+
     final achievementCounters = model.achievementCounters;
     final availableAchievements = nativeAchievements
         .where(
@@ -286,19 +283,6 @@ class _MainMenuViewState extends State<MainMenuView>
     final currentDaily = model.dailyCurrent(
       recoveryDay ?? daily.value as String,
     );
-    final researched = Research.values
-        .where((item) => model.progression.rank(item) > 0)
-        .length;
-    final owned = model.progression.inventory.values.fold<int>(
-      0,
-      (sum, quantity) => sum + quantity,
-    );
-    final active = Boost.values
-        .where(
-          (boost) =>
-              model.progression.remaining(boost, model.progressionTime) > 0,
-        )
-        .length;
     final spinReady = model.fortuneWait == 0 && !model.storageError;
     final dailyDone = recoveryDay == null && result != null
         ? dailyCheckpointCount
@@ -307,7 +291,25 @@ class _MainMenuViewState extends State<MainMenuView>
         : currentDaily.checkpoint! - 1;
     final attackRunning = model.attack != null && !model.attack!.finished;
 
+    void push(Widget page) =>
+        Navigator.of(context)
+            .push<void>(MaterialPageRoute(builder: (_) => page));
     return Scaffold(
+      bottomNavigationBar: GameNavigation(
+        tab: GameTab.home,
+        onHome: () {
+          if (MediaQuery.disableAnimationsOf(context)) {
+            _scroll.jumpTo(0);
+          } else {
+            _scroll.animateTo(
+              0,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOut,
+            );
+          }
+        },
+        onJourney: () => _openJourney(context),
+      ),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         titleSpacing: 0,
@@ -315,28 +317,52 @@ class _MainMenuViewState extends State<MainMenuView>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 530),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
               child: Row(
                 children: [
                   Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Pathwise',
-                        maxLines: 1,
-                        style: GameText.display(palette)
-                            .copyWith(letterSpacing: -0.8),
-                      ),
-                    ),
-                  ),
-                  BalanceChip(
-                    coins: model.coinBalance,
-                    onTap: () => Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            const StoreView(section: StoreSection.coins),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          BalanceChip(
+                            coins: model.coinBalance,
+                            onTap: () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const StoreView(
+                                  section: StoreSection.coins,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          _CounterChip(
+                            key: const ValueKey('streak-chip'),
+                            art: streakPresentation.flameAsset,
+                            palette: palette,
+                            value: '${model.streak.count}',
+                            label: recoveryDay == null
+                                ? 'Daily streak, ${_dayCount(model.streak.count)}'
+                                : 'Daily streak on hold, ${_dayCount(model.streak.count)}',
+                            onTap: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => const StreakView(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          _CounterChip(
+                            key: const ValueKey('hint-chip'),
+                            art: SemanticAsset.hint,
+                            palette: palette,
+                            value: '${model.hintsRemaining}',
+                            label:
+                                '${model.hintsRemaining} ${model.hintsRemaining == 1 ? 'hint' : 'hints'}. Get hints',
+                            onTap: () => showHintShop(context, model),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
                       ),
                     ),
                   ),
@@ -369,6 +395,7 @@ class _MainMenuViewState extends State<MainMenuView>
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 530),
               child: ListView(
+                controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   if (model.storageError) ...[
@@ -412,47 +439,6 @@ class _MainMenuViewState extends State<MainMenuView>
                       PuzzleId.level(model.highestUnlocked),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      _CounterChip(
-                        key: const ValueKey('streak-chip'),
-                        art: streakPresentation.flameAsset,
-                        palette: palette,
-                        value: '${model.streak.count}',
-                        label: recoveryDay == null
-                            ? 'Daily streak, ${_dayCount(model.streak.count)}'
-                            : 'Daily streak on hold, ${_dayCount(model.streak.count)}',
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(builder: (_) => const StreakView()),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _CounterChip(
-                        key: const ValueKey('hint-chip'),
-                        art: SemanticAsset.hint,
-                        palette: palette,
-                        value: '${model.hintsRemaining}',
-                        label:
-                            '${model.hintsRemaining} ${model.hintsRemaining == 1 ? 'hint' : 'hints'}. Get hints',
-                        onTap: () => showHintShop(context, model),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: _WheelCard(
-                            key: const ValueKey('wheel-tile'),
-                            palette: palette,
-                            spinReady: spinReady,
-                            unavailable: model.storageError,
-                            waitSeconds: model.fortuneWait,
-                            onTap: _openWheel,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                   if (context.select<ConnectivityService?, bool>(
                     (service) => service?.state == ConnectivityState.offline,
                   )) ...[
@@ -474,133 +460,80 @@ class _MainMenuViewState extends State<MainMenuView>
                       ),
                     ),
                   ],
+
                   const SizedBox(height: 16),
-                  if (recoveryDay != null)
-                    _StreakRecoveryCard(
-                      palette: palette,
-                      count: model.streak.count,
-                      onTap: () => openPuzzle(context, currentDaily),
-                    )
-                  else
-                    _DailyCard(
-                      palette: palette,
-                      done: dailyDone,
-                      status: vm.dailyStatus(
-                        hasResult: result != null,
-                        current: currentDaily,
-                      ),
-                      time: result == null
-                          ? null
-                          : formatTime(
-                              Duration(milliseconds: result.milliseconds),
-                            ),
-                      action: result != null
-                          ? 'View result'
-                          : model.hasAttempt(currentDaily)
-                          ? 'Resume'
-                          : 'Play daily',
-                      onTap: () => openPuzzle(context, currentDaily),
-                    ),
-                  const SizedBox(height: 10),
-                  _TimeAttackCard(
-                    palette: palette,
-                    running: attackRunning,
-                    best: model.attackBest,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const _AttackSetup()),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Semantics(
-                    header: true,
-                    child: _MenuSection('Your progress', palette),
-                  ),
-                  const SizedBox(height: 10),
                   _ShortcutRow(
                     children: [
-                      _ActivityTile(
+                      _ModeCard(
                         palette: palette,
-                        title: 'Journey',
-                        subtitle: '${model.levelsSolved} solved',
-                        icon: const SemanticAssetImage(
-                          SemanticAsset.journeyCompass,
-                          size: 38,
-                        ),
-                        onTap: () => _openJourney(context),
+                        art: recoveryDay == null
+                            ? SemanticAsset.dailyChallenge
+                            : SemanticAsset.streakRekindling,
+                        title: recoveryDay == null
+                            ? 'Daily Challenge'
+                            : 'Restore your ${model.streak.count}-day streak',
+                        detail: recoveryDay != null
+                            ? 'Missed challenge'
+                            : result != null
+                            ? 'Solved in ${formatTime(Duration(milliseconds: result.milliseconds))}'
+                            : '$dailyDone of $dailyCheckpointCount solved',
+                        action: result != null && recoveryDay == null
+                            ? 'View result'
+                            : model.hasAttempt(currentDaily)
+                            ? 'Resume'
+                            : 'Play daily',
+                        onTap: () => openPuzzle(context, currentDaily),
                       ),
-                      _ActivityTile(
+                      _ModeCard(
                         palette: palette,
-                        title: 'Achievements',
-                        subtitle: availableAchievements == 0
-                            ? 'No rewards waiting'
-                            : availableAchievements == 1
-                            ? '1 reward ready'
-                            : '$availableAchievements rewards ready',
-                        icon: const SemanticAssetImage(
-                          SemanticAsset.achievementTrophy,
-                          size: 34,
-                        ),
-                        onTap: () => Navigator.push<void>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const PlayGamesView(),
-                          ),
-                        ),
+                        art: SemanticAsset.timeAttack,
+                        title: 'Time Attack',
+                        detail: attackRunning
+                            ? 'Run in progress'
+                            : model.attackBest > 0
+                            ? 'Best ${model.attackBest} points'
+                            : '1, 3 or 5 minutes',
+                        action: attackRunning ? 'Resume' : 'Start',
+                        onTap: () => push(const _AttackSetup()),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  Semantics(
-                    header: true,
-                    child: _MenuSection('Explore', palette),
-                  ),
-                  const SizedBox(height: 10),
-                  _StoreCard(
-                    palette: palette,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const StoreView()),
+                  const SizedBox(height: 14),
+                  if (chapterProgress < chapterSize &&
+                      !model.chapterClaimed(chapter)) ...[
+                    _ChapterGoal(
+                      chapter: chapter,
+                      palette: palette,
+                      cleared: chapterProgress,
+                      onTap: () => _openJourney(context),
                     ),
+                    const SizedBox(height: 8),
+                  ],
+                  _WheelCard(
+                    key: const ValueKey('wheel-tile'),
+                    palette: palette,
+                    spinReady: spinReady,
+                    unavailable: model.storageError,
+                    waitMs: model.fortuneWait,
+                    onTap: _openWheel,
                   ),
-                  const SizedBox(height: 10),
-                  _ShortcutRow(
-                    children: [
-                      _ActivityTile(
-                        palette: palette,
-                        title: 'Research',
-                        subtitle: researched > 0
-                            ? '$researched ${researched == 1 ? 'upgrade' : 'upgrades'} unlocked'
-                            : 'Permanent upgrades',
-                        icon: SemanticAssetImage(
-                          SemanticAsset.achievementResearch,
-                          size: 30,
-                        ),
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => const ProgressionView(),
-                          ),
-                        ),
+                  if (availableAchievements > 0)
+                    ListTile(
+                      leading: const SemanticAssetImage(
+                        SemanticAsset.achievementTrophy,
+                        size: 30,
                       ),
-                      _ActivityTile(
-                        palette: palette,
-                        title: 'Boosts',
-                        featured: active > 0,
-                        subtitle: active > 0
-                            ? '$active active'
-                            : owned > 0
-                            ? '$owned ready to use'
-                            : '2×–4× multipliers',
-                        icon: const SemanticAssetImage(
-                          SemanticAsset.boostsNavigation,
-                          size: 30,
-                        ),
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => const ProgressionView(boosts: true),
-                          ),
-                        ),
+                      title: Text(
+                        'Achievements',
+                        style: GameText.label(palette),
                       ),
-                    ],
-                  ),
+                      subtitle: Text(
+                        '$availableAchievements ready to claim',
+                        style: GameText.caption(palette),
+                      ),
+                      trailing: const PathIcon(PathGlyph.chevron),
+                      onTap: () => push(const PlayGamesView()),
+                    ),
                   if (model.developerMode) ...[
                     const SizedBox(height: 8),
                     TextButton.icon(
@@ -621,15 +554,6 @@ class _MainMenuViewState extends State<MainMenuView>
       ),
     );
   }
-}
-
-class _MenuSection extends StatelessWidget {
-  const _MenuSection(this.label, this.palette);
-  final String label;
-  final BoardPalette palette;
-  @override
-  Widget build(BuildContext context) =>
-      Text(label, style: GameText.heading(palette));
 }
 
 class _CampaignHeroCard extends StatelessWidget {
@@ -655,20 +579,24 @@ class _CampaignHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const inset = GameTokens.spaceMd;
+    const playRadius = 16.0;
     final showCompanion =
         equippedTip != PathTip.classic &&
         MediaQuery.textScalerOf(context).scale(16) <= 20;
     final contrast =
         MediaQuery.highContrastOf(context) || theme == PathwiseTheme.signal;
     final ink = contrast ? palette.ink : const Color(0xfffffaf0);
-    final scene = vistaAssetPath(biomeForChapter(chapter));
+    final scene = themeBackground(theme);
     return Material(
       color: contrast ? palette.surface : const Color(0xff132d29),
       elevation: contrast ? 0 : 1,
       shadowColor: Colors.black38,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(
+          GameTokens.outerRadius(playRadius, inset),
+        ),
         side: BorderSide(color: palette.cardEdge),
       ),
       clipBehavior: Clip.antiAlias,
@@ -688,15 +616,15 @@ class _CampaignHeroCard extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
                     colors: [
                       Color(0xf5102724),
                       Color(0xda18302c),
                       Color(0x2014302b),
                       Color(0x0014302b),
                     ],
-                    stops: [0, .52, .9, 1],
+                    stops: [0, .31, .66, 1],
                   ),
                 ),
               ),
@@ -705,7 +633,17 @@ class _CampaignHeroCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 22, 16, 20),
+                padding: EdgeInsets.fromLTRB(
+                  22,
+                  contrast
+                      ? 32
+                      : (MediaQuery.sizeOf(context).height * .25).clamp(
+                          92.0,
+                          218.0,
+                        ),
+                  16,
+                  20,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -725,7 +663,7 @@ class _CampaignHeroCard extends StatelessWidget {
                           Text(
                             chapterNameText,
                             style: GameText.display(palette)
-                                .copyWith(fontSize: 26, color: ink),
+                                .copyWith(fontSize: 32, color: ink),
                           ),
                         ],
                       ),
@@ -739,14 +677,17 @@ class _CampaignHeroCard extends StatelessWidget {
                         fit: BoxFit.contain,
                         excludeFromSemantics: true,
                       ),
-                    ] else if (!contrast)
-                      const SizedBox(width: 56),
+                    ],
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: GameButton(label: playLabel, onPressed: onPlay),
+                padding: const EdgeInsets.fromLTRB(inset, 0, inset, inset),
+                child: GameButton(
+                  cornerRadius: playRadius,
+                  label: playLabel,
+                  onPressed: onPlay,
+                ),
               ),
             ],
           ),
@@ -754,6 +695,66 @@ class _CampaignHeroCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ChapterGoal extends StatelessWidget {
+  final int chapter;
+  const _ChapterGoal({
+    required this.chapter,
+    required this.palette,
+    required this.cleared,
+    required this.onTap,
+  });
+
+  final BoardPalette palette;
+  final int cleared;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GameCard(
+    onTap: onTap,
+    semanticLabel:
+        'Chapter treasure. $cleared of $chapterSize puzzles solved. ${chapterRewardCoins(chapter)} coins and $chapterRewardHints hint. Open Journey',
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    child: Row(
+      children: [
+        const SemanticAssetImage(SemanticAsset.treasureClosed, size: 66),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Chapter treasure', style: GameText.heading(palette)),
+              const SizedBox(height: 3),
+              Text(
+                '${chapterRewardCoins(chapter)} coins · $chapterRewardHints hint',
+                style: GameText.caption(palette),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: cleared / chapterSize,
+                      color: palette.route,
+                      backgroundColor: palette.cardEdge,
+                      borderRadius: BorderRadius.circular(6),
+                      minHeight: 7,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '$cleared/$chapterSize',
+                    style: GameText.caption(palette),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PendingTreasureBanner extends StatelessWidget {
@@ -820,69 +821,6 @@ class _ShortcutRow extends StatelessWidget {
   );
 }
 
-class _ActivityTile extends StatelessWidget {
-  const _ActivityTile({
-    required this.palette,
-    required this.title,
-    required this.icon,
-    required this.onTap,
-    this.subtitle,
-    this.featured = false,
-  });
-
-  final BoardPalette palette;
-  final String title;
-  final String? subtitle;
-  final Widget icon;
-  final bool featured;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GameCard(
-    selected: featured,
-    onTap: onTap,
-    semanticLabel: subtitle == null ? title : '$title. $subtitle',
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-    child: Row(
-      children: [
-        icon,
-        const SizedBox(width: 6),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: palette.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: featured ? palette.route : palette.mutedInk,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 /// Compact icon-and-number counter in the header row.
 class _CounterChip extends StatelessWidget {
   const _CounterChip({
@@ -914,7 +852,7 @@ class _CounterChip extends StatelessWidget {
           widthFactor: 1,
           child: Container(
             height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               color: palette.surface,
               borderRadius: BorderRadius.circular(GameTokens.pillRadius),
@@ -946,263 +884,52 @@ class _CounterChip extends StatelessWidget {
   );
 }
 
-class _StreakRecoveryCard extends StatelessWidget {
-  const _StreakRecoveryCard({
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({
     required this.palette,
-    required this.count,
-    required this.onTap,
-  });
-
-  final BoardPalette palette;
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GameCard(
-    onTap: onTap,
-    selected: true,
-    color: Color.alphaBlend(
-      palette.accent.withValues(alpha: .22),
-      palette.card,
-    ),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    child: Row(
-      children: [
-        const SemanticAssetImage(SemanticAsset.streakRekindling, size: 48),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            'Restore your $count-day streak',
-            style: TextStyle(
-              color: palette.ink,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        PathIcon(PathGlyph.next, color: palette.ink, size: 26),
-      ],
-    ),
-  );
-}
-
-class _DailyCard extends StatelessWidget {
-  const _DailyCard({
-    required this.palette,
-    required this.done,
-    required this.status,
-    required this.time,
+    required this.art,
+    required this.title,
+    required this.detail,
     required this.action,
     required this.onTap,
   });
-
   final BoardPalette palette;
-  final int done;
-  final DailyStatus status;
-  final String? time;
-  final String action;
+  final SemanticAsset art;
+  final String title, detail, action;
   final VoidCallback onTap;
-
-  String get statusText => switch (status) {
-    DailyStatus.completed => 'Completed${time == null ? '' : ' in $time'}',
-    DailyStatus.inProgress =>
-      'In progress, $done of $dailyCheckpointCount solved',
-    DailyStatus.notStarted => 'Not started, $dailyCheckpointCount puzzles',
-  };
-
   @override
   Widget build(BuildContext context) => GameCard(
     onTap: onTap,
-    semanticLabel: 'Daily Challenge. $statusText. $action',
-    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final compact =
-            constraints.maxWidth < 268 ||
-            (constraints.maxWidth < 290 &&
-                MediaQuery.textScalerOf(context).scale(1) > 1.2);
-        final info = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    semanticLabel: '$title. $detail. $action',
+    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+    child: Column(
+      children: [
+        SemanticAssetImage(art, size: 60),
+        const SizedBox(height: 10),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: GameText.heading(palette).copyWith(fontSize: 17),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          detail,
+          textAlign: TextAlign.center,
+          style: GameText.caption(palette),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+            Flexible(
               child: Text(
-                'Daily Challenge',
-                maxLines: 1,
-                style: GameText.heading(palette),
+                action,
+                style: GameText.label(palette).copyWith(color: palette.route),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              statusText,
-              style: GameText.numeric(
-                GameText.caption(palette).copyWith(
-                  color: status == DailyStatus.completed
-                      ? palette.route
-                      : palette.mutedInk,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _OnRoutePips(done: done, palette: palette),
+            PathIcon(PathGlyph.chevron, size: 18, color: palette.route),
           ],
-        );
-        final pill = ActionPill(
-          label: action,
-          tone: done >= dailyCheckpointCount
-              ? ActionTone.selected
-              : ActionTone.primary,
-          onTap: onTap,
-        );
-        if (compact) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              info,
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerRight, child: pill),
-            ],
-          );
-        }
-        return Row(
-          children: [
-            const SemanticAssetImage(SemanticAsset.dailyChallenge, size: 36),
-            const SizedBox(width: 12),
-            Expanded(child: info),
-            const SizedBox(width: 8),
-            pill,
-          ],
-        );
-      },
-    ),
-  );
-}
-
-/// Three stage pips drawn on the daily card.
-class _OnRoutePips extends StatelessWidget {
-  const _OnRoutePips({required this.done, required this.palette});
-  final int done;
-  final BoardPalette palette;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: '$done of $dailyCheckpointCount puzzles solved today',
-    excludeSemantics: true,
-    container: true,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < dailyCheckpointCount; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          CheckpointIndicator(
-            number: i + 1,
-            size: 22,
-            state: i < done
-                ? CheckpointState.reached
-                : i == done
-                ? CheckpointState.current
-                : CheckpointState.upcoming,
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-class _TimeAttackCard extends StatelessWidget {
-  const _TimeAttackCard({
-    required this.palette,
-    required this.running,
-    required this.best,
-    required this.onTap,
-  });
-
-  final BoardPalette palette;
-  final bool running;
-  final int best;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GameCard(
-    selected: running,
-    onTap: onTap,
-    semanticLabel: running
-        ? 'Time Attack. Run in progress. Resume'
-        : 'Time Attack. ${best > 0 ? 'Best $best points' : 'Not played yet'}. Start',
-    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-    child: Row(
-      children: [
-        SemanticAssetImage(SemanticAsset.timeAttack, size: 36),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Time Attack', style: GameText.heading(palette)),
-              const SizedBox(height: 2),
-              Text(
-                running
-                    ? 'Run in progress'
-                    : best > 0
-                    ? 'Best $best points'
-                    : '1, 3 or 5 minutes',
-                style: TextStyle(
-                  color: running ? palette.route : palette.mutedInk,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
         ),
-        ActionPill(
-          label: running ? 'Resume' : 'Start',
-          tone: running ? ActionTone.primary : ActionTone.quiet,
-          onTap: onTap,
-        ),
-      ],
-    ),
-  );
-}
-
-/// Full-width illustrated Store destination.
-class _StoreCard extends StatelessWidget {
-  const _StoreCard({required this.palette, required this.onTap});
-  final BoardPalette palette;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GameCard(
-    key: const ValueKey('store-card'),
-    onTap: onTap,
-    semanticLabel: 'Store. Themes, path tips and more',
-    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-    child: Row(
-      children: [
-        SemanticAssetImage(SemanticAsset.store, size: 34),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Store', style: GameText.heading(palette)),
-              const SizedBox(height: 2),
-              Text(
-                'Themes, path tips & more',
-                style: TextStyle(
-                  color: palette.mutedInk,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PathIcon(PathGlyph.chevron, color: palette.mutedInk),
       ],
     ),
   );
@@ -1213,7 +940,7 @@ class _WheelCard extends StatefulWidget {
     required this.palette,
     required this.spinReady,
     required this.unavailable,
-    required this.waitSeconds,
+    required this.waitMs,
     required this.onTap,
     super.key,
   });
@@ -1221,7 +948,7 @@ class _WheelCard extends StatefulWidget {
   final BoardPalette palette;
   final bool spinReady;
   final bool unavailable;
-  final int waitSeconds;
+  final int waitMs;
   final VoidCallback onTap;
 
   @override
@@ -1240,20 +967,18 @@ class _WheelCardState extends State<_WheelCard> {
   @override
   void didUpdateWidget(covariant _WheelCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.waitSeconds != widget.waitSeconds ||
+    if (oldWidget.waitMs != widget.waitMs ||
         oldWidget.spinReady != widget.spinReady) {
       _syncTimer();
     }
   }
 
   void _syncTimer() {
-    if (!widget.spinReady && widget.waitSeconds > 0) {
-      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+    _timer?.cancel();
+    if (widget.waitMs > 0) {
+      _timer = Timer(Duration(milliseconds: widget.waitMs), () {
         if (mounted) setState(() {});
       });
-    } else {
-      _timer?.cancel();
-      _timer = null;
     }
   }
 
@@ -1266,64 +991,18 @@ class _WheelCardState extends State<_WheelCard> {
   @override
   Widget build(BuildContext context) {
     final wait = context.read<AppModel>().fortuneWait;
-    final ready = widget.spinReady || wait == 0;
-    final status = widget.unavailable
-        ? 'Unavailable'
-        : wait < 0
-        ? 'Free spin paused'
-        : ready
-        ? 'Free spin'
-        : fortuneCountdown(wait);
-    return Semantics(
-      button: true,
-      enabled: !widget.unavailable,
-      label: 'Fortune Wheel, $status',
-      excludeSemantics: true,
-      onTap: widget.unavailable ? null : widget.onTap,
-      child: GameCard(
-        selected: ready && !widget.unavailable,
-        onTap: widget.unavailable ? null : widget.onTap,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SemanticAssetImage(SemanticAsset.fortuneWheel, size: 30),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Fortune Wheel',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: widget.palette.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                  ),
-                  Text(
-                    status,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GameText.numeric(
-                      TextStyle(
-                        color: ready && !widget.unavailable
-                            ? widget.palette.route
-                            : widget.palette.mutedInk,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    final ready = wait == 0;
+
+    if (!ready || widget.unavailable) return const SizedBox.shrink();
+    return ListTile(
+      leading: const SemanticAssetImage(SemanticAsset.fortuneWheel, size: 34),
+      title: Text('Fortune Wheel', style: GameText.label(widget.palette)),
+      trailing: Text(
+        'Free spin',
+        style: GameText.label(widget.palette)
+            .copyWith(color: widget.palette.route),
       ),
+      onTap: widget.onTap,
     );
   }
 }
@@ -1337,6 +1016,7 @@ class _AttackSetup extends StatelessWidget {
     final vm = TimeAttackViewModel(model);
     final palette = BoardPalette.palettes[model.theme]!;
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(
         leading: pageBackButton(context),
         title: const Text('Time Attack'),

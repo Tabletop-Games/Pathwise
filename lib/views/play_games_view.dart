@@ -14,6 +14,7 @@ import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
+import 'game_navigation.dart';
 import 'leaderboards_view.dart';
 import 'store_view.dart';
 
@@ -219,6 +220,7 @@ class _PlayGamesViewState extends State<PlayGamesView> {
         sync.configuredCount > 0 &&
         sync.status == AchievementSyncStatus.unavailable;
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(tab: GameTab.progress),
       body: AtmosphericBackdrop(
         plain: true,
         child: SafeArea(

@@ -22,6 +22,7 @@ import '../model/game_state.dart';
 import '../model/progression.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
+import 'game_navigation.dart';
 import 'main_menu_view.dart';
 import 'puzzle_view.dart';
 
@@ -227,6 +228,7 @@ class _DeveloperViewState extends State<DeveloperView> {
     );
 
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(title: const Text('Developer dashboard')),
       body: AtmosphericBackdrop(
         child: SafeArea(
@@ -765,6 +767,7 @@ class _CertifiedSolutionViewState extends State<_CertifiedSolutionView> {
     final model = context.watch<AppModel>();
     final palette = BoardPalette.palettes[model.theme]!;
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(title: Text(widget.title)),
       body: AtmosphericBackdrop(
         child: SafeArea(
@@ -1122,6 +1125,7 @@ class _TestSoundsViewState extends State<_TestSoundsView> {
     ];
 
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(title: const Text('Test Sounds')),
       body: AtmosphericBackdrop(
         child: SafeArea(
@@ -1248,6 +1252,7 @@ class _TestHapticsView extends StatelessWidget {
     }
 
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(title: const Text('Test Haptics')),
       body: AtmosphericBackdrop(
         child: SafeArea(
@@ -1352,6 +1357,7 @@ class _NotificationDebugView extends StatelessWidget {
     final palette = context.palette;
     if (notifications == null) {
       return Scaffold(
+        bottomNavigationBar: const GameNavigation(),
         appBar: AppBar(title: const Text('Notification Diagnostics')),
         body: const Center(child: Text('NotificationService unavailable.')),
       );
@@ -1364,6 +1370,7 @@ class _NotificationDebugView extends StatelessWidget {
     ).format(context);
 
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(title: const Text('Notification Diagnostics')),
       body: AtmosphericBackdrop(
         child: SafeArea(

@@ -26,6 +26,92 @@ Finder _journeyLevel(int level) =>
     find.byKey(ValueKey('journey-level-$level')).hitTestable();
 
 void main() {
+  testWidgets(
+    'Theme and tip purchases finish from the full preview with one debit',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 870));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {'archivedCoins': 1000},
+      );
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+      );
+      Future<void> tap(Finder target) async {
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byKey(const ValueKey('nav-Store')));
+      for (final (id, price) in [
+        ('theme-card-forestMint', economy.themePrice(PathwiseTheme.forestMint)),
+        ('tip-card-star', PathTip.star.price),
+      ]) {
+        if (id.startsWith('tip')) await tap(find.text('Path tips'));
+        final card = find.byKey(ValueKey(id));
+        await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+        await tester.pumpAndSettle();
+        final before = model.coinBalance;
+        await tap(find.descendant(of: card, matching: find.byType(GameButton)));
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byType(LevelOneBoardPreview),
+          ),
+          findsOneWidget,
+        );
+        expect(model.coinBalance, before);
+        await tap(find.text('Buy & equip'));
+        expect(find.byType(Dialog), findsNothing);
+        expect(model.coinBalance, before - price);
+      }
+      expect(model.theme, PathwiseTheme.forestMint);
+      expect(model.equippedTip, PathTip.star);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await model.flush();
+    },
+  );
+
+  testWidgets('Store upgrades the chosen owned theme and tabs return to Home', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = AppModel(storage: MemoryStorage(), snapshot: {});
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
+    );
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(const ValueKey('nav-Store')));
+    expect(find.textContaining('Theme mastery'), findsNothing);
+    final owned = find.byKey(const ValueKey('theme-card-blackwater'));
+    await tester.tap(
+      find.descendant(of: owned, matching: find.text('Upgrade')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Blackwater'), findsOneWidget);
+    expect(model.theme, PathwiseTheme.field);
+    expect(model.coinBalance, 50);
+    await tap(find.byKey(const ValueKey('nav-Home')));
+    expect(find.byType(StoreView), findsNothing);
+    await tap(find.byKey(const ValueKey('nav-Journey')));
+    expect(find.byType(CampaignJourneyView), findsOneWidget);
+    await tap(find.byKey(const ValueKey('nav-Store')));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(CampaignJourneyView), findsNothing);
+    expect(find.byKey(const ValueKey('store-card')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('contextual coin shortfalls select the smallest covering pack', () {
     expect(recommendedCoinPack(25), 'pathwise_coins_500');
     expect(recommendedCoinPack(501), 'pathwise_coins_1250');
@@ -47,6 +133,17 @@ void main() {
     );
     final balance = model.coinBalance;
     expect(find.text('Collections'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Achievements'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Achievements'));
     await tester.pumpAndSettle();
     expect(find.byType(PlayGamesView), findsOneWidget);
@@ -77,7 +174,7 @@ void main() {
     );
     await tester.tap(find.text('50'));
     await tester.pumpAndSettle();
-    expect(find.text('Store'), findsOneWidget);
+    expect(find.text('Store'), findsNWidgets(2));
     expect(find.text('Transaction history'), findsNothing);
     expect(find.text('Purchases aren’t available right now.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -112,6 +209,16 @@ void main() {
     await launch(player);
     expect(player.fortuneWait, 0);
     expect(find.byType(FortuneView), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Free spin'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Free spin'), findsOneWidget);
     expect(player.coinBalance, 50);
     await tester.pumpWidget(const SizedBox());
@@ -139,7 +246,7 @@ void main() {
   });
 
   testWidgets(
-    'home orders play, Store, Wheel and shortcuts and reserves the mark for About',
+    'home pairs challenges below play, pins navigation and reserves the mark for About',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -154,7 +261,7 @@ void main() {
         ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Pathwise'), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
       expect(find.byType(BrandMark), findsNothing);
       expect(find.text('One route through every tile.'), findsNothing);
       final streakChip = find.byKey(const ValueKey('streak-chip'));
@@ -176,36 +283,49 @@ void main() {
       expect(find.byTooltip('Store'), findsNothing);
       expect(find.text('Themes'), findsNothing);
 
+      final surfaces = tester
+          .widgetList<Material>(
+            find.ancestor(
+              of: find.text('Play level 1'),
+              matching: find.byType(Material),
+            ),
+          )
+          .map((m) => m.shape)
+          .whereType<RoundedRectangleBorder>()
+          .toList();
+      double corner(RoundedRectangleBorder shape) =>
+          shape.borderRadius.resolve(TextDirection.ltr).bottomLeft.x;
+      expect(corner(surfaces[1]), corner(surfaces.first) + 16);
+
       Offset position(String label) => tester.getCenter(find.text(label));
-      final ordered = [
-        'Play level 1',
-        'Daily Challenge',
-        'Time Attack',
-        'Journey',
-        'Store',
-      ];
-      for (var i = 1; i < 4; i++) {
-        await tester.scrollUntilVisible(find.text(ordered[i]), 100);
-
-        expect(
-          position(ordered[i]).dy,
-          greaterThan(position(ordered[i - 1]).dy),
-        );
+      expect(
+        position('Daily Challenge').dy,
+        greaterThan(position('Play level 1').dy),
+      );
+      expect(
+        position('Time Attack').dy,
+        closeTo(position('Daily Challenge').dy, 2),
+      );
+      expect(
+        position('Time Attack').dx,
+        greaterThan(position('Daily Challenge').dx),
+      );
+      for (final label in ['Journey', 'Store', 'Progress']) {
+        expect(position(label).dy, closeTo(position('Home').dy, 2));
       }
-      for (var i = 4; i < ordered.length; i++) {
-        if (i >= 4) {
-          await tester.scrollUntilVisible(find.text(ordered[i]), 200);
-          await tester.pumpAndSettle();
-        }
-        expect(find.text(ordered[i]), findsOneWidget);
-      }
-      await tester.scrollUntilVisible(find.text('Boosts'), 230);
+      await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
-      expect(position('Research').dy, closeTo(position('Boosts').dy, 8));
-
-      expect(position('Research').dx, lessThan(position('Boosts').dx));
-
-      await tester.scrollUntilVisible(find.byTooltip('Settings'), -250);
+      for (final label in [
+        'Research',
+        'Boosts',
+        'Achievements',
+        'Fortune Wheel',
+      ]) {
+        expect(find.text(label).hitTestable(), findsOneWidget);
+      }
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byKey(const ValueKey('nav-Progress')), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
@@ -239,7 +359,8 @@ void main() {
     await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
     await tester.tap(_journeyLevel(1));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     final grid = find.byKey(const ValueKey('puzzle-grid'));
     final board = tester.getRect(grid);
     const size = 3;
@@ -264,6 +385,14 @@ void main() {
     await tester.tap(find.text('Hint · 3 left'));
     await tester.pumpAndSettle();
     expect(model.hintCell, 1);
+    expect(find.text('Move right'), findsOneWidget);
+    await tester.tap(find.byTooltip('Restart puzzle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restart puzzle?'), findsOneWidget);
+    await tester.tap(find.text('Keep playing'));
+    await tester.pumpAndSettle();
+    expect(model.hintCell, 1);
+    expect(model.hintsRemaining, 2);
     await tester.tapAt(center(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear'));
@@ -339,7 +468,16 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
       );
-      await tester.ensureVisible(find.text('Fortune Wheel'));
+      await tester.scrollUntilVisible(
+        find.text('Fortune Wheel'),
+        180,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fortune Wheel'));
       await tester.pump();
@@ -379,7 +517,8 @@ void main() {
       final balance = model.coinBalance;
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Fortune Wheel'));
+      expect(find.text('Free spin'), findsNothing);
+      await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fortune Wheel'));
       await tester.pump();
@@ -446,13 +585,18 @@ void main() {
         );
         expect(find.text('Supply crate ready'), findsNothing);
 
-        await tester.scrollUntilVisible(find.text('Research'), 170);
+        await tester.tap(find.text('Progress'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Research'));
         await tester.pumpAndSettle();
         expect(find.text('Research'), findsOneWidget);
         final upgrade = find.bySemanticsLabel(RegExp(r'^Upgrade .* coins$'));
         expect(upgrade, findsWidgets);
+        await Scrollable.ensureVisible(
+          tester.element(upgrade.first),
+          alignment: .5,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(upgrade.first);
         await tester.pumpAndSettle();
         expect(find.textContaining('Rank 1 / '), findsOneWidget);
@@ -469,7 +613,7 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(find.text('Boosts'), 170);
+        await tester.ensureVisible(find.text('Boosts'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Boosts'));
         await tester.pumpAndSettle();
@@ -525,10 +669,9 @@ void main() {
       );
     }
 
-    await tester.ensureVisible(find.text('Fortune Wheel'));
+    await tester.ensureVisible(find.text('Time Attack'));
     await tester.pumpAndSettle();
     check();
-    await tester.scrollUntilVisible(find.byTooltip('Statistics'), -200);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Statistics'));
     await tester.pumpAndSettle();
@@ -536,7 +679,7 @@ void main() {
     check();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Store'), 180);
+    expect(find.text('Store').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Store'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -564,6 +707,8 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
     );
+    await tester.ensureVisible(find.text('Play daily'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Play daily'));
     await tester.pumpAndSettle();
     for (var remaining = 3; remaining > 0; remaining--) {
@@ -604,6 +749,8 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
       );
+      await tester.ensureVisible(find.text('Resume'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Resume'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Hint · 0 left'));
@@ -615,7 +762,7 @@ void main() {
       final buy = tester.widget<GameButton>(
         find.byKey(const ValueKey('hint-buy')),
       );
-      expect(buy.price, 80);
+      expect(buy.price, 50);
       expect(buy.affordable, isFalse);
       expect(model.hintsRemaining, 0);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -643,7 +790,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     final store = find.byKey(const ValueKey('store-card'));
-    await tester.scrollUntilVisible(store.hitTestable(), 180);
+    expect(store.hitTestable(), findsOneWidget);
     await tester.tap(store.hitTestable());
     await tester.pumpAndSettle();
     final blackwater = find.byKey(const ValueKey('theme-card-blackwater'));
@@ -678,7 +825,7 @@ void main() {
       );
       await tester.tap(find.text('Journey'));
       await tester.pumpAndSettle();
-      expect(find.text('Journey'), findsOneWidget);
+      expect(find.text('Journey'), findsNWidgets(2));
       expect(find.byTooltip('Level grid'), findsNothing);
       expect(_journeyLevel(37), findsOneWidget);
       final semantics = tester.ensureSemantics();
@@ -810,7 +957,6 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
     );
-    await tester.scrollUntilVisible(find.text('Journey').hitTestable(), 140);
     await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
     expect(_journeyLevel(100000), findsOneWidget);
@@ -868,7 +1014,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
     expect(find.text('Chapter 1 treasure claimed!'), findsOneWidget);
-    expect(model.coinBalance, coins + chapterRewardCoins);
+    expect(model.coinBalance, coins + chapterRewardCoins(0));
     expect(model.hintsRemaining, hints + chapterRewardHints);
     await tester.tap(find.text('Done'));
     await tester.pump(const Duration(milliseconds: 400));
@@ -906,7 +1052,6 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
     );
-    await tester.scrollUntilVisible(find.text('Journey'), 200);
     await tester.tap(find.text('Journey'));
     await tester.pumpAndSettle();
     expect(find.text('2 chapter treasures ready'), findsOneWidget);
@@ -973,16 +1118,21 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
     );
-    await tester.scrollUntilVisible(find.text('Store'), 180);
+    expect(find.text('Store').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Store'));
     await tester.pumpAndSettle();
     final card = find.byKey(const ValueKey('theme-card-forestMint'));
-    await tester.ensureVisible(card);
+    await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+    await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(of: card, matching: find.byType(LevelOneBoardPreview)),
     );
     await tester.pumpAndSettle();
     expect(find.text('You own this theme.'), findsNothing);
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Upgrade')),
+      findsNothing,
+    );
     expect(find.textContaining('Costs '), findsNothing);
     expect(find.text('Share Theme Discovery'), findsNothing);
     expect(model.theme.label, 'Field');
@@ -992,6 +1142,8 @@ void main() {
     await tester.tap(
       find.descendant(of: card, matching: find.byType(GameButton)),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buy & equip'));
     await tester.pumpAndSettle();
     final shortfall =
         economy.themePrice(PathwiseTheme.forestMint) - model.coinBalance;
@@ -1176,8 +1328,4 @@ void main() {
   );
 }
 
-Finder _journeyButton() => find.byWidgetPredicate(
-  (w) =>
-      w is GameButton &&
-      (w.label == 'Journey' || w.label == 'Return to Journey'),
-);
+Finder _journeyButton() => find.byKey(const ValueKey('nav-Journey'));

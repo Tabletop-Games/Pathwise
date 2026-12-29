@@ -19,6 +19,7 @@ import '../ui/path_icon.dart';
 import '../viewmodels/statistics_viewmodel.dart';
 import 'cloud_save_section.dart';
 import 'components/brand_mark.dart';
+import 'game_navigation.dart';
 import 'level_one_demo.dart';
 import 'play_games_view.dart';
 import 'puzzle_view.dart';
@@ -70,6 +71,7 @@ class SettingsView extends StatelessWidget {
     final volumePercent = (model.soundVolume * 100).round();
 
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(
         leading: pageBackButton(context),
         toolbarHeight: 56,
@@ -275,6 +277,7 @@ class StatisticsView extends StatelessWidget {
     );
 
     return Scaffold(
+      bottomNavigationBar: const GameNavigation(),
       appBar: AppBar(
         leading: pageBackButton(context),
         toolbarHeight: 56,
@@ -428,76 +431,74 @@ class _ChapterSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     return GameCard(
       padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(GameTokens.cardRadius - 2),
-        child: Stack(
-          children: [
-            Positioned.fill(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage(
+                    themeBackground(
+                      context.select<AppModel, PathwiseTheme>(
+                        (model) => model.theme,
+                      ),
+                    ),
+                  ),
+                  fit: BoxFit.cover,
+                  alignment: Alignment.bottomCenter,
+                ),
+              ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: AssetImage(
-                      vistaAssetPath(biomeForChapter(summary.chapter)),
-                    ),
-                    fit: BoxFit.cover,
-                    alignment: Alignment.bottomCenter,
-                  ),
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        palette.surface,
-                        palette.surface.withValues(alpha: .92),
-                        palette.surface.withValues(alpha: .42),
-                      ],
-                      stops: const [0, .56, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      SemanticAssetImage(
-                        SemanticAsset.journeyCompass,
-                        size: 28,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Chapter ${summary.chapter + 1} · ${summary.chapterTitle}',
-                              style: GameText.heading(palette),
-                            ),
-                            Text(
-                              '${summary.chapterCompleted} of ${summary.chapterTotal} puzzles complete',
-                              style: GameText.numeric(GameText.body(palette)),
-                            ),
-                          ],
-                        ),
-                      ),
+                  gradient: LinearGradient(
+                    colors: [
+                      palette.surface,
+                      palette.surface.withValues(alpha: .92),
+                      palette.surface.withValues(alpha: .42),
                     ],
+                    stops: const [0, .56, 1],
                   ),
-                  const SizedBox(height: 10),
-                  GameBar(value: summary.chapterProgress, height: 7),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Next level · ${summary.currentLevel}',
-                    style: GameText.numeric(GameText.label(palette)),
-                  ),
-                ],
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    SemanticAssetImage(SemanticAsset.journeyCompass, size: 28),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Chapter ${summary.chapter + 1} · ${summary.chapterTitle}',
+                            style: GameText.heading(palette),
+                          ),
+                          Text(
+                            '${summary.chapterCompleted} of ${summary.chapterTotal} puzzles complete',
+                            style: GameText.numeric(GameText.body(palette)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                GameBar(value: summary.chapterProgress, height: 7),
+                const SizedBox(height: 6),
+                Text(
+                  'Next level · ${summary.currentLevel}',
+                  style: GameText.numeric(GameText.label(palette)),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -592,7 +593,12 @@ class _StarDistribution extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 decoration: BoxDecoration(
                   color: palette.quiet,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(
+                    GameTokens.innerRadius(
+                      GameTokens.cardRadius,
+                      GameTokens.spaceSm,
+                    ),
+                  ),
                 ),
                 child: Column(
                   children: [
