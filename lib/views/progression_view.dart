@@ -17,6 +17,7 @@ import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
 import 'components/economy_navigation.dart';
+import 'game_navigation.dart';
 import 'store_view.dart';
 
 enum _ProgressionTab {
@@ -78,7 +79,7 @@ String _researchBenefit(Research item) => switch (item) {
   Research.magnet => 'Bonus coins on first campaign clears',
   Research.golden => 'Bonus coins on hint-free first clears',
   Research.fortune => 'Bonus coins on first Daily clears',
-  Research.mastery => 'Bonus coins on every achievement',
+  Research.mastery => 'Bonus coins on automatic achievements',
   Research.momentum => 'Bonus coins on every fifth first campaign clear',
   Research.specialist => 'Bonus coins on every seventh Daily streak day',
   Research.hunter => 'Supply crates arrive sooner',
@@ -149,6 +150,7 @@ class _ProgressionViewState extends State<ProgressionView> {
       final open = Research.values.where(
         (item) =>
             model.progression.unlocked(item) &&
+            model.researchClearsLeft(item) == 0 &&
             model.progression.rank(item) < item.limit,
       );
       final affordable = open
@@ -222,6 +224,7 @@ class _ProgressionViewState extends State<ProgressionView> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayFor(palette),
       child: Scaffold(
+        bottomNavigationBar: const GameNavigation(tab: GameTab.progress),
         body: AtmosphericBackdrop(
           child: SafeArea(
             child: Align(
@@ -302,12 +305,23 @@ class _ProgressionViewState extends State<ProgressionView> {
     final progress = model.progression;
     var earnedRanks = 0;
     var totalRanks = 0;
+    var extraRanks = 0;
     Research? masteredItem;
     for (final item in Research.values) {
       final rank = progress.rank(item);
-      earnedRanks += rank;
-      totalRanks += item.limit;
+      final core = rank.clamp(0, item.coreLimit);
+      earnedRanks += core;
+      totalRanks += item.coreLimit;
+      extraRanks += rank - core;
       if (rank == item.limit) masteredItem = item;
+    }
+    final mastery = earnedRanks == totalRanks;
+    if (mastery) {
+      earnedRanks = extraRanks;
+      totalRanks = Research.values.fold(
+        0,
+        (sum, r) => sum + r.limit - r.coreLimit,
+      );
     }
     final shareItem = masteredItem;
     return Padding(
@@ -320,7 +334,8 @@ class _ProgressionViewState extends State<ProgressionView> {
           Expanded(
             child: Semantics(
               container: true,
-              label: '$earnedRanks of $totalRanks research ranks completed',
+              label:
+                  '$earnedRanks of $totalRanks ${mastery ? "mastery" : "core"} research ranks completed',
               excludeSemantics: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -333,7 +348,7 @@ class _ProgressionViewState extends State<ProgressionView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Research progress',
+                              mastery ? 'Mastery ranks' : 'Core research',
                               style: GameText.heading(p),
                             ),
                           ],
@@ -387,7 +402,11 @@ class _ProgressionViewState extends State<ProgressionView> {
     try {
       final bought = await model.research(item);
       if (mounted && bought) {
-        _feedback('${item.title} reached rank ${rank + 1}');
+        _feedback(
+          rank >= item.coreLimit
+              ? '${item.title} reached mastery ${rank + 1 - item.coreLimit}'
+              : '${item.title} reached rank ${rank + 1}',
+        );
       }
     } finally {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -401,7 +420,8 @@ class _ProgressionViewState extends State<ProgressionView> {
     final progress = model.progression;
     final rank = progress.rank(item);
     final mastered = rank >= item.limit;
-    final unlocked = progress.unlocked(item);
+    final left = mastered ? 0 : model.researchClearsLeft(item);
+    final unlocked = progress.unlocked(item) && left == 0;
     final prerequisite = item.prerequisite;
     final price = mastered ? 0 : item.price(rank);
     final Widget? trailing = mastered
@@ -464,6 +484,13 @@ class _ProgressionViewState extends State<ProgressionView> {
           const SizedBox(height: GameTokens.space2xs),
           if (!unlocked && prerequisite != null)
             _lockedLine(progress, prerequisite),
+          if (left > 0)
+            Text(
+              item == Research.fortune
+                  ? 'Next rank in $left more Daily ${left == 1 ? "clear" : "clears"}'
+                  : 'Next rank at level ${item.requiredClears(rank) + 1}',
+              style: GameText.caption(p),
+            ),
           _rankLine(item, rank),
         ],
       ),
@@ -524,19 +551,30 @@ class _ProgressionViewState extends State<ProgressionView> {
     final mastered = rank >= item.limit;
     final current = _formatEffect(item, item.effectAt(rank));
     final next = mastered ? null : _formatEffect(item, item.effectAt(rank + 1));
+    final extra = rank >= item.coreLimit && item.limit > item.coreLimit;
+    final progress = extra ? rank - item.coreLimit : rank;
+    final setProgress = mastered
+        ? Research.masterySet
+        : progress % Research.masterySet;
+    final goal = extra ? item.limit - item.coreLimit : item.coreLimit;
     final rankText = Text(
-      'Rank $rank / ${item.limit}',
+      extra ? 'Mastery $progress' : 'Rank $progress / $goal',
       style: GameText.numeric(GameText.caption(p)),
     );
     final bar = SegmentIndicator(
-      filled: rank,
-      total: item.limit,
+      filled: extra ? setProgress : progress,
+      total: extra ? Research.masterySet : goal,
       semanticLabel: 'Rank $rank of ${item.limit}',
     );
+    final note = extra && !mastered
+        ? setProgress == Research.masterySet - 1
+              ? 'Double increase on the next rank'
+              : 'Double increase at mastery ${progress - setProgress + Research.masterySet}'
+        : '';
     return Semantics(
       container: true,
       label:
-          'Rank $rank of ${item.limit}. Current: $current.'
+          '${extra ? "Mastery" : "Rank"} $progress of $goal. Current: $current. $note'
           '${next == null ? ' Maximum rank.' : ' Next: $next.'}',
       excludeSemantics: true,
       child: Column(
@@ -549,6 +587,7 @@ class _ProgressionViewState extends State<ProgressionView> {
               Expanded(child: bar),
             ],
           ),
+          if (note.isNotEmpty) Text(note, style: GameText.caption(p)),
           const SizedBox(height: GameTokens.space2xs),
           Wrap(
             spacing: GameTokens.spaceSm,

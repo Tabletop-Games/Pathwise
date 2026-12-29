@@ -16,6 +16,7 @@ import '../ui/art/game_assets.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
+import 'game_navigation.dart';
 import 'store_view.dart';
 
 class FortuneView extends StatefulWidget {
@@ -41,7 +42,7 @@ class _FortuneViewState extends State<FortuneView> {
     // The wheel draws its coin medallions in CustomPaint, so Image precaching
     // cannot warm them. Load the shared decoded texture before the first
     // settled frame; GameAssetCache notifies the painter when it is ready.
-    unawaited(GameAssetCache.instance.preloadAll());
+    unawaited(GameAssetCache.instance.preloadCoin());
     _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted) return;
       unawaited(_refreshVideos());
@@ -224,6 +225,7 @@ class _FortuneViewState extends State<FortuneView> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayFor(palette),
       child: Scaffold(
+        bottomNavigationBar: const GameNavigation(tab: GameTab.progress),
         appBar: AppBar(
           leading: pageBackButton(context),
           toolbarHeight: MediaQuery.textScalerOf(context).scale(23) > 26

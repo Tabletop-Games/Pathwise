@@ -1,7 +1,9 @@
 import '../model/app_model.dart';
 import '../model/economy.dart';
 import '../model/game_state.dart';
+import '../model/journey.dart';
 import '../model/play_streak.dart';
+import '../model/progression.dart';
 import '../ui/art/game_assets.dart';
 import 'home_viewmodel.dart';
 
@@ -51,14 +53,25 @@ class StreakViewModel {
   int get maxFreezes => economy.maxFreezes;
   bool get storageError => model.storageError;
 
-  /// Coins the next completed Daily pays as a streak reward.
-  int get nextReward => economy.dailyStreakReward(count + 1);
+  int get lifetimeBonus => economy.dailyExperience(model.qualifyingDailies);
+
+  /// Project the next clear without assuming a boost or a hint-free solve.
+  int get nextReward =>
+      lifetimeBonus +
+      economy.dailyStreakReward(count + 1) +
+      economy.dailyJourneyBonus(chapterFor(model.highestUnlocked)) +
+      model.progression.effect(Research.fortune) +
+      ((count + 1) % 7 == 0
+          ? model.progression.effect(Research.specialist)
+          : 0);
+
+  int get _interval => economy.streakInterval(count);
 
   /// Completed days still needed before the streak reward rises.
-  int get daysUntilRewardRise => 5 - count % 5;
+  int get daysUntilRewardRise => _interval - count % _interval;
 
   /// Progress toward the next reward rise, 0 to 1.
-  double get rewardRiseProgress => (count % 5) / 5;
+  double get rewardRiseProgress => (count % _interval) / _interval;
 
   bool get recovering => model.dailyRecoveryDate != null;
 

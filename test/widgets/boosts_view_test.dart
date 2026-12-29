@@ -96,7 +96,7 @@ void main() {
       storage: MemoryStorage(),
       connectivity: connectivity,
       snapshot: {
-        'archivedCoins': 28,
+        'archivedCoins': 19,
         'preferences': {'theme': 'amoledCarbon'},
         'ownedThemes': ['amoledCarbon'],
         'progression': {
@@ -140,13 +140,13 @@ void main() {
     final buy = _action(quickCharge, 'Buy');
     expect(
       tester.widget<Semantics>(buy).properties.label,
-      'Buy Quick Charge for 57 coins',
+      'Buy Quick Charge for 24 coins',
     );
     await _tapVisible(tester, buy);
-    expect(find.text('29 short'), findsOneWidget);
+    expect(find.text('5 short'), findsOneWidget);
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
-    expect(model.coinBalance, 28);
+    expect(model.coinBalance, 19);
     expect(_listing(Boost.doubleTen), findsOneWidget);
     expect(_action(_listing(Boost.doubleTen), 'Activate'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -188,7 +188,7 @@ void main() {
         findsOneWidget,
       );
       await _tapVisible(tester, _action(_listing(Boost.doubleTen), 'Buy'));
-      expect(model.coinBalance, 10);
+      expect(model.coinBalance, 45);
       await tester.scrollUntilVisible(quickCharge.hitTestable(), -140);
       expect(
         find.descendant(of: quickCharge, matching: find.text('2')),

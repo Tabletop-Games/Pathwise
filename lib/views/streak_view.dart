@@ -11,6 +11,7 @@ import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
 import '../viewmodels/streak_viewmodel.dart';
 import 'components/economy_navigation.dart';
+import 'game_navigation.dart';
 import 'main_menu_view.dart' show openPuzzle;
 import 'store_view.dart';
 
@@ -29,6 +30,7 @@ class StreakView extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayFor(palette),
       child: Scaffold(
+        bottomNavigationBar: const GameNavigation(),
         appBar: AppBar(
           leading: pageBackButton(context),
           toolbarHeight: 56,
@@ -117,18 +119,25 @@ class StreakView extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Next Daily Challenge pays ${vm.nextReward} ${vm.nextReward == 1 ? 'coin' : 'coins'}',
+                                  'Next Daily Challenge pays at least ${formatCoins(vm.nextReward)} coins',
                                   style: GameText.heading(palette),
                                 ),
                                 const SizedBox(height: GameTokens.space2xs),
                                 Text(
                                   vm.daysUntilRewardRise == 1
-                                      ? 'Reward rises by 5 coins after 1 more day'
-                                      : 'Reward rises by 5 coins after ${vm.daysUntilRewardRise} more days',
+                                      ? 'Streak bonus rises by 5 coins after 1 more day'
+                                      : 'Streak bonus rises by 5 coins after ${vm.daysUntilRewardRise} more days',
                                   style: GameText.caption(palette),
                                 ),
                                 const SizedBox(height: GameTokens.spaceXs),
                                 GameBar(value: vm.rewardRiseProgress),
+                                if (vm.lifetimeBonus > 0) ...[
+                                  const SizedBox(height: GameTokens.spaceXs),
+                                  Text(
+                                    'Includes ${formatCoins(vm.lifetimeBonus)} coins that stay even if your streak resets.',
+                                    style: GameText.caption(palette),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

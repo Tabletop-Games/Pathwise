@@ -74,23 +74,23 @@ void main() {
 
   test('crate odds, cooldown and rolling cap', () {
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 20).length,
+      List.generate(100, crateCoins).where((coins) => coins == 30).length,
       35,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 35).length,
+      List.generate(100, crateCoins).where((coins) => coins == 45).length,
       30,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 55).length,
+      List.generate(100, crateCoins).where((coins) => coins == 65).length,
       20,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 75).length,
+      List.generate(100, crateCoins).where((coins) => coins == 90).length,
       10,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 90).length,
+      List.generate(100, crateCoins).where((coins) => coins == 125).length,
       5,
     );
     final progress = Progression({});
@@ -98,7 +98,7 @@ void main() {
     progress.accrueCrateTime(45000);
     for (var i = 0; i < 8; i++) {
       final now = (boot: 1, milliseconds: 45000 + i * 150000);
-      expect(progress.considerCrate(now, () => 0)?.coins, 20);
+      expect(progress.considerCrate(now, () => 0)?.coins, 30);
       expect(progress.considerCrate(now, () => 0), isNull);
       progress.accrueCrateTime(150000);
     }
