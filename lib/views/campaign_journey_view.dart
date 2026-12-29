@@ -16,6 +16,7 @@ import '../ui/game_art.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
 import 'components/chapter_reward_dialog.dart';
+import 'game_navigation.dart';
 import 'main_menu_view.dart';
 
 part 'journey_landscape.dart';
@@ -337,6 +338,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
         systemNavigationBarContrastEnforced: false,
       ),
       child: Scaffold(
+        bottomNavigationBar: const GameNavigation(tab: GameTab.journey),
         backgroundColor: palette.canvas,
         body: Center(
           child: ConstrainedBox(
@@ -1023,8 +1025,8 @@ class _ChestStop extends StatelessWidget {
               size: 56,
             ),
             body: claimed
-                ? 'You already claimed $chapterRewardCoins coins and $chapterRewardHints hint from this chapter.'
-                : 'Complete all $chapterSize puzzles in Chapter ${chapter + 1} ($clears / $chapterSize) to unlock $chapterRewardCoins coins and $chapterRewardHints hint.',
+                ? 'You already claimed ${chapterRewardCoins(chapter)} coins and $chapterRewardHints hint from this chapter.'
+                : 'Complete all $chapterSize puzzles in Chapter ${chapter + 1} ($clears / $chapterSize) to unlock ${chapterRewardCoins(chapter)} coins and $chapterRewardHints hint.',
             actions: [
               ActionPill(
                 label: 'OK',
@@ -1115,7 +1117,7 @@ class _ChestStop extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '$chapterRewardCoins coins · $chapterRewardHints hint',
+                            '${chapterRewardCoins(chapter)} coins · $chapterRewardHints hint',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

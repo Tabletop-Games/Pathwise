@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     final stats = find.byType(StatGroupCard).first;
     expect(
-      find.descendant(of: stats, matching: find.text('+$baseCoins')),
+      find.descendant(of: stats, matching: find.text('$baseCoins')),
       findsOneWidget,
     );
     await tester.pump(const Duration(milliseconds: 875));
@@ -96,7 +96,7 @@ void main() {
     final totalCoins = baseCoins + bonusCoins;
     expect(rewardCallbackFinished.isCompleted, isTrue);
     expect(
-      find.descendant(of: stats, matching: find.text('+$baseCoins')),
+      find.descendant(of: stats, matching: find.text('$baseCoins')),
       findsOneWidget,
       reason: 'The result waits while the ad flow is still open',
     );
@@ -108,18 +108,15 @@ void main() {
     allowWatchVideoToFinish.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
-    final animatedCoinValue = find.descendant(
-      of: find.byType(StatGroupCard).first,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is Text &&
-            (widget.style?.fontSize ?? 0) > 13 &&
-            RegExp(r'^\+\d+$').hasMatch(widget.data ?? ''),
-      ),
-    );
+    final animatedCoinValue = find
+        .descendant(
+          of: find.byType(StatGroupCard).first,
+          matching: find.byType(Text),
+        )
+        .first;
     await tester.pump(const Duration(milliseconds: 400));
     final intermediate = int.parse(
-      tester.widget<Text>(animatedCoinValue).data!.substring(1),
+      tester.widget<Text>(animatedCoinValue).data!,
     );
     expect(intermediate, greaterThan(baseCoins));
     expect(intermediate, lessThan(totalCoins));
@@ -141,7 +138,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(StatGroupCard).first,
-        matching: find.text('+$totalCoins'),
+        matching: find.text('$totalCoins'),
       ),
       findsOneWidget,
     );

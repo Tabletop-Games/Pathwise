@@ -93,7 +93,7 @@ class _ChapterRewardDialogState extends State<_ChapterRewardDialog> {
           _RewardChip(
             palette: palette,
             art: SemanticAsset.coin,
-            label: '$chapterRewardCoins coins',
+            label: '${chapterRewardCoins(widget.chapter)} coins',
           ),
           _RewardChip(
             palette: palette,

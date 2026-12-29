@@ -401,26 +401,33 @@ class _JourneyWorldPainter extends CustomPainter {
       highestUnlocked,
       GameAssetCache.instance.revision,
     );
-    final margin = 3 * extent;
-    if (cache.picture == null ||
-        cache.signature != signature ||
-        (offset - cache.origin).abs() > margin) {
+    // Anchor recordings in world space so a reverse fling reuses the
+    // same terrain and spline commands. Only the visible window is drawn.
+    final stride = extent * _rowsPerScene;
+    final index = (offset / stride).floor();
+    final origin = index * stride;
+    if (cache.signature != signature) {
       cache.clear();
-      final recorder = ui.PictureRecorder();
-      final buffered = Size(size.width, size.height + margin * 2);
-      _record(
-        Canvas(recorder, Offset.zero & buffered),
-        buffered,
-        offset - margin,
-      );
-      cache.picture = recorder.endRecording();
-      cache.origin = offset;
       cache.signature = signature;
+    }
+    var picture = cache.windows[index];
+    if (picture == null) {
+      final recorder = ui.PictureRecorder();
+      final buffered = Size(size.width, size.height + stride);
+      _record(Canvas(recorder, Offset.zero & buffered), buffered, origin);
+      picture = recorder.endRecording();
+      cache.windows[index] = picture;
+      if (cache.windows.length > 3) {
+        final farthest = cache.windows.keys.reduce(
+          (a, b) => (a - index).abs() > (b - index).abs() ? a : b,
+        );
+        cache.windows.remove(farthest)?.dispose();
+      }
     }
     canvas.save();
     canvas.clipRect(Offset.zero & size, doAntiAlias: false);
-    canvas.translate(0, offset - cache.origin - margin);
-    canvas.drawPicture(cache.picture!);
+    canvas.translate(0, offset - origin - stride);
+    canvas.drawPicture(picture);
     canvas.restore();
   }
 
@@ -1153,16 +1160,15 @@ class _JourneyWorldPainter extends CustomPainter {
       highestUnlocked != oldDelegate.highestUnlocked;
 }
 
-/// One buffered display list per map. Scrolling inside the margin only
-/// translates recorded commands, including the sampled trail and bridges.
+/// Three scene windows per map, invalidated together on artwork changes.
 class _WorldCache {
-  ui.Picture? picture;
+  final windows = <int, ui.Picture>{};
   Object? signature;
-  double origin = 0;
-
   void clear() {
-    picture?.dispose();
-    picture = null;
+    for (final picture in windows.values) {
+      picture.dispose();
+    }
+    windows.clear();
   }
 }
 

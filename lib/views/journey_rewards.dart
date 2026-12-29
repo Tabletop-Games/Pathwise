@@ -375,7 +375,7 @@ class _BonusRail extends CustomPainter {
     const shine = Color(0xfffff5bf);
     final rail = RRect.fromRectAndRadius(
       Rect.fromLTRB(0, 27, w, 72),
-      const Radius.circular(23),
+      const Radius.circular(22.5),
     );
     c.drawRRect(rail.shift(const Offset(0, 3)), paint..color = bronze);
     c.drawRRect(
@@ -406,10 +406,10 @@ class _BonusRail extends CustomPainter {
       );
       final shape = RRect.fromRectAndCorners(
         rect,
-        topLeft: Radius.circular(i == 0 ? 20 : 5),
-        bottomLeft: Radius.circular(i == 0 ? 20 : 5),
-        topRight: Radius.circular(i == 4 ? 20 : 5),
-        bottomRight: Radius.circular(i == 4 ? 20 : 5),
+        topLeft: Radius.circular(i == 0 ? 22.5 - 4 : 5),
+        bottomLeft: Radius.circular(i == 0 ? 22.5 - 4 : 5),
+        topRight: Radius.circular(i == 4 ? 22.5 - 4 : 5),
+        bottomRight: Radius.circular(i == 4 ? 22.5 - 4 : 5),
       );
       if (jackpot || lit) {
         c.drawRRect(shape.inflate(1.3), paint..color = lit ? shine : bronze);

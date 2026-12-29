@@ -39,13 +39,10 @@ void main() {
             .map((d) => d.image?.image)
             .whereType<AssetImage>()
             .map((image) => image.assetName);
-        final plain =
-            highContrast ||
-            theme == PathwiseTheme.amoledCarbon ||
-            theme == PathwiseTheme.signal;
+        final plain = highContrast;
         expect(
           art,
-          plain ? isEmpty : equals([vistaAssetPath(biomeForTheme(theme))]),
+          plain ? isEmpty : equals([themeBackground(theme)]),
           reason: theme.name,
         );
       }
