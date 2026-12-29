@@ -23,6 +23,37 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'Play listing uses one documented launcher icon and a feature graphic',
+    () async {
+      const listing = {
+        'docs/media/pathwise-launcher-icon-512.png': (512, 512),
+        'docs/media/pathwise-feature-graphic.png': (1024, 500),
+      };
+      final icons = _files('docs/media')
+          .map((file) => file.path)
+          .where((path) => path.split('/').last.toLowerCase().contains('icon'));
+      expect(icons, [listing.keys.first]);
+      final guide = File('docs/design-system.md').readAsStringSync();
+      for (final entry in listing.entries) {
+        expect(guide, contains(entry.key));
+        final descriptor = await ui.ImmutableBuffer.fromUint8List(
+          File(entry.key).readAsBytesSync(),
+        );
+        try {
+          final image = await ui.ImageDescriptor.encoded(descriptor);
+          try {
+            expect((image.width, image.height), entry.value, reason: entry.key);
+          } finally {
+            image.dispose();
+          }
+        } finally {
+          descriptor.dispose();
+        }
+      }
+    },
+  );
+
+  test(
     'checkpoint medallions stay centered when the route changes state',
     () async {
       for (final asset in [

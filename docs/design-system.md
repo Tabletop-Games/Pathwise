@@ -21,7 +21,7 @@ The achievement collection sets the illustration standard. Apply warm upper-left
 | Tip tracking | `lib/logic/tip_tracker.dart` |
 | Journey scenery | `lib/views/journey_landscape.dart`, `lib/views/campaign_journey_view.dart` |
 | Bundled artwork | `assets/art/` (tips, resources, ui, biomes, journey) |
-| Google Play listing art (not bundled) | `docs/media/pathwise-feature-graphic.png`, `docs/media/pathwise-play-icon.png` |
+| Google Play listing art (not bundled) | `docs/media/pathwise-feature-graphic.png`, `docs/media/pathwise-launcher-icon-512.png` |
 | Sound effects | `assets/audio/`, `lib/logic/sound_service.dart` |
 | Haptics | `lib/logic/haptic_service.dart` |
 
