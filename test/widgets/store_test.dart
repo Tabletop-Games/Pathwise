@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/ad_service.dart';
 import 'package:pathwise/logic/billing_service.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/economy.dart';
-import 'package:pathwise/model/path_tips.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
@@ -15,8 +15,120 @@ import 'package:provider/provider.dart';
 
 import '../support/fixtures.dart';
 
+ProductDetails _price(String id, double price, [String currency = 'AED']) =>
+    ProductDetails(
+      id: id,
+      title: id,
+      description: id,
+      price: '$currency $price',
+      rawPrice: price,
+      currencyCode: currency,
+    );
+
+class _Billing extends BillingService {
+  _Billing() : super(persist: (_) async => true);
+  @override
+  bool get enabled => true;
+  String? requested;
+  @override
+  Future<void> buy(ProductDetails product) async {
+    requested = product.id;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('hint packs beat coin conversion and compare actual local prices', () {
+    for (final (i, id) in hintPackOrder.indexed) {
+      expect(
+        storeProducts[id]!.hints,
+        greaterThan(
+          storeProducts[coinPackOrder[i]]!.coins ~/ economy.hintPrice,
+        ),
+      );
+    }
+    final ids = hintPackOrder;
+    final offers = [
+      _price(ids[0], 3.79),
+      _price(ids[1], 7.69),
+      _price(ids[2], 14.99),
+    ];
+    expect(bestValuePack(ids, offers), ids[2]);
+    expect(bestValuePack(ids, offers.take(2).toList()), isNull);
+    offers[2] = _price(ids[2], 24);
+    expect(bestValuePack(ids, offers), ids[1]);
+    offers[1] = _price(ids[1], 9.6);
+    expect(bestValuePack(ids, offers), isNull);
+    offers[1] = _price(ids[1], 1, 'USD');
+    expect(bestValuePack(ids, offers), isNull);
+  });
+
+  testWidgets(
+    'coins and hints appear side by side and only the tapped pack is purchased',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final model = AppModel(storage: MemoryStorage(), snapshot: {});
+      final ads = AdService();
+      final billing = _Billing();
+      addTearDown(model.dispose);
+      addTearDown(ads.dispose);
+      addTearDown(billing.dispose);
+      billing.products.addAll([
+        for (final (i, id) in coinPackOrder.indexed)
+          _price(id, [3.79, 7.69, 14.99, 30.99, 57.99][i]),
+        for (final (i, id) in hintPackOrder.indexed)
+          _price(id, [3.79, 7.69, 14.99][i]),
+      ]);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: model),
+            ChangeNotifierProvider.value(value: ads),
+            ChangeNotifierProvider<BillingService>.value(value: billing),
+          ],
+          child: const MaterialApp(
+            home: StoreView(section: StoreSection.coins),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final coin = find.byKey(const ValueKey('pack-pathwise_coins_500'));
+      final hint = find.byKey(const ValueKey('pack-pathwise_hints_12'));
+      expect(tester.getTopLeft(coin).dy, tester.getTopLeft(hint).dy);
+      expect(tester.getTopLeft(coin).dx, lessThan(tester.getTopLeft(hint).dx));
+      expect(find.text('Best value'), findsNothing);
+      final winners = find.byWidgetPredicate(
+        (w) =>
+            w.key == const ValueKey('award-pathwise_coins_18000') ||
+            w.key == const ValueKey('award-pathwise_hints_80'),
+      );
+      expect(winners, findsNWidgets(2));
+      expect(
+        tester.getTopLeft(winners.first).dy,
+        tester.getTopLeft(winners.last).dy,
+      );
+      expect(
+        tester.getTopLeft(winners.last).dy,
+        lessThan(tester.getTopLeft(coin).dy),
+      );
+      final offer = find.descendant(
+        of: find.byKey(const ValueKey('pack-pathwise_hints_32')),
+        matching: find.text('AED 7.69'),
+      );
+      await tester.ensureVisible(offer);
+      await tester.pumpAndSettle();
+      expect(offer, findsOneWidget);
+      expect(find.text('Bronze'), findsNothing);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.textContaining('Buys '), findsNothing);
+      await tester.tap(offer);
+      expect(billing.requested, 'pathwise_hints_32');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   test('store exposes the approved five paid products and five coin packs', () {
     expect(coinPackOrder, [

@@ -4,6 +4,10 @@ The authoritative values are in `lib/model/economy.dart` (`EconomyRules`, tips, 
 
 All coins live in one local ledger (`Wallet`). Every credit and debit has a stable ID, so a reward or purchase applies once. See [cloud-saves.md](cloud-saves.md) for how the economy syncs.
 
+## Direct hint purchases
+
+The [Play catalogue](billing-product-handoff.md) offers 12, 32 and 80 hints alongside coin packs worth 10, 25 and 60 hints at 50 coins each. These grant hints directly without crediting coins or counting toward coin earnings. Each verified receipt is recorded once in hintEvents.
+
 ## Earning
 
 Chapter numbers in the UI start at 1. Let C be the displayed chapter minus one and J be the integer part of the square root of (C / 9). Campaign clears and treasure use the chapter played. Daily and Time Attack use the highest unlocked campaign chapter. The curve continues across every 10,000-level pack. No purchase or research rank is required to progress.
@@ -32,7 +36,7 @@ Chapter numbers in the UI start at 1. Let C be the displayed chapter minus one a
 | Daily streak | Each five completed days through day 30 raises the next reward by 5 coins. After that, every 30 completed days adds 5. Freeze days do not increase the count. Missed challenges completed during recovery pay no coins; only today’s challenge pays its reward once the streak is restored |
 | Daily experience | Add 5 × floor(sqrt(prior qualifying Dailies / 10)) coins. Increases land at 10, 40, 90, 160 and subsequent square milestones. Uses the Daily achievement counter, including its date and 20-hour elapsed-time protections. A streak break leaves this bonus intact. |
 | Achievements | 14 automatic achievements pay 20–750 coins each. Each local achievement offers a separate one-time claim. Rewards start at 10 coins per achievement type and rise by 20, then 30, then 40 and so on for later milestones in the same family. Tip collection counts owned tips other than the starter tip, including discoveries and purchases. |
-| Coin packs | Real-money purchases through Google Play ([monetization.md](monetization.md)) |
+| Coin and hint packs | Real-money purchases through Google Play ([monetization.md](monetization.md)) |
 
 The boost multiplier applies to the 10-coin Daily base and the base and star part of a campaign clear. Streak tier coins are added separately. Research bonuses are added after and are not multiplied. Campaign replays pay only for newly improved stars, one coin per additional star times the active boost.
 

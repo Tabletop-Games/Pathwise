@@ -57,11 +57,11 @@ class BillingService extends ChangeNotifier {
   /// Every purchase needs an internet connection.
   final bool Function()? canPurchase;
 
-  /// Real-money coin packs need a recoverable account and a successful cloud
+  /// Real-money consumables need a recoverable account and a successful cloud
   /// save. Returns false to block the purchase before the store opens.
   final Future<bool> Function()? readyForConsumable;
 
-  /// Called after the grant is saved and before a coin pack is consumed. It
+  /// Called after the grant is saved and before a coin or hint pack is consumed. It
   /// attempts a cloud sync. Failure must not block consumption, because the
   /// grant is already durable on the device and the sync retries later.
   final Future<void> Function()? beforeConsume;
@@ -175,14 +175,14 @@ class BillingService extends ChangeNotifier {
         if (!ready) {
           _buying = false;
           _report(
-            'Sign in to Google Play Games and sync your progress before buying coins. Your purchases are then protected.',
+            'Sign in to Google Play Games and sync your progress before buying coins or hints. Your purchases are then protected.',
           );
           return;
         }
       } catch (_) {
         _buying = false;
         _report(
-          'Sign in to Google Play Games and sync your progress before buying coins. Your purchases are then protected.',
+          'Sign in to Google Play Games and sync your progress before buying coins or hints. Your purchases are then protected.',
         );
         return;
       }

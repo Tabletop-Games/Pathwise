@@ -18,11 +18,12 @@ Rewards are verified on the device, which is weaker than server-side verificatio
 
 ## Purchases
 
-The Store sells coin packs (consumable) and five permanent, non-consumable products through Google Play Billing:
+The Store sells coin and hint packs (consumable) and five permanent, non-consumable products through Google Play Billing:
 
 | Product | Effect |
 | --- | --- |
 | Coin packs | Coins, five sizes, localized Play prices |
+| Hint packs | 12, 32 or 80 hints at localized Play prices |
 | Remove Ads | Removes banner and exit ads; optional rewarded videos remain |
 | Themes Forever | Unlocks every current and future theme |
 | Path Tips Forever | Unlocks every current and future path tip |
@@ -35,7 +36,7 @@ Cosmetics bought with coins are never removed when a bundle is refunded. An equi
 
 The five permanent product IDs are `pathwise_premium_all_access`, `pathwise_complete_cosmetics`, `pathwise_remove_ads`, `pathwise_themes_forever` and `pathwise_path_tips_forever`. The app and Play Console must use these exact IDs. The old `pathwise_premium` product had materially different benefits and is retired from the current catalogue; see [billing-product-handoff.md](billing-product-handoff.md) for setup.
 
-The app verifies the Play-signed purchase on the device against the configured licensing public key, checks package, product and token, saves the grant (keyed by a hash of the purchase token) and only then consumes or acknowledges it. Pending and cancelled purchases never grant. On start the app asks Google Play which permanent products the account owns and sets entitlements to match, so refunds and reinstalls are reconciled. Consumed coin packs cannot be rebuilt from Billing after save loss. If billing is unavailable the Coins and Premium tabs show one shared message and no price button, never an invented price.
+The app verifies the Play-signed purchase on the device against the configured licensing public key, checks package, product and token, saves the grant (keyed by a hash of the purchase token) and only then consumes or acknowledges it. Pending and cancelled purchases never grant. On start the app asks Google Play which permanent products the account owns and sets entitlements to match, so refunds and reinstalls are reconciled. Consumed coin and hint packs cannot be rebuilt from Billing after save loss. If billing is unavailable the Coins and Premium tabs show one shared message and no price button, never an invented price.
 
 Product IDs are in `lib/model/product_catalog.dart`.
 

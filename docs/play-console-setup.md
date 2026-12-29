@@ -16,7 +16,7 @@ Play Console → Users and permissions → invite the developer's Google account
 | Area | Permission | Needed for |
 | --- | --- | --- |
 | Play Games Services | Manage the game's configuration and testers (the role that includes Play Games Services management) | Saved Games, sign-in, testers |
-| Monetize with Play | View and manage products, and manage license testers | Coin packs, permanent products, purchase testing |
+| Monetize with Play | View and manage products, and manage license testers | Coin and hint packs, permanent products, purchase testing |
 | Release | Create and roll out releases to internal testing | Installing test builds |
 | App information and store listing | Only if the developer edits the listing | Optional |
 
@@ -69,8 +69,8 @@ The OAuth client that Play Games sign-in uses is created automatically for the P
 
 ## 5. Billing (Play Console owner, Manual)
 
-1. Play Console → Monetize with Play → Products → In-app products. Configure the five permanent products and five coin packs in the [billing product handoff](billing-product-handoff.md).
-2. The five coin packs are consumable. The five permanent products are one-time, non-consumable products. Use `pathwise_premium_all_access` for Premium and keep retired development products out of the active lineup.
+1. Play Console → Monetize with Play → Products → In-app products. Configure the five permanent products, five coin packs and three hint packs in the [billing product handoff](billing-product-handoff.md).
+2. The five coin packs and three hint packs are consumable. The five permanent products are one-time, non-consumable products. Use `pathwise_premium_all_access` for Premium and keep retired development products out of the active lineup.
 3. Activate each product and set prices. The app shows the price returned by Play. Do not put prices in the code.
 4. Monetization setup → copy the **licensing public key** into `PATHWISE_PLAY_BILLING_PUBLIC_KEY`. The app uses it to verify purchase signatures on the device.
 5. License testers: Settings → License testing → add the tester accounts. Select a Google test payment method and confirm the purchase dialog identifies the transaction as a test. Regular internal testers can incur real charges.
@@ -125,7 +125,7 @@ Automated tests cover the logic (`flutter test`). These steps need the real cons
 - [ ] Install on a second device with the same tester account. Sign in and confirm progress appears, or the conflict dialog appears if both devices changed coins.
 - [ ] Sign out, sign in with a second tester account. Confirm the device progress is not replaced without a choice.
 - [ ] Airplane mode: the connection overlay appears; the route is kept; Retry resumes play.
-- [ ] Buy a coin pack with a license tester: the purchase is blocked until sync succeeds, then credited once.
+- [ ] Buy a coin or hint pack with a license tester: the purchase is blocked until sync succeeds, then credited once.
 - [ ] Reinstall the app and sign in: progress and purchases return.
 - [ ] Refund a test purchase: the permanent entitlement is removed on the next start.
 
@@ -134,7 +134,7 @@ Record any failure with the Play Console page and the device model; do not paste
 ## 10. Remaining manual steps (not automatable in this repository)
 
 - Create and configure the Play Games Services project, enable Saved Games, and add testers (section 3).
-- Create the five permanent products and five coin packs and obtain the licensing public key (section 5).
+- Create the five permanent products, five coin packs and three hint packs and obtain the licensing public key (section 5).
 - Create the internal testing release and tester lists (section 6).
 - Confirm the AdMob settings (section 7).
 - Run the verification checklist on real devices (section 9).

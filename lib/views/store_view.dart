@@ -34,6 +34,37 @@ const coinPackOrder = <String>[
   'pathwise_coins_18000',
 ];
 
+final hintPackOrder = List<String>.unmodifiable([
+  for (final entry in storeProducts.entries)
+    if (entry.value.hints > 0) entry.key,
+]);
+
+/// Compare Play's current prices within one resource and currency.
+/// Suppress the badge if an offer is missing or the best rate is tied.
+String? bestValuePack(List<String> ids, List<ProductDetails> products) {
+  String? currency, winner;
+  var best = double.infinity;
+  for (final id in ids) {
+    final offers = products.where((p) => p.id == id);
+    if (offers.length != 1) return null;
+    final offer = offers.single;
+    currency ??= offer.currencyCode;
+    if (offer.currencyCode != currency ||
+        !offer.rawPrice.isFinite ||
+        offer.rawPrice <= 0)
+      return null;
+    final item = storeProducts[id]!;
+    final cost = offer.rawPrice / (item.coins + item.hints);
+    if ((cost - best).abs() < 1e-9) {
+      winner = null;
+    } else if (cost < best) {
+      best = cost;
+      winner = id;
+    }
+  }
+  return winner;
+}
+
 class StoreView extends StatefulWidget {
   const StoreView({super.key, this.section, this.coinShortfall = 0});
   final StoreSection? section;
@@ -44,6 +75,7 @@ class StoreView extends StatefulWidget {
 
 class _StoreViewState extends State<StoreView> {
   late int _category;
+
   bool _busy = false;
   bool _watching = false;
   bool _preparingVideo = false;
@@ -366,8 +398,6 @@ class _StoreViewState extends State<StoreView> {
           ),
         _freeCoinsCard(model, ads, palette),
         const SizedBox(height: GameTokens.spaceMd),
-        const _SectionLabel('Coin packs'),
-        const SizedBox(height: GameTokens.spaceXs),
         _BillingStatus(billing: billing),
         _packGrid(model, billing, recommended),
         _BillingStatus(billing: billing, messageOnly: true),
@@ -561,57 +591,75 @@ class _StoreViewState extends State<StoreView> {
     }
   }
 
-  /// Every coin pack uses the same two-column card. An odd final pack is
-  /// centered in the last row instead of being stretched into a banner.
   Widget _packGrid(
     AppModel model,
     BillingService billing,
     String? recommended,
   ) {
-    Widget tile(int index) {
-      final id = coinPackOrder[index];
+    final bestCoins = bestValuePack(coinPackOrder, billing.products);
+    final bestHints = bestValuePack(hintPackOrder, billing.products);
+    ProductDetails? price(String id) =>
+        billing.products.where((p) => p.id == id).firstOrNull;
+    Widget tile(String id) {
       final entry = storeProducts[id]!;
+      final hints = entry.hints > 0;
+      final details = price(id);
       return _PackTile(
         key: ValueKey('pack-$id'),
         tier: entry.label.split(' · ').first,
-        coins: entry.coins,
-        asset: semanticAssetForCoinPack(id),
-        product: billing.products.where((p) => p.id == id).firstOrNull,
-        highlight: id == recommended,
-        enabled: billing.enabled && !billing.buying && !model.storageError,
-        onBuy: (product) => billing.buy(product),
+        quantity: hints ? entry.hints : entry.coins,
+        hints: hints,
+        badge: id == recommended
+            ? 'Best fit'
+            : id == bestCoins || id == bestHints
+            ? 'Best value'
+            : null,
+        asset: switch (id) {
+          'pathwise_hints_12' => SemanticAsset.hintPocket,
+          'pathwise_hints_32' => SemanticAsset.hintSack,
+          'pathwise_hints_80' => SemanticAsset.hintChest,
+          _ => semanticAssetForCoinPack(id),
+        },
+        product: details,
+        enabled:
+            billing.enabled &&
+            !billing.buying &&
+            !billing.isPending(id) &&
+            !model.storageError,
+        onBuy: billing.buy,
       );
     }
 
-    final count = coinPackOrder.length;
+    List<String> featuredFirst(List<String> packs, String? winner) => [
+      if (winner != null) winner,
+      for (final id in packs)
+        if (id != winner) id,
+    ];
+    final coins = featuredFirst(coinPackOrder, bestCoins);
+    final hints = featuredFirst(hintPackOrder, bestHints);
+    final ids = [
+      for (final (index, id) in coins.indexed) ...[
+        id,
+        if (index < hints.length) hints[index],
+      ],
+    ];
     return Column(
       children: [
-        for (var i = 0; i < count; i += 2) ...[
+        for (var i = 0; i < ids.length; i += 2) ...[
           if (i > 0) const SizedBox(height: GameTokens.spaceXs),
-          if (i + 1 < count)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: tile(i)),
-                  const SizedBox(width: GameTokens.spaceXs),
-                  Expanded(child: tile(i + 1)),
-                ],
-              ),
-            )
-          else
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tile(ids[i])),
+                const SizedBox(width: GameTokens.spaceXs),
+                if (i + 1 < ids.length)
+                  Expanded(child: tile(ids[i + 1]))
+                else
                   const Spacer(),
-                  const SizedBox(width: GameTokens.space2xs),
-                  Expanded(flex: 2, child: tile(i)),
-                  const SizedBox(width: GameTokens.space2xs),
-                  const Spacer(),
-                ],
-              ),
+              ],
             ),
+          ),
         ],
       ],
     );
@@ -1103,26 +1151,29 @@ Widget _accentHighlightCard({
 String _coinsText(int amount) =>
     '${formatCoins(amount)} ${amount == 1 ? 'coin' : 'coins'}';
 
-/// One coin pack. The whole tile buys. The price strip is fused to the bottom
+/// One resource pack. The whole tile buys. The price strip is fused to the bottom
 /// edge. A pack without a Google Play price shows a muted lock glyph; the
 /// shared `_BillingStatus` explains why.
 class _PackTile extends StatelessWidget {
   const _PackTile({
     required this.tier,
-    required this.coins,
+    required this.quantity,
+    required this.hints,
     required this.asset,
     required this.product,
     required this.enabled,
     required this.onBuy,
-    this.highlight = false,
+    this.badge,
     super.key,
   });
 
   final String tier;
-  final int coins;
+  final int quantity;
+  final bool hints;
+  final String? badge;
   final SemanticAsset asset;
   final ProductDetails? product;
-  final bool highlight, enabled;
+  final bool enabled;
   final void Function(ProductDetails) onBuy;
 
   @override
@@ -1130,31 +1181,48 @@ class _PackTile extends StatelessWidget {
     final p = context.palette;
     final details = product;
     final buyable = details != null && enabled;
-    final art = SemanticAssetImage(asset, size: 48);
+    final highlight = badge != null;
+    final featured = badge == 'Best value';
+    const gold = Color(0xffffd269);
+    final jewel = hints ? const Color(0xff392065) : const Color(0xff073d37);
+    final units = hints ? 'hints' : 'coins';
+    final description = '${formatCoins(quantity)} $units';
+    final art = SemanticAssetImage(asset, size: featured ? 76 : 58);
     final amount = FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
-        formatCoins(coins),
-        style: GameText.numeric(GameText.title(p).copyWith(fontSize: 26)),
+        description,
+        style: GameText.numeric(
+          GameText.title(p)
+              .copyWith(fontSize: 21, color: featured ? Colors.white : p.ink),
+        ),
       ),
     );
-    final unit = Text('coins', style: GameText.caption(p));
+
     final Widget priceLabel = details == null
         ? Semantics(
             label: 'Price unavailable',
             excludeSemantics: true,
             child: PathIcon(PathGlyph.lock, size: 18, color: p.mutedInk),
           )
-        : Text(
-            details.price,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GameText.numeric(
-              TextStyle(
-                color: buyable ? p.onRoute : p.mutedInk,
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                height: 1.1,
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              details.price,
+              maxLines: 1,
+              style: GameText.numeric(
+                TextStyle(
+                  color: buyable
+                      ? (featured
+                            ? const Color(0xff352006)
+                            : highlight
+                            ? p.onRoute
+                            : p.route)
+                      : p.mutedInk,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  height: 1.1,
+                ),
               ),
             ),
           );
@@ -1166,8 +1234,10 @@ class _PackTile extends StatelessWidget {
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: buyable ? p.route : p.quiet,
-        border: buyable ? null : Border(top: BorderSide(color: p.cardEdge)),
+        color: buyable && highlight ? (featured ? gold : p.route) : p.quiet,
+        border: buyable && highlight
+            ? null
+            : Border(top: BorderSide(color: p.cardEdge)),
       ),
       child: priceLabel,
     );
@@ -1177,21 +1247,15 @@ class _PackTile extends StatelessWidget {
         Expanded(
           child: ExcludeSemantics(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                GameTokens.spaceXs,
-                GameTokens.spaceSm,
-                GameTokens.spaceXs,
-                GameTokens.spaceXs,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   art,
-                  const SizedBox(height: 4),
-                  Text(tier, style: GameText.caption(p)),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 5),
                   amount,
-                  unit,
+                  if (badge == 'Best fit')
+                    Text(badge!, style: GameText.caption(p)),
                 ],
               ),
             ),
@@ -1208,7 +1272,11 @@ class _PackTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(GameTokens.cardRadius),
         side: BorderSide(
-          color: highlight ? p.route : p.cardEdge,
+          color: featured
+              ? gold
+              : highlight
+              ? p.route
+              : p.cardEdge,
           width: highlight ? 2 : 1,
         ),
       ),
@@ -1225,17 +1293,29 @@ class _PackTile extends StatelessWidget {
             gradient: RadialGradient(
               center: const Alignment(0, -.45),
               radius: .85,
-              colors: [Color.lerp(p.card, p.accent, .15)!, p.card],
+              colors: featured
+                  ? [
+                      hints ? const Color(0xff955ac7) : const Color(0xff198975),
+                      jewel,
+                      jewel,
+                    ]
+                  : [Color.lerp(p.card, p.accent, .15)!, p.card],
             ),
           ),
-          child: body,
+          child: featured
+              ? CustomPaint(
+                  key: ValueKey('award-' + details!.id),
+                  painter: const _PackBurst(),
+                  child: body,
+                )
+              : body,
         ),
       ),
     );
     if (details == null) {
       return Semantics(
         container: true,
-        label: '$tier, ${_coinsText(coins)}',
+        label: '$tier, $description',
         child: tile,
       );
     }
@@ -1243,8 +1323,8 @@ class _PackTile extends StatelessWidget {
       button: true,
       enabled: buyable,
       label:
-          'Buy ${_coinsText(coins)} for ${details.price}'
-          '${highlight ? ', best fit' : ''}',
+          'Buy $description for ${details.price}'
+          '${badge == null ? '' : ', $badge'}',
       excludeSemantics: true,
       onTap: buyable ? () => onBuy(details) : null,
       child: tile,
@@ -1631,4 +1711,49 @@ String? recommendedCoinPack(int shortfall) {
           .toList()
         ..sort((a, b) => a.value.coins.compareTo(b.value.coins));
   return packs.isEmpty ? null : packs.first.key;
+}
+
+class _PackBurst extends CustomPainter {
+  const _PackBurst();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(size.width / 2, 48);
+    final light = Paint()
+      ..shader = const RadialGradient(
+        colors: [Color(0x77ffdf78), Color(0x00fff8bb)],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: 78));
+    final beam = Path()
+      ..lineTo(-7, -78)
+      ..lineTo(7, -78)
+      ..close();
+    for (var i = 0; i < 18; i++) {
+      canvas.drawPath(beam, light);
+      canvas.rotate(0.34906585);
+    }
+    canvas.restore();
+    for (final (x, y, r) in [
+      (-.33, 37.0, 6.0),
+      (.31, 55.0, 5.0),
+      (.25, 21.0, 3.0),
+      (-.26, 67.0, 3.0),
+    ]) {
+      canvas.save();
+      canvas.translate(size.width * (.5 + x), y);
+      final spark = Path()..moveTo(0, -r * 1.4);
+
+      canvas.drawPath(
+        spark
+          ..quadraticBezierTo(0, 0, r, 0)
+          ..quadraticBezierTo(0, 0, 0, r * 1.4)
+          ..quadraticBezierTo(0, 0, -r, 0)
+          ..quadraticBezierTo(0, 0, 0, -r * 1.4),
+        Paint()..color = const Color(0xffffea94),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PackBurst oldDelegate) => false;
 }

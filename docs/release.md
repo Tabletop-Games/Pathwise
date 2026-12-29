@@ -50,7 +50,7 @@ CI cannot cover these; do them on a device or emulator before a Play release:
 - the minified release build starts from the native launch screen into the saved-theme home screen;
 - play offline (airplane mode): the bundled campaign levels, Daily, Time Attack and coin purchases work, and one offline notice appears;
 - campaign packs: on a fresh install play to within 2,000 levels of the end of the installed range with a connection and check that the next pack arrives in the background; with airplane mode on, reach a level whose pack is missing and check the message and the Download levels button; turn the connection on and check the level opens by itself; remove the connection mid-download and check it resumes;
-- a coin pack purchase with a licence tester: credited once, restored after reinstall for permanent products;
+- a coin or hint pack purchase with a licence tester: credited once, restored after reinstall for permanent products;
 - cloud save on two devices with one tester account, including the conflict dialog ([cloud-saves.md](cloud-saves.md));
 - gesture tracking and large-font layouts on hardware;
 - rewarded ads with AdMob test units, then live units only after review;
