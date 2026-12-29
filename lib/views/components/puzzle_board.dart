@@ -16,10 +16,21 @@ import '../../ui/art/game_assets.dart';
 import '../../ui/game_components.dart';
 import '../../ui/game_ui.dart';
 import '../../ui/path_icon.dart';
+import '../../ui/theme_scene.dart';
 import 'tip_art.dart';
 
 part 'board_feedback.dart';
 part 'board_pieces.dart';
+
+const tileCorner = .17;
+const tileExtent = .94;
+
+/// The tile face is inset from the cell boundary on both axes.
+double boardFrameRadius(double cellSize, double padding) =>
+    GameTokens.outerRadius(
+      tileCorner * cellSize,
+      padding + (1 - tileExtent) * cellSize / 2,
+    );
 
 class LevelOneBoardPreview extends StatelessWidget {
   const LevelOneBoardPreview({
@@ -57,6 +68,7 @@ class LevelOneBoardPreview extends StatelessWidget {
       aspectRatio: 1,
       child: CustomPaint(
         painter: _BoardPainter(
+          inlay: ThemeScene.inlayOf(context),
           puzzle: _board.puzzle,
           palette: palette,
           tipStyle: tip,
@@ -667,6 +679,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
                   key: const ValueKey('board-layer'),
                   child: CustomPaint(
                     painter: _BoardPainter(
+                      inlay: ThemeScene.inlayOf(context),
                       puzzle: widget.puzzle,
                       palette: widget.palette,
                       tipStyle: widget.tipStyle,
@@ -828,6 +841,7 @@ void _paintTile(
   Offset center,
   BoardPalette palette,
   List<_Mark> marks, {
+  Color? inlay,
   bool visited = false,
   bool checkpoint = false,
   double opening = 1,
@@ -860,8 +874,8 @@ void _paintTile(
     highContrast ? .06 : (palette.dark ? .14 : .065),
   )!;
   final tile = RRect.fromRectAndRadius(
-    Rect.fromCenter(center: center, width: .94, height: .94),
-    const Radius.circular(.17),
+    Rect.fromCenter(center: center, width: tileExtent, height: tileExtent),
+    const Radius.circular(tileCorner),
   );
   final painted = !highContrast && _slab(canvas, center, base, palette);
   canvas.save();
@@ -901,6 +915,43 @@ void _paintTile(
         ..style = PaintingStyle.stroke
         ..strokeWidth = .025,
     );
+  }
+  if (inlay != null) {
+    final rim = tile.deflate(.054);
+    canvas.drawRRect(
+      rim,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .021
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white,
+            inlay,
+            Color.lerp(inlay, Colors.black, .58)!,
+            inlay,
+            Colors.white,
+          ],
+        ).createShader(tile.outerRect),
+    );
+    if (!highContrast && !visited && !checkpoint && marks.isEmpty) {
+      canvas.drawRRect(
+        rim.deflate(.021),
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              inlay.withValues(alpha: .22),
+              Colors.white.withValues(alpha: .13),
+              Colors.transparent,
+              inlay.withValues(alpha: .16),
+            ],
+            stops: const [0, .46, .47, 1],
+          ).createShader(tile.outerRect),
+      );
+    }
   }
   for (final (index, mark) in marks.indexed) {
     final color = hue(mark.kind);
@@ -1216,7 +1267,9 @@ class _RuleSample extends CustomPainter {
 }
 
 class _BoardPainter extends CustomPainter {
+  final Color? inlay;
   _BoardPainter({
+    this.inlay,
     required this.puzzle,
     required this.palette,
     required this.route,
@@ -1310,8 +1363,12 @@ class _BoardPainter extends CustomPainter {
     }
     for (var cell = 0; cell < puzzle.area; cell++) {
       final tile = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: _center(cell), width: .94, height: .94),
-        const Radius.circular(.17),
+        Rect.fromCenter(
+          center: _center(cell),
+          width: tileExtent,
+          height: tileExtent,
+        ),
+        const Radius.circular(tileCorner),
       );
       canvas.save();
       if (cell == target) canvas.translate(nudge.dx, nudge.dy);
@@ -1320,6 +1377,7 @@ class _BoardPainter extends CustomPainter {
         _center(cell),
         palette,
         _marksAt(puzzle, cell, visited).toList(),
+        inlay: inlay,
         visited: visited.contains(cell),
         checkpoint: puzzle.numbers[cell] != 0,
         opening: active?.kind == _CueKind.unlock
@@ -1431,6 +1489,23 @@ class _BoardPainter extends CustomPainter {
         ..color = palette.route
         ..style = PaintingStyle.stroke
         ..strokeWidth = .036;
+      // Trace the next step without covering a numbered destination.
+      final from = _center(route.last);
+      final delta = point - from;
+      if (delta.distance == 1) {
+        for (final t in [.38, .52]) {
+          canvas.drawCircle(
+            from + delta * t,
+            .043,
+            Paint()..color = palette.route,
+          );
+        }
+      }
+      canvas.drawCircle(
+        point,
+        .34,
+        Paint()..color = palette.route.withValues(alpha: .14),
+      );
       canvas.drawCircle(point, .34, ring);
     }
     final pulsedCell = checkpointPulse?.isAnimating == true && !reducedMotion
@@ -1526,6 +1601,7 @@ class _BoardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BoardPainter oldDelegate) =>
+      oldDelegate.inlay != inlay ||
       oldDelegate.puzzle != puzzle ||
       oldDelegate.palette != palette ||
       oldDelegate.tipStyle != tipStyle ||

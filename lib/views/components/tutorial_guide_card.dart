@@ -98,7 +98,9 @@ class TutorialGuideCard extends StatelessWidget {
     // never shifts the board while a pointer is down.
     final instructionHeight = math.max(48.0, scaledFontSize * 1.5 * 3 + 16);
     return GameCard(
-      padding: const EdgeInsets.all(GameTokens.spaceMd),
+      padding: const EdgeInsets.all(
+        GameTokens.cardRadius - GameTokens.smallRadius,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -113,7 +115,7 @@ class TutorialGuideCard extends StatelessWidget {
                     colors: [palette.surface, palette.quiet],
                   ),
                   border: Border.all(color: palette.cardEdge),
-                  borderRadius: BorderRadius.circular(GameTokens.cardRadius),
+                  borderRadius: BorderRadius.circular(GameTokens.smallRadius),
                 ),
                 child: illustration,
               ),

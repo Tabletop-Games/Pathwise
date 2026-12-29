@@ -29,6 +29,7 @@ import 'components/ad_banner.dart';
 import 'components/economy_navigation.dart';
 import 'components/puzzle_board.dart';
 import 'falling_crate.dart';
+import 'game_navigation.dart';
 import 'journey_rewards.dart';
 import 'mechanic_tutorial_view.dart';
 import 'play_games_view.dart';
@@ -112,12 +113,8 @@ class PuzzleView extends StatelessWidget {
     if (id == null) return const SizedBox.shrink();
     final palette = BoardPalette.palettes[model.theme]!;
     final puzzle = model.puzzle;
-    final biome = id.mode == PlayMode.levels
-        ? biomeForChapter(chapterFor(id.level))
-        : null;
     if (model.pendingMechanicTutorials.isNotEmpty) {
       return MechanicTutorialView(
-        biome: biome,
         key: ValueKey(model.pendingMechanicTutorials.first.id),
         mechanic: model.pendingMechanicTutorials.first,
         onAcknowledge: (skipped) => model.acknowledgeMechanic(
@@ -130,6 +127,7 @@ class PuzzleView extends StatelessWidget {
     final attackFinished = timed && model.attack?.finished == true;
     if (attackFinished && puzzle == null) {
       return Scaffold(
+        bottomNavigationBar: const GameNavigation(),
         appBar: AppBar(
           leading: pageBackButton(context),
           title: const Text('Time Attack'),
@@ -137,12 +135,18 @@ class PuzzleView extends StatelessWidget {
         body: _AttackResults(model: model),
       );
     }
+    final showNavigation =
+        attackFinished ||
+        (!timed && model.complete && model.fallingCrate == null);
     return Scaffold(
       // SafeArea still reserves the banner footprint for controls, while
       // the landscape continues underneath a loading or empty slot.
-      extendBody: true,
-      bottomNavigationBar:
-          timed || (model.complete && model.fallingCrate == null)
+      extendBody: !showNavigation,
+      bottomNavigationBar: showNavigation
+          ? GameNavigation(
+              onJourney: id.mode == PlayMode.levels ? onReturnToLevels : null,
+            )
+          : timed
           ? null
           : const AdBanner(),
       appBar: model.complete && !timed && model.fallingCrate == null
@@ -166,13 +170,10 @@ class PuzzleView extends StatelessWidget {
                     icon: const PathIcon(PathGlyph.bug),
                   ),
                 if (!timed && puzzle != null && !model.complete)
-                  PopupMenuButton<int>(
-                    tooltip: 'Puzzle options',
-                    icon: const PathIcon(PathGlyph.more),
-                    onSelected: (_) => _confirmPuzzleRestart(context, model),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 0, child: Text('Restart puzzle')),
-                    ],
+                  IconButton(
+                    tooltip: 'Restart puzzle',
+                    icon: const PathIcon(PathGlyph.replay),
+                    onPressed: () => _confirmPuzzleRestart(context, model),
                   ),
                 if (timed && !attackFinished) ...[
                   IconButton(
@@ -237,7 +238,6 @@ class PuzzleView extends StatelessWidget {
               ],
             ),
       body: AtmosphericBackdrop(
-        biome: biome,
         scenic: true,
         child: SafeArea(
           top: false,
@@ -266,6 +266,8 @@ class PuzzleView extends StatelessWidget {
                       math.min(constraints.maxWidth - 32, 490.0),
                       math.max(200.0, constraints.maxHeight - reservedVertical),
                     );
+                    const frameInset = 6.0;
+                    final boardSide = side - 2 * frameInset;
                     final verticalSpace =
                         constraints.maxHeight - side - reservedVertical;
                     final topInset = verticalSpace > 0
@@ -320,7 +322,7 @@ class PuzzleView extends StatelessWidget {
                                         : null,
                                   ),
                                   _ControlButton(
-                                    icon: PathGlyph.replay,
+                                    icon: PathGlyph.clear,
                                     label: 'Clear',
                                     onPressed: model.canClear
                                         ? model.clear
@@ -337,7 +339,12 @@ class PuzzleView extends StatelessWidget {
                                     end: Alignment.bottomRight,
                                     colors: [palette.surface, palette.quiet],
                                   ),
-                                  borderRadius: BorderRadius.circular(22),
+                                  borderRadius: BorderRadius.circular(
+                                    boardFrameRadius(
+                                      boardSide / board.size,
+                                      frameInset,
+                                    ),
+                                  ),
                                   border: Border.all(color: palette.cardEdge),
                                   boxShadow: [
                                     BoxShadow(
@@ -358,10 +365,10 @@ class PuzzleView extends StatelessWidget {
                                   ],
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(6),
+                                  padding: const EdgeInsets.all(frameInset),
                                   child: SizedBox(
-                                    width: side - 12,
-                                    height: side - 12,
+                                    width: boardSide,
+                                    height: boardSide,
                                     child: PuzzleBoard(
                                       key: ObjectKey(board),
                                       model: model,
@@ -393,7 +400,7 @@ class PuzzleView extends StatelessWidget {
                                               child: Text(
                                                 model.correctedByHint
                                                     ? 'Route corrected'
-                                                    : 'Follow the highlight',
+                                                    : _hintDirection(model),
                                                 style: GameText.label(palette)
                                                     .copyWith(
                                                       color: palette.mutedInk,
@@ -444,7 +451,6 @@ class PuzzleView extends StatelessWidget {
                 if (model.complete && !timed) ...[
                   Positioned.fill(
                     child: AtmosphericBackdrop(
-                      biome: biome,
                       scenic: true,
                       child: const SizedBox.expand(),
                     ),
@@ -534,8 +540,14 @@ Future<void> _confirmPuzzleRestart(BuildContext context, AppModel model) async {
   if (id == null) return;
   final accepted = await showGameDialog<bool>(
     context,
+    animationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 240),
+      reverseDuration: Duration(milliseconds: 170),
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ),
     builder: (dialog) => GameDialog(
-      art: SemanticAssetImage(SemanticAsset.journeyCompass, size: 56),
+      art: PathIcon(PathGlyph.replay, size: 40, color: context.palette.route),
       title: 'Restart puzzle?',
       body: 'This clears your route. Your hint balance stays the same.',
       actions: [
@@ -753,7 +765,10 @@ class _CompletionState extends State<_Completion> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _results(context, box.maxHeight),
+  );
+  Widget _results(BuildContext context, double height) {
     final next = switch (id.mode) {
       PlayMode.levels
           when model.canPlayLevel(id.level + 1) &&
@@ -802,7 +817,14 @@ class _CompletionState extends State<_Completion> {
     final levelTotal = levelCoins + milestoneCoins + bonusCoins;
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
     final summaryItems = <StatItem>[
-      if (isFinalDaily) ...[
+      if (isLevel) ...[
+        StatItem(value: '$levelTotal', label: 'Coins'),
+        StatItem(
+          value: model.displayElapsed(model.elapsed.value).inSeconds.toString(),
+          label: 'Seconds',
+        ),
+        StatItem(value: '$hints', label: 'Hints'),
+      ] else if (isFinalDaily) ...[
         if (dailyRun != null)
           StatItem(
             value: formatTime(Duration(milliseconds: dailyRun)),
@@ -817,23 +839,13 @@ class _CompletionState extends State<_Completion> {
             highlight: model.dailyImprovedBest,
           ),
       ] else ...[
-        if (isLevel && levelTotal > 0)
-          StatItem(
-            value: '+$levelTotal',
-            label: largeText
-                ? 'Coins'
-                : levelTotal == 1
-                ? 'coin earned'
-                : 'coins earned',
-            asset: SemanticAsset.coin,
-          ),
         StatItem(
           value: formatTime(model.displayElapsed(model.elapsed.value)),
           label: 'Time',
           icon: PathGlyph.clock,
         ),
       ],
-      if (hints > 0)
+      if (!isLevel && hints > 0)
         StatItem(
           value: '$hints',
           label: hints == 1 ? 'hint used' : 'hints used',
@@ -890,14 +902,10 @@ class _CompletionState extends State<_Completion> {
       hero = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!largeText && model.latestDiscovery == null)
+          if (!largeText && model.latestDiscovery == null && height >= 580)
             SemanticAssetImage.path(
               journeyLandmarkPath(id.level),
-              size: MediaQuery.sizeOf(context).height < 600
-                  ? 32
-                  : MediaQuery.sizeOf(context).height < 680
-                  ? 68
-                  : 80,
+              size: height < 660 ? 60 : 80,
             ),
           _AttemptStarsRow(
             stars: model.attemptStars,
@@ -1051,7 +1059,7 @@ class _CompletionState extends State<_Completion> {
           ? '${chapterName(chapterFor(id.level))} · Level ${id.level}${isCampaignMilestone ? ' · Campaign milestone' : ''}'
           : null,
       hero: hero,
-      summary: isLevel && levelTotal > 0
+      summary: isLevel
           ? _AnimatedStatCard(
               items: summaryItems,
               coinTotal: levelTotal,
@@ -1075,28 +1083,23 @@ class _CompletionState extends State<_Completion> {
               ),
             ),
           replayAction,
-          if (next != null) leaveAction,
-        ],
-        centeredAction: isCampaignMilestone
-            ? Tooltip(
-                message: 'Share milestone',
-                child: GameButton(
-                  label: '',
-                  semanticLabel: 'Share milestone',
-                  icon: PathGlyph.share,
-                  compact: true,
-                  variant: GameButtonVariant.tertiary,
-                  onPressed: () => const ShareDestinationService().open(
-                    ShareResult.level(
-                      level: id.level,
-                      total: model.levelsSolved,
-                    ),
-                    ShareDestination.android,
-                  ),
-                  expand: false,
+          if (next != null && !isLevel) leaveAction,
+          if (isCampaignMilestone)
+            Tooltip(
+              message: 'Share milestone',
+              child: GameButton(
+                label: 'Share',
+                semanticLabel: 'Share milestone',
+                icon: PathGlyph.share,
+                compact: true,
+                variant: GameButtonVariant.tertiary,
+                onPressed: () => const ShareDestinationService().open(
+                  ShareResult.level(level: id.level, total: model.levelsSolved),
+                  ShareDestination.android,
                 ),
-              )
-            : null,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1149,11 +1152,11 @@ class _AnimatedStatCardState extends State<_AnimatedStatCard> {
       builder: (context, shown, _) => StatGroupCard(
         items: [
           for (final (index, item) in widget.items.indexed)
-            index == 0 && item.asset == SemanticAsset.coin
+            index == 0
                 ? StatItem(
-                    value: '+$shown',
+                    value: '$shown',
                     label: item.label,
-                    asset: item.asset,
+
                     highlight: _rewardDelta > 0,
                     rewardDelta: _rewardDelta,
                     rewardAnimationId: _rewardAnimationId,
@@ -1531,6 +1534,19 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
   }
 }
 
+String _hintDirection(AppModel model) {
+  final target = model.hintCell!;
+  final width = model.puzzle!.size;
+  final start = model.path.last;
+  if (target == start - width) return 'Move up';
+  if (target == start + width) return 'Move down';
+  if (target ~/ width == start ~/ width) {
+    if (target == start - 1) return 'Move left';
+    if (target == start + 1) return 'Move right';
+  }
+  return 'Follow the highlight';
+}
+
 class _HintAction extends StatelessWidget {
   const _HintAction({required this.model});
   final AppModel model;
@@ -1623,7 +1639,7 @@ class _ControlButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  PathIcon(icon, size: 20, color: ink, enabled: enabled),
+                  PathIcon(icon, size: 20, color: ink),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -2030,15 +2046,6 @@ class _AttackResults extends StatelessWidget {
                   ),
                   ShareDestination.android,
                 ),
-              ),
-              GameButton(
-                label: 'Home',
-                icon: PathGlyph.home,
-                compact: true,
-                variant: GameButtonVariant.tertiary,
-                semanticLabel: 'Return Home',
-                onPressed: () =>
-                    Navigator.of(context).popUntil((route) => route.isFirst),
               ),
             ],
           ),

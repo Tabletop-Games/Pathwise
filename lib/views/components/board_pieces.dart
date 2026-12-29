@@ -1,7 +1,7 @@
 part of 'puzzle_board.dart';
 
 /// Draw in tile coordinates. The caller retains the high-contrast glyphs
-/// while images decode and for players using the Signal theme.
+/// for Signal and as a safeguard for a damaged asset.
 bool _piece(
   Canvas canvas,
   _TileMark kind,
@@ -17,11 +17,7 @@ bool _piece(
     _TileMark.ice => SemanticAsset.mechanicIce.path,
     _TileMark.portal => SemanticAsset.boardPortal.path,
   };
-  final cache = GameAssetCache.instance;
-  // Decode the alternate state before the player collects the key.
-  if (kind == _TileMark.lockedGate)
-    cache.imageFor(SemanticAsset.boardUnlocked.path);
-  final image = cache.imageFor(path);
+  final image = GameAssetCache.instance.imageFor(path);
   if (image == null) return false;
 
   switch (kind) {

@@ -18,7 +18,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'campaign scenery follows the active chapter in both directions',
+    'the equipped theme keeps its background across chapter boundaries',
     (tester) async {
       final model = AppModel(
         storage: MemoryStorage(),
@@ -40,22 +40,18 @@ void main() {
           child: const MaterialApp(home: PuzzleView()),
         ),
       );
-      for (final (level, expected) in [
-        (25, BiomeKind.ocean),
-        (26, BiomeKind.forest),
-        (51, BiomeKind.winter),
-        (76, BiomeKind.desert),
-        (101, BiomeKind.ocean),
-        (26, BiomeKind.forest),
-        (25, BiomeKind.ocean),
-      ]) {
+      for (final level in [25, 26, 51, 76, 101, 26, 25]) {
         await model.open(PuzzleId.level(level));
         await tester.pump();
         expect(
           tester
-              .widget<AtmosphericBackdrop>(find.byType(AtmosphericBackdrop))
-              .biome,
-          expected,
+              .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+              .map((box) => box.decoration)
+              .whereType<BoxDecoration>()
+              .map((d) => d.image?.image)
+              .whereType<AssetImage>()
+              .map((image) => image.assetName),
+          contains(themeBackground(model.theme)),
           reason: 'Level $level',
         );
       }
@@ -193,17 +189,17 @@ void main() {
           final replay = find.widgetWithText(GameButton, 'Replay');
           final journey = _journeyButton();
           final share = find.byTooltip('Share milestone');
-          for (final button in [replay, journey]) {
-            expect(
-              tester.widget<GameButton>(button).variant,
-              GameButtonVariant.tertiary,
-            );
-          }
-          expect(tester.getSize(replay), tester.getSize(journey));
-          expect(tester.getCenter(replay).dy, tester.getCenter(journey).dy);
+          expect(
+            tester.widget<GameButton>(replay).variant,
+            GameButtonVariant.tertiary,
+          );
+          expect(
+            tester.getCenter(journey).dy,
+            greaterThan(tester.getCenter(replay).dy),
+          );
           expect(
             tester.getCenter(share).dx,
-            tester.getCenter(find.byType(ResultNavigation)).dx,
+            greaterThan(tester.getCenter(replay).dx),
           );
           expect(tester.getCenter(share).dy, tester.getCenter(replay).dy);
 
@@ -224,8 +220,4 @@ void main() {
   );
 }
 
-Finder _journeyButton() => find.byWidgetPredicate(
-  (w) =>
-      w is GameButton &&
-      (w.label == 'Journey' || w.label == 'Return to Journey'),
-);
+Finder _journeyButton() => find.byKey(const ValueKey('nav-Journey'));

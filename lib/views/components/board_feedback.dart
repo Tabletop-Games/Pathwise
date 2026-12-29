@@ -25,7 +25,7 @@ class _BoardCue {
         c.clipRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTRB(-.47, -.47, .47, .47),
-            const Radius.circular(.17),
+            const Radius.circular(tileCorner),
           ),
         );
         c.scale(1, 1 + u);

@@ -33,11 +33,9 @@ class MechanicTutorialView extends StatefulWidget {
   const MechanicTutorialView({
     required this.mechanic,
     required this.onAcknowledge,
-    this.biome,
     super.key,
   });
   final MechanicTutorial mechanic;
-  final BiomeKind? biome;
   final Future<bool> Function(bool skipped) onAcknowledge;
 
   @override
@@ -206,7 +204,6 @@ class _MechanicTutorialViewState extends State<MechanicTutorialView>
         ],
       ),
       body: AtmosphericBackdrop(
-        biome: widget.biome,
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
