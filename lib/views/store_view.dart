@@ -16,6 +16,7 @@ import '../ui/game_art.dart';
 import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
+import '../viewmodels/store_viewmodel.dart';
 import 'components/economy_navigation.dart';
 import 'components/puzzle_board.dart';
 import 'components/tip_art.dart';
@@ -24,46 +25,6 @@ import 'share_view.dart';
 import 'theme_mastery_view.dart';
 
 enum StoreSection { themes, tips, coins, premium }
-
-/// Coin packs in display order. Art comes from `semanticAssetForCoinPack`.
-const coinPackOrder = <String>[
-  'pathwise_coins_500',
-  'pathwise_coins_1250',
-  'pathwise_coins_3000',
-  'pathwise_coins_7500',
-  'pathwise_coins_18000',
-];
-
-final hintPackOrder = List<String>.unmodifiable([
-  for (final entry in storeProducts.entries)
-    if (entry.value.hints > 0) entry.key,
-]);
-
-/// Compare Play's current prices within one resource and currency.
-/// Suppress the badge if an offer is missing or the best rate is tied.
-String? bestValuePack(List<String> ids, List<ProductDetails> products) {
-  String? currency, winner;
-  var best = double.infinity;
-  for (final id in ids) {
-    final offers = products.where((p) => p.id == id);
-    if (offers.length != 1) return null;
-    final offer = offers.single;
-    currency ??= offer.currencyCode;
-    if (offer.currencyCode != currency ||
-        !offer.rawPrice.isFinite ||
-        offer.rawPrice <= 0)
-      return null;
-    final item = storeProducts[id]!;
-    final cost = offer.rawPrice / (item.coins + item.hints);
-    if ((cost - best).abs() < 1e-9) {
-      winner = null;
-    } else if (cost < best) {
-      best = cost;
-      winner = id;
-    }
-  }
-  return winner;
-}
 
 class StoreView extends StatefulWidget {
   const StoreView({super.key, this.section, this.coinShortfall = 0});
@@ -1701,16 +1662,6 @@ class _ProductRow extends StatelessWidget {
       ),
     );
   }
-}
-
-String? recommendedCoinPack(int shortfall) {
-  if (shortfall <= 0) return null;
-  final packs =
-      storeProducts.entries
-          .where((entry) => entry.value.coins >= shortfall)
-          .toList()
-        ..sort((a, b) => a.value.coins.compareTo(b.value.coins));
-  return packs.isEmpty ? null : packs.first.key;
 }
 
 class _PackBurst extends CustomPainter {

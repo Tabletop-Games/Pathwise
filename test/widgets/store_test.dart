@@ -8,6 +8,7 @@ import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/game_ui.dart';
+import 'package:pathwise/viewmodels/store_viewmodel.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
 import 'package:pathwise/views/components/tip_art.dart';
 import 'package:pathwise/views/store_view.dart';

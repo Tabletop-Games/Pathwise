@@ -29,6 +29,7 @@ import 'package:pathwise/ui/game_art.dart';
 import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/ui/game_ui.dart' show AtmosphericBackdrop;
 import 'package:pathwise/ui/path_icon.dart';
+import 'package:pathwise/viewmodels/store_viewmodel.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
 import 'package:pathwise/views/components/economy_navigation.dart';
 import 'package:pathwise/views/components/puzzle_board.dart';
