@@ -71,7 +71,9 @@ The preparation command writes a script locally. Each publishing step below make
 
 ### Verify the dedicated mirror
 
-Use the [catalogue tools](https://github.com/Tabletop-Games/Pathwise-Catalogue#readme) with the pinned verifier checkout and a complete signed export. Commit the next signed pair under `manifests/catalogue-vN/` on the dedicated repository's main branch. Keep the production pair unchanged during staging.
+Use the [catalogue tools](https://github.com/Tabletop-Games/Pathwise-Catalogue#readme) with the pinned verifier checkout and a complete signed export. Keep the complete signed export outside the repository. Start from a clean, full clone of the dedicated repository at published main. Use `git fetch --unshallow` if needed.
+
+[Git history](https://github.com/Tabletop-Games/Pathwise-Catalogue/commits/main/production/) preserves the signed pairs. The tools follow the first parent of main and check every change to the production pair. Each promotion advances one version, updates the signature and appends 1 to 100 packs. Earlier entries must remain identical. Run `git log --first-parent -- production/` to inspect previous promotions. Leave both production files unchanged during staging.
 
 ```sh
 cd Pathwise-Catalogue
@@ -81,7 +83,7 @@ python3 draft.py --app ../Pathwise ../signed-export
 
 Review each draft's level range and asset digests. Publish the drafts with `python3 draft.py --app ../Pathwise --publish ../signed-export`. Retries reuse matching releases and stop on different bytes. Run `sh publish.sh legacy` from the prepared application directory for build 15. Confirm that the app repository's Latest release serves the signed batch.
 
-Back in Pathwise-Catalogue, run `python3 catalogue.py --app ../Pathwise promote`. This downloads all required packs and verifies the candidate before copying the signed pair to production locally. Commit both files in one change. After publication, compare both raw URLs to the reviewed pair and run `python3 catalogue.py --app ../Pathwise audit`. Finally run `sh publish.sh manifest` from the prepared directory. If a step fails, stop before advertising new packs.
+Back in Pathwise-Catalogue, run `python3 catalogue.py --app ../Pathwise promote ../signed-export`. This downloads all required packs and verifies the candidate before copying the signed pair to production locally. Commit both files in one change. After publication, compare both raw URLs to the reviewed pair and run `python3 catalogue.py --app ../Pathwise audit`. Finally run `sh publish.sh manifest` from the prepared directory. If a step fails, stop before advertising new packs.
 
 ### Extending later
 
