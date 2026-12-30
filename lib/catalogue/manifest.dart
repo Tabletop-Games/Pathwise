@@ -7,9 +7,12 @@ import 'bytes.dart';
 import 'ed25519.dart';
 import 'versions.dart';
 
+/// Dedicated mirror release. Signed batch tags remain valid on legacy mirrors.
+String packReleaseTag(int number) =>
+    'pack-${number.toString().padLeft(6, '0')}';
+
 /// The file name of pack [number], such as `pack-000001.pwc`.
-String packFileName(int number) =>
-    'pack-${number.toString().padLeft(6, '0')}.pwc';
+String packFileName(int number) => '${packReleaseTag(number)}.pwc';
 
 /// The first level of pack [number] when every pack holds [packSize] levels.
 int firstLevelOfPack(int number, int packSize) => (number - 1) * packSize + 1;

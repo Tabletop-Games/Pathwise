@@ -705,11 +705,10 @@ int publishCommand(Map<String, String> flags) {
   stdout.writeln(
     'Prepared ${plan.directory.path}. Nothing was published. To publish:',
   );
-  for (final command in plan.commands) {
-    stdout.writeln('  $command');
-  }
   stdout.writeln(
-    '(also in ${plan.directory.path}/publish.sh; publish the manifest last)',
+    'Run sh ${plan.directory.path}/publish.sh packs, publish individual '
+    'Pathwise-Catalogue drafts, run the legacy step, promote and audit '
+    'the dedicated manifest, then run the manifest step last.',
   );
   return 0;
 }

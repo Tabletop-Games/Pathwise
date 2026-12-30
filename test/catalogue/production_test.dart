@@ -844,6 +844,8 @@ void main() {
       );
       final script = File('${out.path}/publish.sh').readAsStringSync();
       expect(script, contains('npm publish'));
+      expect(script, contains('case'));
+      expect(script, contains('manifest)'));
       expect(script, contains('gh release create catalogue-v1'));
       expect(plan.commands, [
         '(cd npm/@tabletop-games/pathwise-pack-000001 && npm publish --access public)',
@@ -925,8 +927,13 @@ void main() {
       );
       expect(
         config.mirrors[2].packUri(entry).toString(),
-        'https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/download/catalogue-v1/pack-000002.pwc',
+        'https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/download/pack-000002/pack-000002.pwc',
       );
+      expect(
+        config.manifestUri(config.mirrors[2]).toString(),
+        'https://raw.githubusercontent.com/Tabletop-Games/Pathwise-Catalogue/main/production/manifest.json',
+      );
+      expect(packReleaseTag(1000), 'pack-001000');
       expect(
         config.manifestUri(config.mirrors[0]).toString(),
         'https://cdn.jsdelivr.net/npm/@tabletop-games/pathwise-catalogue@1/manifest.json',

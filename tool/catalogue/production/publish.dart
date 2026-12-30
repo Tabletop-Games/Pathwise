@@ -53,9 +53,9 @@ String catalogueConfigJson({
       {
         'name': 'github-releases',
         'manifestUrl':
-            'https://github.com/$repository/releases/latest/download/{file}',
+            'https://raw.githubusercontent.com/$repository/main/production/{file}',
         'packUrl':
-            'https://github.com/$repository/releases/download/{tag}/{file}',
+            'https://github.com/$repository/releases/download/{packTag}/{file}',
       },
     ],
   };
@@ -181,9 +181,21 @@ PublishPlan preparePublish({
     ..writeln('# last: the manifest is what tells apps the packs exist.')
     ..writeln('set -eu')
     ..writeln('cd "\$(dirname "\$0")"');
-  for (final command in commands) {
-    script.writeln(command);
+  // Separate explicit steps so the discovery manifest cannot be published
+  // by falling through from the legacy batch before pack releases are ready.
+  script.writeln(r'case "${1:-}" in');
+  script.writeln('  packs)');
+  for (final command in commands.take(commands.length - 2)) {
+    script.writeln('    $command');
   }
+  script
+    ..writeln('    ;;')
+    ..writeln('  legacy) ${commands[commands.length - 2]} ;;')
+    ..writeln('  manifest) ${commands.last} ;;')
+    ..writeln(
+      '  *) echo "Run packs, publish individual releases, run legacy, promote and audit production, then run manifest." >&2; exit 2 ;;',
+    )
+    ..writeln('esac');
   File('${out.path}/publish.sh').writeAsStringSync(script.toString());
   return PublishPlan(directory: out, commands: commands);
 }

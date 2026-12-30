@@ -6,7 +6,7 @@ import 'manifest.dart';
 /// One place packs can be downloaded from. Mirrors are tried in the order the
 /// configuration lists them.
 ///
-/// Templates may use `{package}`, `{version}`, `{tag}` and `{file}`. A pack
+/// Pack templates also support `{packTag}`, derived from the pack number. A pack
 /// template must pin a version or a tag, so the bytes behind a URL never
 /// change.
 final class MirrorConfig {
@@ -42,6 +42,8 @@ final class MirrorConfig {
   }
 
   void _validate() {
+    if (manifestUrl.contains('{packTag}'))
+      throw CatalogueFormatException('A manifest has no pack number');
     for (final template in [manifestUrl, packUrl]) {
       if (!template.startsWith('https://')) {
         throw CatalogueFormatException('Mirror "$name" must use https');
@@ -50,7 +52,9 @@ final class MirrorConfig {
           .allMatches(template)
           .map((m) => m.group(1))
           .where(
-            (p) => !const {'package', 'version', 'tag', 'file'}.contains(p),
+            (p) =>
+                !const {'package', 'version', 'tag', 'file'}.contains(p) &&
+                !(template == packUrl && p == 'packTag'),
           );
       if (unknown.isNotEmpty) {
         throw CatalogueFormatException(
@@ -59,9 +63,11 @@ final class MirrorConfig {
       }
     }
     if (!packUrl.contains('{file}') ||
-        !(packUrl.contains('{version}') || packUrl.contains('{tag}'))) {
+        !(packUrl.contains('{version}') ||
+            packUrl.contains('{tag}') ||
+            packUrl.contains('{packTag}'))) {
       throw CatalogueFormatException(
-        'Mirror "$name" pack URL must contain {file} and pin {version} or {tag}',
+        'Mirror "$name" pack URL must contain {file} and pin {version}, {tag} or {packTag}',
       );
     }
     if (packUrl.contains('latest') || packUrl.contains('@next')) {
@@ -83,6 +89,7 @@ final class MirrorConfig {
       'package': pack.package,
       'version': pack.version,
       'tag': pack.tag,
+      'packTag': packReleaseTag(pack.number),
       'file': pack.file,
     }),
   );
