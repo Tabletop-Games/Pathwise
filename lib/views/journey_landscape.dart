@@ -402,48 +402,58 @@ class _JourneyWorldPainter extends CustomPainter {
       highContrast,
       highestUnlocked,
       pixelRatio,
-      GameAssetCache.instance.revision,
     );
-    // Anchor recordings in world space so a reverse fling reuses the
-    // same terrain and spline commands. Only the visible window is drawn.
-    final stride = extent * _rowsPerScene;
-    final index = (offset / stride).floor();
-    final origin = index * stride;
     if (cache.signature != signature) {
       cache.clear();
       cache.signature = signature;
     }
-    var picture = cache.windows[index];
-    final reused = picture != null;
-    if (picture == null) {
-      final recorder = ui.PictureRecorder();
-      final buffered = Size(size.width, size.height + stride);
-      _record(Canvas(recorder, Offset.zero & buffered), buffered, origin);
-      picture = recorder.endRecording();
-      cache.windows[index] = picture;
-      if (cache.windows.length > 3) {
-        final farthest = cache.windows.keys.reduce(
-          (a, b) => (a - index).abs() > (b - index).abs() ? a : b,
-        );
-        cache.windows.remove(farthest)?.dispose();
-      }
-    }
+    // Anchor strips to the map rather than the viewport. Each strip is
+    // rasterized once, including a margin for shadows across its edges.
+    final stride = extent * _rowsPerScene;
+    final first = (offset / stride).floor();
+    final end = ((offset + size.height) / stride).ceil();
+    const bleed = 24.0;
+    final strip = Size(size.width, stride + 2 * bleed);
+    final scale = math.min(
+      pixelRatio,
+      math.min(
+        4096 / strip.longestSide,
+        math.sqrt(850000 / strip.width / strip.height),
+      ),
+    );
+    final src = Rect.fromLTWH(
+      0,
+      bleed * scale,
+      size.width * scale,
+      stride * scale,
+    );
+    final paint = Paint()..filterQuality = FilterQuality.low;
     canvas.save();
     canvas.clipRect(Offset.zero & size, doAntiAlias: false);
-    canvas.translate(0, offset - origin - stride);
-    if (reused) {
-      cache.drawScene(
-        canvas,
-        picture,
-        Size(size.width, size.height + stride),
-        pixelRatio,
+    for (var index = first; index < end; index++) {
+      final origin = index * stride;
+      final image = cache.stripFor(index, () {
+        final recorder = ui.PictureRecorder();
+        final layer = Canvas(recorder)..scale(scale);
+        _record(layer, strip, origin - bleed);
+        final picture = recorder.endRecording();
+        final result = picture.toImageSync(
+          (strip.width * scale).ceil(),
+          (strip.height * scale).ceil(),
+        );
+        picture.dispose();
+        return result;
+      });
+      final bottom = size.height + offset - origin;
+      canvas.drawImageRect(
+        image,
+        src,
+        Rect.fromLTWH(0, bottom - stride, size.width, stride),
+        paint,
       );
-    } else {
-      // Newly decoded assets invalidate the recording. Avoid allocating a
-      // texture until a second frame actually uses this same recording.
-      canvas.drawPicture(picture);
     }
     canvas.restore();
+    cache.trim(first, end);
   }
 
   void _record(Canvas canvas, Size size, double offset) {
@@ -490,7 +500,7 @@ class _JourneyWorldPainter extends CustomPainter {
       );
       final image = highContrast
           ? null
-          : GameAssetCache.instance.imageFor(journeyTerrainPath(biome));
+          : cache.imageFor(journeyTerrainPath(biome));
       if (image == null) {
         canvas.drawRect(frame, Paint()..color = ground);
         continue;
@@ -619,7 +629,7 @@ class _JourneyWorldPainter extends CustomPainter {
           Paint()..color = colors.bank.withValues(alpha: .52),
         );
         final waterPath = riverBand(0);
-        final water = GameAssetCache.instance.imageFor(journeyRiverPath);
+        final water = cache.imageFor(journeyRiverPath);
         final band = Rect.fromLTRB(0, topY - 16, size.width, bottomY + 16);
         if (water == null) {
           canvas.drawPath(
@@ -805,26 +815,24 @@ class _JourneyWorldPainter extends CustomPainter {
         canvas.drawPath(
           track,
           paint
-            ..color = earth.withValues(alpha: .46)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = earth.withValues(alpha: .23),
         );
         canvas.drawPath(
           track,
           paint
-            ..maskFilter = null
-            ..color = light.withValues(alpha: .66),
+            ..style = PaintingStyle.fill
+            ..color = light.withValues(alpha: .58),
         );
         canvas.drawPath(
           curve,
           paint
             ..style = PaintingStyle.stroke
             ..strokeWidth = 23
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
-            ..color = light.withValues(alpha: .52),
+            ..color = light.withValues(alpha: .32),
         );
-        paint
-          ..maskFilter = null
-          ..style = PaintingStyle.fill;
+        paint.style = PaintingStyle.fill;
         for (var i = 2; i < steps - 2; i++) {
           final seed =
               (slot % (journeyCycleChapters * _slotsPerChapter)) * 17 + i;
@@ -868,9 +876,7 @@ class _JourneyWorldPainter extends CustomPainter {
 
         final bridge = highContrast
             ? null
-            : GameAssetCache.instance.imageFor(
-                span.wood ? journeyTimberPath : journeyStonePath,
-              );
+            : cache.imageFor(span.wood ? journeyTimberPath : journeyStonePath);
         if (bridge != null) {
           final lower = _slotPoint(gStart, size.width, size.height, offset);
           final upper = _slotPoint(gEnd, size.width, size.height, offset);
@@ -1041,7 +1047,7 @@ class _JourneyWorldPainter extends CustomPainter {
       double maxDim, {
       bool shadow = true,
     }) {
-      final img = GameAssetCache.instance.imageFor(path);
+      final img = cache.imageFor(path);
       if (img == null) return;
       final aspect = img.width / math.max(1, img.height);
       final w = aspect >= 1 ? maxDim : maxDim * aspect;
@@ -1175,55 +1181,56 @@ class _JourneyWorldPainter extends CustomPainter {
       highestUnlocked != oldDelegate.highestUnlocked;
 }
 
-/// Three scene windows per map, invalidated together on artwork changes.
+/// Retain the visible strips and nearby returns, capped at five on phones.
 class _WorldCache {
-  final windows = <int, ui.Picture>{};
-  Object? signature;
-  ui.Picture? _source;
-  ui.Image? _scene;
+  final strips = <int, ui.Image>{};
+  final _pending = <int, Set<String>>{};
+  final _missing = <String>{};
 
-  // Keep one flattened scenery layer. The level widgets remain at native
-  // resolution. Limit both the texture dimensions and memory (~12 MiB).
-  void drawScene(Canvas canvas, ui.Picture source, Size size, double ratio) {
-    final scale = math.min(
-      ratio,
-      math.min(
-        4096 / size.longestSide,
-        math.sqrt(3000000 / (size.width * size.height)),
-      ),
-    );
-    if (!identical(_source, source)) {
-      final recorder = ui.PictureRecorder();
-      Canvas(recorder)
-        ..scale(scale)
-        ..drawPicture(source);
-      final scaled = recorder.endRecording();
-      _scene?.dispose();
-      _scene = scaled.toImageSync(
-        (size.width * scale).ceil(),
-        (size.height * scale).ceil(),
-      );
-      scaled.dispose();
-      _source = source;
+  ui.Image? imageFor(String path) {
+    final image = GameAssetCache.instance.imageFor(path);
+    if (image == null) _missing.add(path);
+    return image;
+  }
+
+  // A neighboring chapter finishing its preload must not invalidate
+  // already complete terrain. Only redraw strips waiting for that art.
+  ui.Image stripFor(int index, ui.Image Function() render) {
+    final cached = strips[index];
+    final pending = _pending[index];
+    if (cached != null &&
+        (pending == null || !pending.any(GameAssetCache.instance.isLoaded)))
+      return cached;
+    _missing.clear();
+    final image = render();
+    cached?.dispose();
+    if (_missing.isEmpty) {
+      _pending.remove(index);
+    } else {
+      _pending[index] = Set.of(_missing);
     }
-    canvas.save();
-    canvas.scale(1 / scale);
-    canvas.drawImage(
-      _scene!,
-      Offset.zero,
-      Paint()..filterQuality = FilterQuality.low,
-    );
-    canvas.restore();
+    return strips[index] = image;
+  }
+
+  Object? signature;
+
+  void trim(int first, int end) {
+    while (strips.length > math.max(5, end - first)) {
+      final center = first + end - 1;
+      final farthest = strips.keys.reduce(
+        (a, b) => (2 * a - center).abs() > (2 * b - center).abs() ? a : b,
+      );
+      _pending.remove(farthest);
+      strips.remove(farthest)?.dispose();
+    }
   }
 
   void clear() {
-    _source = null;
-    _scene?.dispose();
-    _scene = null;
-    for (final picture in windows.values) {
-      picture.dispose();
+    for (final image in strips.values) {
+      image.dispose();
     }
-    windows.clear();
+    strips.clear();
+    _pending.clear();
   }
 }
 

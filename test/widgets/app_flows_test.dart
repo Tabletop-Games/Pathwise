@@ -595,6 +595,14 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Free spin'), findsNothing);
+      expect(find.text('Fortune Wheel').hitTestable(), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('wheel-tile')),
+          matching: find.textContaining(RegExp(r'^\d+h \d+m$')),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fortune Wheel'));
@@ -1058,7 +1066,20 @@ void main() {
     expect(_journeyLevel(100000), findsOneWidget);
     expect(find.byTooltip('Chapters'), findsNothing);
     expect(find.byTooltip('Jump to level number'), findsNothing);
-    await tester.tap(find.byTooltip('Recenter on current level'));
+    final recenter = find.byTooltip('Recenter on current level');
+    final list = find.byType(ListView).first;
+    final bounds = tester.getRect(list);
+    expect(tester.getCenter(recenter).dx, greaterThan(bounds.center.dx));
+    expect(tester.getCenter(recenter).dy, greaterThan(bounds.center.dy));
+    final controller = tester.widget<ListView>(list).controller!;
+    final target = controller.offset;
+    controller.jumpTo(target - bounds.height * 4);
+    await tester.pumpAndSettle();
+    await tester.tap(recenter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(controller.offset, greaterThan(target - bounds.height * 4));
+    expect(controller.offset, lessThan(target));
     await tester.pumpAndSettle();
     expect(_journeyLevel(100000), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1288,6 +1309,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tester.ensureVisible(find.text('Restore your 2-day streak'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Restore your 2-day streak'));
       await tester.pumpAndSettle();
       expect(model.activeId?.key, 'daily-checkpoint/2026-11-25/1');

@@ -283,7 +283,6 @@ class _MainMenuViewState extends State<MainMenuView>
     final currentDaily = model.dailyCurrent(
       recoveryDay ?? daily.value as String,
     );
-    final spinReady = model.fortuneWait == 0 && !model.storageError;
     final dailyDone = recoveryDay == null && result != null
         ? dailyCheckpointCount
         : currentDaily.checkpoint == null
@@ -441,7 +440,6 @@ class _MainMenuViewState extends State<MainMenuView>
                   _WheelCard(
                     key: const ValueKey('wheel-tile'),
                     palette: palette,
-                    spinReady: spinReady,
                     unavailable: model.storageError,
                     waitMs: model.fortuneWait,
                     onTap: _openWheel,
@@ -919,7 +917,6 @@ class _ModeCard extends StatelessWidget {
 class _WheelCard extends StatefulWidget {
   const _WheelCard({
     required this.palette,
-    required this.spinReady,
     required this.unavailable,
     required this.waitMs,
     required this.onTap,
@@ -927,7 +924,6 @@ class _WheelCard extends StatefulWidget {
   });
 
   final BoardPalette palette;
-  final bool spinReady;
   final bool unavailable;
   final int waitMs;
   final VoidCallback onTap;
@@ -948,17 +944,20 @@ class _WheelCardState extends State<_WheelCard> {
   @override
   void didUpdateWidget(covariant _WheelCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.waitMs != widget.waitMs ||
-        oldWidget.spinReady != widget.spinReady) {
+    if (oldWidget.waitMs != widget.waitMs) {
       _syncTimer();
     }
   }
 
   void _syncTimer() {
     _timer?.cancel();
-    if (widget.waitMs > 0) {
-      _timer = Timer(Duration(milliseconds: widget.waitMs), () {
-        if (mounted) setState(() {});
+    final wait = context.read<AppModel>().fortuneWait;
+    if (wait > 0) {
+      final interval = wait >= 3600000 ? 60000 : 1000;
+      _timer = Timer(Duration(milliseconds: (wait - 1) % interval + 1), () {
+        if (!mounted) return;
+        setState(() {});
+        _syncTimer();
       });
     }
   }
@@ -972,14 +971,16 @@ class _WheelCardState extends State<_WheelCard> {
   @override
   Widget build(BuildContext context) {
     final wait = context.read<AppModel>().fortuneWait;
-    final ready = wait == 0;
-
-    if (!ready || widget.unavailable) return const SizedBox.shrink();
+    final status = widget.unavailable || wait < 0
+        ? 'Paused'
+        : wait > 0
+        ? fortuneCountdown(wait)
+        : 'Free spin';
     return ListTile(
       leading: const SemanticAssetImage(SemanticAsset.fortuneWheel, size: 34),
       title: Text('Fortune Wheel', style: GameText.label(widget.palette)),
       trailing: Text(
-        'Free spin',
+        status,
         style: GameText.label(widget.palette)
             .copyWith(color: widget.palette.route),
       ),
