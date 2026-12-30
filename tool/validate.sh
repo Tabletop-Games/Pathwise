@@ -8,7 +8,7 @@
 # status, inspect, explain, bench, export, keygen, sign, verify-packs,
 # reproduce, sizes, publish-prepare, bundle, check-release, audit, modes.
 # `tool/validate.sh help` lists them with their flags. The full walk-through
-# is docs/catalogue-production.md.
+# is https://tabletop-games.github.io/Pathwise/catalogue/catalogue-production/.
 set -eu
 cd "$(dirname "$0")/.."
 BIN=build/validate_catalogue

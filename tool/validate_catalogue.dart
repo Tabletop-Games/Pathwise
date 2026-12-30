@@ -10,7 +10,7 @@ import 'catalogue/store.dart';
 
 const _usage = '''
 Produces and verifies the campaign catalogue: pre-generated, certified levels
-in signed binary packs. See docs/catalogue-production.md.
+in signed binary packs. See https://tabletop-games.github.io/Pathwise/catalogue/catalogue-production/.
 
 Produce (a directory holds accepted levels, resumable and extendable)
   validate_catalogue produce --dir DIR --levels 1-10000 [--workers N]

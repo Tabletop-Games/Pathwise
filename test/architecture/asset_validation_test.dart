@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -26,16 +27,21 @@ void main() {
     'Play listing uses one documented launcher icon and a feature graphic',
     () async {
       const listing = {
-        'docs/media/pathwise-launcher-icon-512.png': (512, 512),
-        'docs/media/pathwise-feature-graphic.png': (1024, 500),
+        'marketing/play/pathwise-launcher-icon-512.png': (512, 512),
+        'marketing/play/pathwise-feature-graphic.png': (1024, 500),
       };
-      final icons = _files('docs/media')
+      final icons = _files('marketing/play')
           .map((file) => file.path)
           .where((path) => path.split('/').last.toLowerCase().contains('icon'));
       expect(icons, [listing.keys.first]);
-      final guide = File('docs/design-system.md').readAsStringSync();
+      final manifest = jsonDecode(
+        File('marketing/play/listing.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(manifest.keys, unorderedEquals(['launcher', 'feature']));
+      expect(manifest['launcher'], listing.keys.first);
+      expect(manifest['feature'], listing.keys.last);
       for (final entry in listing.entries) {
-        expect(guide, contains(entry.key));
+        expect(manifest.values, contains(entry.key));
         final descriptor = await ui.ImmutableBuffer.fromUint8List(
           File(entry.key).readAsBytesSync(),
         );
