@@ -143,8 +143,10 @@ The target requires 1,000 full packs. The first ten occupy 4,118,161 bytes, so a
 | --- | --- | --- |
 | Catalogue 1 (published) | 000001–000010 | 100,000 |
 | Catalogue 2 | 000011–000020 | 200,000 |
-| Catalogue 3 | 000021–000100 | 1,000,000 |
-| Catalogues 4–12 | 100 each | 10,000,000 |
+| Catalogue 3 | 000021–000030 | 300,000 |
+| Catalogue 4 | 000031–000050 | 500,000 |
+| Catalogue 5 (planned) | 000051–000100 | 1,000,000 |
+| Catalogues 6–14 (planned) | 100 each | 10,000,000 |
 
 Work in resumable ranges using the same accepted ledger. The dedicated publisher allows at most 100 new packs per signed catalogue version, with a separate release for each pack. If a smaller batch ships, adjust later version numbers. A stand-alone high-level sample cannot prove global uniqueness. Never splice one into production.
 
@@ -167,14 +169,14 @@ Run the commands below from the app repository with [uv](https://docs.astral.sh/
 
 For each 10,000-level pack, Modal schedules five 2,000-level jobs with eight Dart CPU workers each. Up to 50 jobs can run concurrently, subject to workspace capacity. The AOT solver runs on CPUs. The jobs have no GPU, GitHub token or production signing key.
 
-This example extends a signed 200,000-level catalogue by ten packs. Use the production ledger that created the published catalogue and a matching checkout of Pathwise-Catalogue for the previous signed manifest. Keep the launcher connected through completion.
+This example extends a signed 500,000-level catalogue by ten packs. Use the production ledger that created the published catalogue and a matching checkout of Pathwise-Catalogue for the previous signed manifest. Keep the launcher connected through completion.
 
 ```sh
-uv run tool/modal/search.py --first-pack 21 --packs 10
-uv run tool/modal/finish.py --first-pack 21 --packs 10 \
+uv run tool/modal/search.py --first-pack 51 --packs 10
+uv run tool/modal/finish.py --first-pack 51 --packs 10 \
   --ledger catalogue/previous-run \
   --previous ../Pathwise-Catalogue/production \
-  --out catalogue/batch-21-30.zip
+  --out catalogue/batch-51-60.zip
 ```
 
 - **Search** stores completed shards in the Modal workspace under a fingerprint of the worker and engine sources. A retry reuses finished shards. [Modal Dict entries expire](https://modal.com/docs/reference/modal.Dict), so finish the batch promptly. Treat this workspace as trusted production infrastructure.
