@@ -1,0 +1,21 @@
+---
+title: "Maintaining the documentation"
+description: "Preview the website and coordinate changes across application and documentation branches."
+---
+
+Use Node 24.24.0 and npm. Check out main and gh-pages in sibling directories named game and site. From site run:
+
+```sh
+npm ci
+npm run build
+```
+
+For a base-path preview serve a parent directory containing a Pathwise symlink to out. Open /Pathwise/ on that server.
+
+## Coordinated changes
+
+Link the application and website pull requests. Review player rules, economy, saves, public interfaces, catalogue compatibility, design tokens and release commands against the proposed app commit. Set GAME_DIR to the app checkout when running `npm run reference`. Commit the result and review numerical changes. Keep mandatory operating instructions local. Publish compatible guidance before removing existing paths. Rebuild after merging main.
+
+## Deployment
+
+In Settings → Pages → Build and deployment select GitHub Actions. Allow gh-pages in the github-pages environment. The Pages workflow checks out main for comparison, builds the static site and deploys only from gh-pages. Inspect both legal URLs and a nested guide after deployment. Revert the source commit and rerun the workflow to restore an earlier version.

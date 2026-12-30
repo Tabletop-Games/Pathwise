@@ -1,16 +1,5 @@
-# Pathwise on GitHub Pages
+# Pathwise website
 
-Use Node 24 and `npm ci`. Run `npm run build` then serve the parent of
-the Pathwise checkout with `python -m http.server 3000 --bind 127.0.0.1`.
-Check these paths on the static server:
+[Pathwise](https://tabletop-games.github.io/Pathwise/) uses Fumadocs Glass and Next.js static export. Edit the MDX in `content/`. The [maintenance guide](content/development/maintenance.mdx) covers setup, generated references and deployment.
 
-- /Pathwise/ — app/page.jsx
-- /Pathwise/privacy-policy.html — app/privacy-policy/page.jsx, app/sections.js and app/content.jsx
-- /Pathwise/terms-of-service.html — app/terms-of-service/page.jsx
-
-All pages use SitePage and the Flux panel. Keep the privacy sections in the
-same order as the content. Public assets use main's Bricolage Grotesque,
-launcher icon and half-solved Level 1 in Field and Blackwater.
-
-Commit the three root HTML files, _next/ and exported assets with the source.
-Keep .nojekyll so Pages publishes the _next directory.
+Use the Node version in `.nvmrc`, then run `npm ci` and `npm run build`. GitHub Actions publishes only `out/`. The Android source and GPL license are on [main](https://github.com/Tabletop-Games/Pathwise/tree/main). Bricolage Grotesque is distributed under the [SIL OFL](public/OFL.txt).
