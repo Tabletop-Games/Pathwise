@@ -438,6 +438,14 @@ class _MainMenuViewState extends State<MainMenuView>
                       PuzzleId.level(model.highestUnlocked),
                     ),
                   ),
+                  _WheelCard(
+                    key: const ValueKey('wheel-tile'),
+                    palette: palette,
+                    spinReady: spinReady,
+                    unavailable: model.storageError,
+                    waitMs: model.fortuneWait,
+                    onTap: _openWheel,
+                  ),
                   if (context.select<ConnectivityService?, bool>(
                     (service) => service?.state == ConnectivityState.offline,
                   )) ...[
@@ -508,14 +516,6 @@ class _MainMenuViewState extends State<MainMenuView>
                     ),
                     const SizedBox(height: 8),
                   ],
-                  _WheelCard(
-                    key: const ValueKey('wheel-tile'),
-                    palette: palette,
-                    spinReady: spinReady,
-                    unavailable: model.storageError,
-                    waitMs: model.fortuneWait,
-                    onTap: _openWheel,
-                  ),
                   if (availableAchievements > 0)
                     ListTile(
                       leading: const SemanticAssetImage(

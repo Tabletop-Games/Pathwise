@@ -324,7 +324,17 @@ Future<void> _screens(
       await tester.pumpAndSettle();
     }
     // Dialogs and the connection overlay have their own dismissal flows.
-    if (!const {'tip-preview', 'insufficient', 'connection'}.contains(name)) {
+    if (name == 'journey' ||
+        name.startsWith('store-') ||
+        name == 'theme-preview') {
+      expect(find.byType(BackButton), findsNothing, reason: name);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    } else if (!const {
+      'tip-preview',
+      'insufficient',
+      'connection',
+    }.contains(name)) {
       expect(find.byType(BackButton), findsOneWidget, reason: name);
       final back = tester.getRect(find.byType(BackButton));
       expect(back.left, greaterThanOrEqualTo(12), reason: name);

@@ -18,10 +18,16 @@ import 'path_icon.dart';
 
 /// In-body toolbar for pages that already provide their own safe area.
 class GamePageHeader extends StatelessWidget {
-  const GamePageHeader({required this.title, this.trailing, super.key});
+  const GamePageHeader({
+    required this.title,
+    this.trailing,
+    this.showBack = true,
+    super.key,
+  });
 
   final String title;
   final Widget? trailing;
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +41,7 @@ class GamePageHeader extends StatelessWidget {
         final bar = AppBar(
           primary: false,
           automaticallyImplyLeading: false,
-          leading: pageBackButton(context),
+          leading: showBack ? pageBackButton(context) : null,
           titleSpacing: 0,
           title: stacked ? null : heading,
           actions: [if (trailing != null) trailing!, const SizedBox(width: 8)],

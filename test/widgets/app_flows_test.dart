@@ -46,6 +46,10 @@ void main() {
         ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
       );
       await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('wheel-tile'))).dy,
+        lessThan(tester.getTopLeft(find.text('Daily Challenge')).dy),
+      );
       final pills = find.byType(ResourcePill);
       expect(pills, findsNWidgets(3));
       expect(
@@ -175,7 +179,8 @@ void main() {
     await tap(find.byKey(const ValueKey('nav-Journey')));
     expect(find.byType(CampaignJourneyView), findsOneWidget);
     await tap(find.byKey(const ValueKey('nav-Store')));
-    await tester.pageBack();
+    expect(find.byType(BackButton), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('nav-Home')));
     await tester.pumpAndSettle();
     expect(find.byType(CampaignJourneyView), findsNothing);
     expect(find.byKey(const ValueKey('store-card')), findsOneWidget);
@@ -395,7 +400,8 @@ void main() {
       }
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.byKey(const ValueKey('nav-Progress')), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byType(BackButton), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('nav-Home')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
@@ -513,7 +519,8 @@ void main() {
     await tester.tap(_journeyButton());
     await tester.pumpAndSettle();
     expect(find.byType(CampaignJourneyView), findsOneWidget);
-    await tester.pageBack();
+    expect(find.byType(BackButton), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('nav-Home')));
     await tester.pumpAndSettle();
     expect(find.byType(CampaignJourneyView), findsNothing);
     expect(find.text('Journey'), findsOneWidget);
@@ -795,52 +802,71 @@ void main() {
     model.dispose();
   });
 
-  testWidgets(
-    'empty hint wallet offers a coin purchase and disables unconfigured ads',
-    (tester) async {
-      final model = AppModel(
-        storage: MemoryStorage(),
-        snapshot: {
-          'schemaVersion': 4,
-          'premiumAllAccess': true,
-          'attempts': {
-            'daily-checkpoint/2026-11-23/1': {
-              'path': [0],
-              'history': <Object>[],
-              'hints': 3,
-              'milliseconds': 0,
-              'started': true,
+  for (final coins in [0, 50]) {
+    testWidgets(
+      coins == 50 ? 'buying a hint shows the floating receipt and debits once' : 'empty hint wallet offers a coin purchase and disables unconfigured ads',
+      (tester) async {
+        final model = AppModel(
+          storage: MemoryStorage(),
+          snapshot: {
+            'schemaVersion': 4,
+            'archivedCoins': coins,
+            'premiumAllAccess': true,
+            'attempts': {
+              'daily-checkpoint/2026-11-23/1': {
+                'path': [0],
+                'history': <Object>[],
+                'hints': 3,
+                'milliseconds': 0,
+                'started': true,
+              },
             },
           },
-        },
-        today: () => DateTime(2026, 11, 23),
-        loader: (_) async => fixture(),
-      );
-      await tester.pumpWidget(
-        ChangeNotifierProvider.value(value: model, child: const PathwiseApp()),
-      );
-      await tester.ensureVisible(find.text('Resume'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Resume'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Hint · 0 left'));
-      await tester.pumpAndSettle();
-      expect(find.text('Get a hint'), findsOneWidget);
-      final adButton = find.byKey(const ValueKey('hint-watch'));
-      expect(tester.widget<GameButton>(adButton).onPressed, isNull);
-      expect(find.text('Ad hint unavailable'), findsOneWidget);
-      final buy = tester.widget<GameButton>(
-        find.byKey(const ValueKey('hint-buy')),
-      );
-      expect(buy.price, 50);
-      expect(buy.affordable, isFalse);
-      expect(model.hintsRemaining, 0);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await model.flush();
-      model.dispose();
-    },
-  );
-
+          today: () => DateTime(2026, 11, 23),
+          loader: (_) async => fixture(),
+        );
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: model,
+            child: const PathwiseApp(),
+          ),
+        );
+        await tester.ensureVisible(find.text('Resume'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Resume'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hint · 0 left'));
+        await tester.pumpAndSettle();
+        expect(find.text('Get a hint'), findsOneWidget);
+        final adButton = find.byKey(const ValueKey('hint-watch'));
+        expect(tester.widget<GameButton>(adButton).onPressed, isNull);
+        expect(find.text('Ad hint unavailable'), findsOneWidget);
+        final buy = tester.widget<GameButton>(
+          find.byKey(const ValueKey('hint-buy')),
+        );
+        expect(buy.price, 50);
+        expect(buy.affordable, coins == 50);
+        expect(model.hintsRemaining, 0);
+        if (coins == 50) {
+          await tester.tap(find.byKey(const ValueKey('hint-buy')));
+          await tester.pumpAndSettle();
+          expect(model.hintsRemaining, 1);
+          expect(model.coinBalance, 0);
+          expect(find.text('1 hint added'), findsOneWidget);
+          expect(
+            tester.widget<SnackBar>(find.byType(SnackBar)).behavior,
+            SnackBarBehavior.floating,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pumpAndSettle();
+          expect(find.text('1 hint added'), findsNothing);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await model.flush();
+        model.dispose();
+      },
+    );
+  }
   testWidgets('themes and statistics are reachable on a narrow phone', (
     tester,
   ) async {

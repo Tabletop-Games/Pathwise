@@ -53,7 +53,7 @@ class GameNavigation extends StatelessWidget {
       final from = tab ?? GameTab.home;
       final duration = MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 215);
+          : const Duration(milliseconds: 250);
       navigator.pushAndRemoveUntil<void>(
         PageRouteBuilder<void>(
           transitionDuration: duration,
@@ -76,16 +76,20 @@ class GameNavigation extends StatelessWidget {
             return Stack(
               fit: StackFit.expand,
               children: [
-                FractionalTranslation(
-                  translation: Offset(
-                    (1 - t) *
-                        sign *
-                        (Directionality.of(context) == TextDirection.rtl
-                            ? -1
-                            : 1),
-                    0,
+                Opacity(
+                  opacity: (t * 1.6).clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(
+                      32 *
+                          (1 - t) *
+                          sign *
+                          (Directionality.of(context) == TextDirection.rtl
+                              ? -1
+                              : 1),
+                      0,
+                    ),
+                    child: RepaintBoundary(child: child),
                   ),
-                  child: RepaintBoundary(child: child),
                 ),
                 // Keep the bar stationary across the two moving Scaffolds.
                 if (animation.isAnimating)
@@ -276,7 +280,7 @@ class ProgressHub extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 530),
               child: Column(
                 children: [
-                  const GamePageHeader(title: 'Progress'),
+                  const GamePageHeader(title: 'Progress', showBack: false),
                   Expanded(
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
