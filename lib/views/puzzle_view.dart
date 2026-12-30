@@ -381,52 +381,46 @@ class PuzzleView extends StatelessWidget {
                       ),
                     );
                     final feedback = <Widget>[
-                      // Fixed-height status line: the hint message never
-                      // moves the board or the rules button.
-                      SizedBox(
-                        height: 36,
-                        child: Center(
-                          child: model.hintCell != null
-                              ? Material(
-                                  color: palette.surface,
-                                  borderRadius: BorderRadius.circular(18),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 3,
-                                    ),
-                                    child: Semantics(
-                                      liveRegion: true,
-                                      child: Text(
-                                        model.correctedByHint
-                                            ? 'Route corrected'
-                                            : _hintDirection(model),
-                                        style: GameText.label(palette).copyWith(
-                                          color: palette.mutedInk,
-                                          fontWeight: FontWeight.w600,
+                      if (model.endedEarly)
+                        _EarlyFinishCard(
+                          remaining: board.area - model.path.length,
+                          finish: board.checkpoints.length,
+                          undo: model.canUndo ? model.undo : null,
+                        )
+                      else
+                        // Fixed-height status line: the hint message never
+                        // moves the board or the rules button.
+                        SizedBox(
+                          height: 36,
+                          child: Center(
+                            child: model.hintCell != null
+                                ? Material(
+                                    color: palette.surface,
+                                    borderRadius: BorderRadius.circular(18),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 3,
+                                      ),
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Text(
+                                          model.correctedByHint
+                                              ? 'Route corrected'
+                                              : _hintDirection(model),
+                                          style: GameText.label(palette)
+                                              .copyWith(
+                                                color: palette.mutedInk,
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                )
-                              : null,
+                                  )
+                                : null,
+                          ),
                         ),
-                      ),
                       BoardRulesButton(puzzle: board, palette: palette),
-                      if (model.endedEarly)
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 12,
-                          children: [
-                            Text(
-                              '${board.area - model.path.length} ${board.area - model.path.length == 1 ? 'tile' : 'tiles'} left',
-                            ),
-                            FilledButton(
-                              onPressed: model.canClear ? model.clear : null,
-                              child: const Text('Reset board'),
-                            ),
-                          ],
-                        ),
                       if (model.storageError)
                         const Padding(
                           padding: EdgeInsets.only(top: 12),
@@ -1635,6 +1629,79 @@ class _HintAction extends StatelessWidget {
             }
           : null,
       primary: true,
+    );
+  }
+}
+
+class _EarlyFinishCard extends StatelessWidget {
+  const _EarlyFinishCard({
+    required this.remaining,
+    required this.finish,
+    required this.undo,
+  });
+
+  final int remaining;
+  final int finish;
+  final VoidCallback? undo;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final message = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Almost there!',
+          style: GameText.title(palette).copyWith(fontSize: 20),
+        ),
+        Text(
+          "Cover the $remaining highlighted ${remaining == 1 ? 'tile' : 'tiles'} before reaching $finish.",
+          style: GameText.body(palette).copyWith(fontSize: 14),
+        ),
+      ],
+    );
+    final button = GameButton(
+      label: 'Undo',
+      icon: PathGlyph.undo,
+      compact: true,
+      expand: false,
+      onPressed: undo,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: TweenAnimationBuilder<double>(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        tween: Tween(begin: reduced ? 0 : 12, end: 0),
+        builder: (_, dy, child) =>
+            Transform.translate(offset: Offset(0, dy), child: child),
+        child: Semantics(
+          liveRegion: true,
+          child: GameCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 244 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 18) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [message, button],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: message),
+                    const SizedBox(width: 8),
+                    button,
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

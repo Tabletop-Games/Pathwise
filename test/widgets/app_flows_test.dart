@@ -446,6 +446,69 @@ void main() {
     },
   );
 
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'early finish keeps the board in place and offers Undo (reduced motion $reduced)',
+      (tester) async {
+        await tester.binding.setSurfaceSize(
+          reduced ? const Size(320, 640) : const Size(390, 820),
+        );
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final dispatcher = tester.binding.platformDispatcher;
+        dispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+          disableAnimations: reduced,
+        );
+        addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+        final model = AppModel(
+          storage: MemoryStorage(),
+          snapshot: {},
+          loader: (_) async => fixture(),
+        )..setHaptics(false);
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: model,
+            child: const PathwiseApp(),
+          ),
+        );
+        await tester.tap(find.text('Journey'));
+        await tester.pumpAndSettle();
+        await tester.tap(_journeyLevel(1));
+        await tester.pumpAndSettle();
+        final grid = find.byKey(const ValueKey('puzzle-grid'));
+        final before = tester.getRect(grid);
+        for (final cell in [1, 2, 5, 4, 7, 8]) {
+          model.tap(cell);
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.getRect(grid), before);
+        expect(find.text('Almost there!'), findsOneWidget);
+        expect(
+          find.text('Cover the 2 highlighted tiles before reaching 4.'),
+          findsOneWidget,
+        );
+        expect(find.text('Reset board'), findsNothing);
+        expect(find.byIcon(Icons.undo_rounded), findsNWidgets(2));
+        final undo = find.widgetWithText(GameButton, 'Undo');
+        await tester.ensureVisible(undo);
+        await tester.tap(undo);
+        await tester.pumpAndSettle();
+        expect(model.path, [0, 1, 2, 5, 4, 7]);
+        expect(find.text('Almost there!'), findsNothing);
+        model.tap(8);
+        await tester.pump();
+        expect(find.text('Almost there!'), findsOneWidget);
+        model.tap(4);
+        await tester.pump();
+        expect(find.text('Almost there!'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await model.flush();
+        model.dispose();
+      },
+    );
+  }
+
   testWidgets('fast drag, reverse drag, Undo, Clear, Hint and completion', (
     tester,
   ) async {
@@ -482,6 +545,8 @@ void main() {
     expect(model.path, [0, 1]);
     await drag.up();
     await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.undo_rounded), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(model.path, [0]);

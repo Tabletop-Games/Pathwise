@@ -157,6 +157,10 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     duration: const Duration(milliseconds: 220),
     animationBehavior: AnimationBehavior.preserve,
   );
+  late final _missedPulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
   late final AnimationController _completePulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 280),
@@ -621,6 +625,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     _cueClock.dispose();
     _rejection.dispose();
     _checkpointPulse.dispose();
+    _missedPulse.dispose();
     _completePulse.dispose();
     super.dispose();
   }
@@ -628,6 +633,15 @@ class _PuzzleBoardState extends State<PuzzleBoard>
   @override
   void didUpdateWidget(covariant PuzzleBoard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final route = widget.model.path;
+    if (widget.model.complete ||
+        route.isEmpty ||
+        route.last != widget.puzzle.finish ||
+        MediaQuery.disableAnimationsOf(context)) {
+      if (!_missedPulse.isDismissed) _missedPulse.reset();
+    } else if (_missedPulse.isDismissed) {
+      _missedPulse.forward();
+    }
     if (oldWidget.tipStyle != widget.tipStyle) {
       _tracker = _newTracker();
       _settle();
@@ -739,6 +753,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
                       checkpointPulse: _checkpointPulse,
                       pulsedCheckpointCell: () => _pulsedCheckpointCell,
                       completePulse: _completePulse,
+                      missedPulse: _missedPulse,
                       reducedMotion: MediaQuery.disableAnimationsOf(context),
                     ),
                   ),
@@ -1324,6 +1339,7 @@ class _BoardPainter extends CustomPainter {
     this.checkpointPulse,
     this.pulsedCheckpointCell,
     this.completePulse,
+    this.missedPulse,
     this.showTip = false,
     this.showNextCheckpoint = true,
     this.reducedMotion = false,
@@ -1336,6 +1352,7 @@ class _BoardPainter extends CustomPainter {
            if (cueClock != null) cueClock,
            if (checkpointPulse != null) checkpointPulse,
            if (completePulse != null) completePulse,
+           if (missedPulse != null) missedPulse,
          ]),
        );
 
@@ -1346,6 +1363,7 @@ class _BoardPainter extends CustomPainter {
   final AnimationController? checkpointPulse;
   final int? Function()? pulsedCheckpointCell;
   final AnimationController? completePulse;
+  final AnimationController? missedPulse;
 
   /// The static preview paints its own tip. Live boards use the tip layer.
   final bool showTip;
@@ -1440,12 +1458,36 @@ class _BoardPainter extends CustomPainter {
       }
       canvas.restore();
       if (!complete && route.last == puzzle.finish && !visited.contains(cell)) {
+        final t = reducedMotion ? 0.0 : missedPulse?.value ?? 0.0;
+        final glow = (1 - math.cos(4 * math.pi * t)) / 2;
+        final area = tile.deflate(.02);
+        canvas.save();
+        canvas.clipRRect(area);
         canvas.drawRRect(
-          tile.deflate(.045),
+          area,
           Paint()
-            ..color = palette.accent
+            ..color = const Color(0xffffd477)
+                .withValues(alpha: .38 + .42 * glow),
+        );
+        final stripe = Paint()
+          ..strokeWidth = .085
+          ..color = const Color(0xfff69813).withValues(alpha: .45 + .35 * glow);
+        for (double x = area.left - area.width; x < area.right; x += .21) {
+          canvas.drawLine(
+            Offset(x, area.bottom),
+            Offset(x + area.height, area.top),
+            stripe,
+          );
+        }
+        canvas.restore();
+        canvas.drawRRect(
+          area,
+          Paint()
+            ..color = palette.dark
+                ? const Color(0xffffcc66)
+                : const Color(0xffa95305)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = .065,
+            ..strokeWidth = .035,
         );
       }
     }
