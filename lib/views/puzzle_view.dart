@@ -173,25 +173,12 @@ class PuzzleView extends StatelessWidget {
                     onPressed: model.forceCrateForDebug,
                     icon: const PathIcon(PathGlyph.bug),
                   ),
-                if (!timed && puzzle != null && !model.complete)
-                  IconButton(
-                    tooltip: 'Restart puzzle',
-                    icon: const PathIcon(PathGlyph.replay),
-                    onPressed: () => _confirmPuzzleRestart(context, model),
-                  ),
-                if (timed && !attackFinished) ...[
+                if (timed && !attackFinished)
                   IconButton(
                     tooltip: 'Stop Time Attack',
-                    onPressed: () =>
-                        _confirmAttackAction(context, model, false),
+                    onPressed: () => _confirmStopAttack(context, model),
                     icon: const PathIcon(PathGlyph.stop),
                   ),
-                  IconButton(
-                    tooltip: 'Restart Time Attack',
-                    onPressed: () => _confirmAttackAction(context, model, true),
-                    icon: const PathIcon(PathGlyph.replay),
-                  ),
-                ],
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 12),
                   child: ValueListenableBuilder<Duration>(
@@ -320,23 +307,25 @@ class PuzzleView extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
                       ],
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: GameTokens.spaceXs,
-                        runSpacing: GameTokens.space2xs,
-                        children: [
-                          _ControlButton(
-                            icon: PathGlyph.undo,
-                            label: 'Undo',
-                            onPressed: model.canUndo ? model.undo : null,
-                          ),
-                          _ControlButton(
-                            icon: PathGlyph.clear,
-                            label: 'Clear',
-                            onPressed: model.canClear ? model.clear : null,
-                          ),
-                          _HintAction(model: model),
-                        ],
+                      _BoardControls(
+                        undo: _ControlButton(
+                          icon: PathGlyph.undo,
+                          label: 'Undo',
+                          onPressed: model.canUndo ? model.undo : null,
+                        ),
+                        hint: _HintAction(model: model),
+                        end: timed || id.mode == PlayMode.daily
+                            ? _ControlButton(
+                                icon: PathGlyph.clear,
+                                label: 'Clear',
+                                onPressed: model.canClear ? model.clear : null,
+                              )
+                            : _ControlButton(
+                                icon: PathGlyph.replay,
+                                label: 'Restart',
+                                onPressed: () =>
+                                    _confirmPuzzleRestart(context, model),
+                              ),
                       ),
                       const SizedBox(height: 12),
                     ];
@@ -573,7 +562,7 @@ Future<void> _confirmPuzzleRestart(BuildContext context, AppModel model) async {
     builder: (dialog) => GameDialog(
       art: PathIcon(PathGlyph.replay, size: 40, color: context.palette.route),
       title: 'Restart puzzle?',
-      body: 'This clears your route. Your hint balance stays the same.',
+      body: 'Your route and timer will reset. Spent hints won’t be refunded.',
       actions: [
         ActionPill(
           label: 'Keep playing',
@@ -592,16 +581,12 @@ Future<void> _confirmPuzzleRestart(BuildContext context, AppModel model) async {
   }
 }
 
-Future<void> _confirmAttackAction(
-  BuildContext context,
-  AppModel model,
-  bool restart,
-) async {
+Future<void> _confirmStopAttack(BuildContext context, AppModel model) async {
   final accepted = await showGameDialog<bool>(
     context,
     builder: (dialog) => GameDialog(
       art: SemanticAssetImage(SemanticAsset.timeAttack, size: 56),
-      title: restart ? 'Restart Time Attack?' : 'Stop Time Attack?',
+      title: 'Stop Time Attack?',
       body: 'This run’s score and rewards will be discarded.',
       actions: [
         ActionPill(
@@ -609,7 +594,7 @@ Future<void> _confirmAttackAction(
           onTap: () => Navigator.pop(dialog, false),
         ),
         ActionPill(
-          label: restart ? 'Restart' : 'Stop',
+          label: 'Stop',
           tone: ActionTone.primary,
           onTap: () => Navigator.pop(dialog, true),
         ),
@@ -619,12 +604,8 @@ Future<void> _confirmAttackAction(
   if (accepted != true || !context.mounted || model.attack?.finished != false) {
     return;
   }
-  if (restart) {
-    await model.restartAttack();
-  } else {
-    model.stopAttack();
-    Navigator.pop(context);
-  }
+  model.stopAttack();
+  Navigator.pop(context);
 }
 
 class _AttemptStarsRow extends StatelessWidget {
@@ -1706,6 +1687,59 @@ class _EarlyFinishCard extends StatelessWidget {
   }
 }
 
+class _BoardControls extends StatelessWidget {
+  const _BoardControls({
+    required this.undo,
+    required this.hint,
+    required this.end,
+  });
+
+  final Widget undo;
+  final Widget hint;
+  final Widget end;
+
+  @override
+  Widget build(BuildContext context) {
+    final fontSize = GameText.label(context.palette).fontSize!;
+    final scale = math.max(
+      1.0,
+      MediaQuery.textScalerOf(context).scale(fontSize) / fontSize,
+    );
+    const gap = SizedBox(width: GameTokens.spaceXs);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Reserve equal side columns and space for a two-digit hint balance.
+        final side = 104 * scale;
+        final center = 132 * scale;
+        final stacked =
+            bounds.maxWidth < side * 2 + center + 2 * GameTokens.spaceXs;
+        final actions = Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: SizedBox(width: side, child: undo),
+            ),
+            gap,
+            if (!stacked) ...[SizedBox(width: center, child: hint), gap],
+            Flexible(
+              child: SizedBox(width: side, child: end),
+            ),
+          ],
+        );
+        if (!stacked) return actions;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            actions,
+            const SizedBox(height: GameTokens.space2xs),
+            hint,
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// A compact board control. Hint is the one tinted action.
 class _ControlButton extends StatelessWidget {
   const _ControlButton({
@@ -1744,8 +1778,11 @@ class _ControlButton extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 40),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              constraints: BoxConstraints(
+                minHeight: 40,
+                minWidth: primary ? 0 : 104,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
                 color: primary && enabled ? null : fill,
                 gradient: primary && enabled
@@ -1771,6 +1808,7 @@ class _ControlButton extends StatelessWidget {
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   PathIcon(icon, size: 20, color: ink),
                   const SizedBox(width: 6),

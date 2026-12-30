@@ -61,6 +61,16 @@ class _Controls implements BoardControls, RejectionControls {
 }
 
 void main() {
+  test('frame and outer tile corners share a center at every cell size', () {
+    for (final side in [32.0, 64.0, 115.5]) {
+      final inset = 6 + side * (1 - tileExtent) / 2;
+      expect(
+        boardFrameRadius(side, 6) - inset,
+        closeTo(side * tileCorner, 1e-9),
+      );
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     final cache = GameAssetCache.instance;

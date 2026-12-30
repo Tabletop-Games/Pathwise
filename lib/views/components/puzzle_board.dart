@@ -26,8 +26,14 @@ import 'tip_art.dart';
 part 'board_feedback.dart';
 part 'board_pieces.dart';
 
-const tileCorner = .17;
+// Match the rounded face of the stone atlas, in cell units.
+const tileCorner = .08;
 const tileExtent = .94;
+
+RRect _tileFace(Offset center) => RRect.fromRectAndRadius(
+  Rect.fromCenter(center: center, width: tileExtent, height: tileExtent),
+  const Radius.circular(tileCorner),
+);
 
 /// The tile face is inset from the cell boundary on both axes.
 double boardFrameRadius(double cellSize, double padding) =>
@@ -926,14 +932,11 @@ void _paintTile(
     Colors.black,
     highContrast ? .06 : (palette.dark ? .14 : .065),
   )!;
-  final tile = RRect.fromRectAndRadius(
-    Rect.fromCenter(center: center, width: tileExtent, height: tileExtent),
-    const Radius.circular(tileCorner),
-  );
-  final painted = !highContrast && _slab(canvas, center, base, palette);
+  final tile = _tileFace(center);
   canvas.save();
+  canvas.clipRRect(tile);
+  final painted = !highContrast && _slab(canvas, center, base, palette);
   if (!painted) {
-    canvas.clipRRect(tile);
     canvas.drawRect(
       tile.outerRect,
       Paint()
@@ -1418,14 +1421,7 @@ class _BoardPainter extends CustomPainter {
       if (axis.distance > 0) nudge = axis / axis.distance * amount;
     }
     for (var cell = 0; cell < puzzle.area; cell++) {
-      final tile = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: _center(cell),
-          width: tileExtent,
-          height: tileExtent,
-        ),
-        const Radius.circular(tileCorner),
-      );
+      final tile = _tileFace(_center(cell));
       canvas.save();
       if (cell == target) canvas.translate(nudge.dx, nudge.dy);
       _paintTile(
@@ -1456,15 +1452,14 @@ class _BoardPainter extends CustomPainter {
             ..style = PaintingStyle.stroke,
         );
       }
-      canvas.restore();
       if (!complete && route.last == puzzle.finish && !visited.contains(cell)) {
         final t = reducedMotion ? 0.0 : missedPulse?.value ?? 0.0;
         final glow = (1 - math.cos(4 * math.pi * t)) / 2;
-        final area = tile.deflate(.02);
+        const borderWidth = .035;
         canvas.save();
-        canvas.clipRRect(area);
+        canvas.clipRRect(tile);
         canvas.drawRRect(
-          area,
+          tile,
           Paint()
             ..color = const Color(0xffffd477)
                 .withValues(alpha: .38 + .42 * glow),
@@ -1472,24 +1467,25 @@ class _BoardPainter extends CustomPainter {
         final stripe = Paint()
           ..strokeWidth = .085
           ..color = const Color(0xfff69813).withValues(alpha: .45 + .35 * glow);
-        for (double x = area.left - area.width; x < area.right; x += .21) {
+        for (double x = tile.left - tile.width; x < tile.right; x += .21) {
           canvas.drawLine(
-            Offset(x, area.bottom),
-            Offset(x + area.height, area.top),
+            Offset(x, tile.bottom),
+            Offset(x + tile.height, tile.top),
             stripe,
           );
         }
         canvas.restore();
         canvas.drawRRect(
-          area,
+          tile.deflate(borderWidth / 2),
           Paint()
             ..color = palette.dark
                 ? const Color(0xffffcc66)
                 : const Color(0xffa95305)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = .035,
+            ..strokeWidth = borderWidth,
         );
       }
+      canvas.restore();
     }
 
     final glowingWalls = move?.reason == MoveRejection.wall
