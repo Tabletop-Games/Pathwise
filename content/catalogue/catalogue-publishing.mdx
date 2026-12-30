@@ -9,7 +9,7 @@ No paid hosting, domain, backend, account system or database is involved. Everyt
 
 ## Repository transition
 
-[Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue) mirrors signed campaign releases separately from the Android APK. Catalogue 1 covers levels 1–100,000 in ten packs. Each release holds one pack and its SHA256SUMS file. For example, [pack-000010](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/tag/pack-000010) covers levels 90,001 to 100,000. The original catalogue-v1 release is retained for reference. Trust still comes from the public key in the game.
+[Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue) mirrors signed campaign releases separately from the Android APK. Catalogue 1 covers levels 1–100,000 in ten packs. Each release holds one pack and its SHA256SUMS file. For example, [pack-000010](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/tag/pack-000010) covers levels 90,001 to 100,000. Trust still comes from the public key in the game.
 
 Build 15 uses the three mirrors below. Its GitHub manifest URL resolves through **Latest** on the app repository. Keep that designation on the catalogue release and preserve all original tags while those clients depend on it. When publishing an APK with GitHub CLI, use `--latest=false`. Never copy a new manifest over an existing release.
 
