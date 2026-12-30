@@ -579,9 +579,9 @@ void main() {
       expect(result.newPacks, [1, 2]);
       expect(result.manifest.totalLevels, 12);
       expect(result.manifest.channel, 'development');
-      expect(File('${out.path}/pack-000001.pwc').existsSync(), isTrue);
+      expect(File('${out.path}/pack-000001.pwlp').existsSync(), isTrue);
       final reader = PackReader.parse(
-        File('${out.path}/pack-000002.pwc').readAsBytesSync(),
+        File('${out.path}/pack-000002.pwlp').readAsBytesSync(),
       );
       expect(reader.header.firstLevel, 7);
       expect(reader.header.development, isTrue);
@@ -597,7 +597,7 @@ void main() {
       expect(good.levels, 12);
       expect(good.packs, 2);
 
-      final pack = File('${out.path}/pack-000001.pwc');
+      final pack = File('${out.path}/pack-000001.pwlp');
       final bytes = pack.readAsBytesSync();
       bytes[bytes.length - 3] ^= 1;
       pack.writeAsBytesSync(bytes);
@@ -638,16 +638,17 @@ void main() {
       () async {
         export();
         signManifestFile(out, keyFile, 'test');
-        final before = File('${out.path}/pack-000001.pwc').readAsBytesSync();
-        final beforeTwo = File('${out.path}/pack-000002.pwc').readAsBytesSync();
+        final before = File('${out.path}/pack-000001.pwlp').readAsBytesSync();
+        final beforeTwo = File('${out.path}/pack-000002.pwlp')
+            .readAsBytesSync();
 
         await run(List.generate(6, (i) => i + 13), into: dir);
         final result = export(version: 2);
         expect(result.newPacks, [3]);
         expect(result.reusedPacks, [1, 2]);
-        expect(File('${out.path}/pack-000001.pwc').readAsBytesSync(), before);
+        expect(File('${out.path}/pack-000001.pwlp').readAsBytesSync(), before);
         expect(
-          File('${out.path}/pack-000002.pwc').readAsBytesSync(),
+          File('${out.path}/pack-000002.pwlp').readAsBytesSync(),
           beforeTwo,
         );
         // The old signature is gone: the new manifest must be signed again.
@@ -677,7 +678,7 @@ void main() {
 
     test('a pack that was changed after publishing is never overwritten', () {
       export();
-      final file = File('${out.path}/pack-000001.pwc');
+      final file = File('${out.path}/pack-000001.pwlp');
       final bytes = file.readAsBytesSync();
       bytes[70] ^= 1;
       file.writeAsBytesSync(bytes);
@@ -796,7 +797,7 @@ void main() {
       expect(out.listSync(), hasLength(2));
       for (final n in [1, 2]) {
         final dir = Directory('${out.path}/pack-00000$n');
-        final file = 'pack-00000$n.pwc';
+        final file = 'pack-00000$n.pwlp';
         expect(dir.listSync(), hasLength(2));
         final bytes = File('${dir.path}/$file').readAsBytesSync();
         expect(bytes, File('${packs.path}/$file').readAsBytesSync());
@@ -862,7 +863,7 @@ void main() {
       for (final mirror in config.mirrors) {
         expect(
           mirror.packUri(entry).toString(),
-          'https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/download/pack-000002/pack-000002.pwc',
+          'https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/download/pack-000002/pack-000002.pwlp',
         );
       }
       expect(
@@ -903,7 +904,7 @@ void main() {
         ..writeAsStringSync('${hexOf(testSeed)}\n');
       signManifestFile(packs, keyFile, 'test');
       final assets = scratch('bundle');
-      File('${assets.path}/pack-000009.pwc').writeAsBytesSync([1]);
+      File('${assets.path}/pack-000009.pwlp').writeAsBytesSync([1]);
       bundleCatalogue(
         packs: packs,
         assets: assets,
@@ -914,8 +915,8 @@ void main() {
           repository: 'owner/repo',
         ),
       );
-      expect(File('${assets.path}/pack-000009.pwc').existsSync(), isFalse);
-      expect(File('${assets.path}/pack-000001.pwc').existsSync(), isTrue);
+      expect(File('${assets.path}/pack-000009.pwlp').existsSync(), isFalse);
+      expect(File('${assets.path}/pack-000001.pwlp').existsSync(), isTrue);
       expect(File('${assets.path}/config.json').existsSync(), isTrue);
       expect(
         () => bundleCatalogue(
@@ -972,7 +973,7 @@ void main() {
         ],
       );
       final assets = scratch('release');
-      File('${assets.path}/pack-000001.pwc').writeAsBytesSync(bytes);
+      File('${assets.path}/pack-000001.pwlp').writeAsBytesSync(bytes);
       File('${assets.path}/manifest.json').writeAsBytesSync(manifest.toBytes());
       File('${assets.path}/manifest.sig').writeAsBytesSync(
         encodeSignatureFile('test', ed25519SignForTest(manifest.toBytes())),
@@ -985,7 +986,7 @@ void main() {
         ),
       );
       expect(checkReleaseCatalogue(assets), isEmpty);
-      File('${assets.path}/pack-000001.pwc').deleteSync();
+      File('${assets.path}/pack-000001.pwlp').deleteSync();
       expect(checkReleaseCatalogue(assets), isNotEmpty);
     });
   });

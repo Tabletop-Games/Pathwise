@@ -170,7 +170,7 @@ void main() {
       fixture.manifest.entryNumbered(2)!,
       fixture.packs[2]!,
     );
-    final file = File('${root.path}/packs/${packFileName(2)}');
+    final file = File('${root.path}/packs/pack-000002.pwc');
     final bytes = file.readAsBytesSync();
     bytes[bytes.length - 5] ^= 0xFF;
     file.writeAsBytesSync(bytes);
@@ -191,7 +191,7 @@ void main() {
       fixture.manifest.entryNumbered(2)!,
       fixture.packs[2]!,
     );
-    File('${root.path}/packs/${packFileName(2)}').deleteSync();
+    File('${root.path}/packs/pack-000002.pwc').deleteSync();
     final reopened = open0();
     await reopened.open();
     expect(reopened.availability(30), LevelAvailability.needsDownload);
@@ -348,11 +348,11 @@ void main() {
       await store.appendPartial('pack-000002.pwc.abc', [1, 2, 3]);
       expect(await store.installed(), isEmpty);
       expect(await store.read(2), isNull);
-      expect(await store.readPartial('pack-000002.pwc.abc'), [1, 2, 3]);
+      expect(await store.readPartial('pack-000002.pwlp.abc'), [1, 2, 3]);
       await store.appendPartial('pack-000002.pwc.abc', [4]);
-      expect(await store.readPartial('pack-000002.pwc.abc'), [1, 2, 3, 4]);
+      expect(await store.readPartial('pack-000002.pwlp.abc'), [1, 2, 3, 4]);
       await store.discardPartial('pack-000002.pwc.abc');
-      expect(await store.readPartial('pack-000002.pwc.abc'), isEmpty);
+      expect(await store.readPartial('pack-000002.pwlp.abc'), isEmpty);
     });
 
     test('a write that never finished leaves nothing behind', () async {

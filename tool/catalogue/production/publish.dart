@@ -114,7 +114,9 @@ List<String> bundleCatalogue({
   assets.createSync(recursive: true);
   for (final file in assets.listSync().whereType<File>()) {
     final name = file.uri.pathSegments.last;
-    if (name.startsWith('pack-') && name.endsWith('.pwc')) file.deleteSync();
+    if (name.startsWith('pack-') &&
+        (name.endsWith('.pwlp') || name.endsWith('.pwc')))
+      file.deleteSync();
   }
   final written = <String>[];
   for (final number in packNumbers) {

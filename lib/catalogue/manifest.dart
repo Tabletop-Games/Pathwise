@@ -11,8 +11,8 @@ import 'versions.dart';
 String packReleaseTag(int number) =>
     'pack-${number.toString().padLeft(6, '0')}';
 
-/// The file name of pack [number], such as `pack-000001.pwc`.
-String packFileName(int number) => '${packReleaseTag(number)}.pwc';
+/// The file name of pack [number], such as `pack-000001.pwlp`.
+String packFileName(int number) => '${packReleaseTag(number)}.pwlp';
 
 /// The first level of pack [number] when every pack holds [packSize] levels.
 int firstLevelOfPack(int number, int packSize) => (number - 1) * packSize + 1;

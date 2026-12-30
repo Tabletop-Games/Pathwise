@@ -69,7 +69,9 @@ final class DirectoryPackStore implements PackStore {
     _prepared = true;
   }
 
-  File _packFile(int number) => File('${_packs.path}/${packFileName(number)}');
+  // Keep build 15 private cache keys stable across public filename changes.
+  File _packFile(int number) =>
+      File('${_packs.path}/${packReleaseTag(number)}.pwc');
 
   /// Writes [bytes] to [target] by staging a file and renaming it over the
   /// target, so a reader sees the old file or the new one, never part of one.
@@ -150,7 +152,8 @@ final class DirectoryPackStore implements PackStore {
     return _atomicWrite(_manifestFile, out.takeBytes());
   }
 
-  File _partialFile(String name) => File('${_partial.path}/$name.part');
+  File _partialFile(String name) =>
+      File('${_partial.path}/${name.replaceFirst('.pwlp.', '.pwc.')}.part');
 
   @override
   Future<Uint8List> readPartial(String name) async {
