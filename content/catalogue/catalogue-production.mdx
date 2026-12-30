@@ -3,7 +3,7 @@ title: "Catalogue production"
 description: "Produce, resume, certify and reproduce campaign boards."
 ---
 
-Campaign levels are not generated on the player's phone. They are produced ahead of time on a developer machine, certified, packed into signed binary files and shipped: the first 10,000 levels inside the APK and the rest as downloads. The goal is a catalogue of up to 1,000,000 levels in which every board is certified, none is a fallback or a downgrade, and none repeats another.
+Campaign levels are not generated on the player's phone. They are produced ahead of time on a developer machine, certified, packed into signed binary files and shipped: the first 10,000 levels inside the APK and the rest as downloads. Every board must pass certification at its assigned difficulty and be distinct from all earlier boards.
 
 `tool/validate_catalogue.dart` is the production system. It is the same tool that was the catalogue validator: it keeps the engine, the exact solver, the logic engine, structural generation, workers and diagnostics, and adds a deterministic production pipeline on top.
 
@@ -134,6 +134,20 @@ build/validate_catalogue retry --dir catalogue/run --budget 1000 --workers 8
 ```
 
 Run it until `status` shows no unresolved levels. The candidate numbering continues, up to candidate 4,095 per level. If a level stays unresolved, the engine cannot yet build its spec: improve the engine ([puzzle engine](/engineering/puzzle-engine/)), and produce that pack again in a new directory.
+
+### Plan for ten million levels
+
+The target requires 1,000 full packs. The first ten occupy 4,118,161 bytes, so a linear estimate is 412 MB before mirror replication. Measure each batch as difficulty changes. The signed manifest determines availability. A target or a successful sample does not unlock any new levels.
+
+| Proposed publication | New packs | Last level |
+| --- | --- | --- |
+| Catalogue 1 (published) | 000001–000010 | 100,000 |
+| Catalogue 2 | 000011–000100 | 1,000,000 |
+| Catalogues 3–11 | 100 each | 10,000,000 |
+
+Work in resumable ranges using the same accepted ledger. The dedicated publisher allows at most 100 new packs per release. If a smaller batch ships, adjust later version numbers. A stand-alone high-level sample cannot prove global uniqueness. Never splice one into production.
+
+Before extending player access, stress-test cloud and local saves separately from content delivery. The current cloud envelope caps encoded data at 2 MiB and decoded data at 64 MiB. Test a representative history with times, stars, hints and transactions, including round trips through existing saves and offline progress. Successfully rendering a distant Journey stop does not establish that its history fits.
 
 ### Extend to 1,000,000
 

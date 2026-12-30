@@ -7,6 +7,14 @@ The campaign beyond the first 10,000 levels is downloaded. This page covers wher
 
 No paid hosting, domain, backend, account system or database is involved. Everything is a public, versioned, immutable file on a free public host, checked by the app against a signed manifest.
 
+## Repository transition
+
+[Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue) mirrors signed campaign releases separately from the Android APK. Catalogue 1 covers levels 1–100,000 in ten packs. The archive carries the original manifest, signature and pack bytes. Its SHA256SUMS file is for transport checks. Trust still comes from the public key in the game.
+
+Build 15 uses the three mirrors below. Its GitHub manifest URL resolves through **Latest** on the app repository. Keep that designation on the catalogue release and preserve all original tags while those clients depend on it. When publishing an APK with GitHub CLI, use `--latest=false`. Never copy a new manifest over an existing release.
+
+For a candidate build, pass `--repo Tabletop-Games/Pathwise-Catalogue` and an isolated `--assets` directory to `bundle`. Check that only the two GitHub templates change. Test each mirror in isolation because the downloader returns the first valid manifest. A valid cached npm response can hide a broken GitHub fallback. Changing the repository for new builds does not update installed clients.
+
 ## Mirrors
 
 The app tries these in order and falls over to the next on any failure (network error, HTTP error, wrong size, wrong checksum):
@@ -25,7 +33,7 @@ A partly downloaded pack carries over to the next mirror. Packs are immutable, s
 
 For catalogue version *v*, the tool prepares these in publication order:
 
-1. One public npm package per new 10,000-puzzle pack. The names run from `@tabletop-games/pathwise-pack-000001` through `@tabletop-games/pathwise-pack-000100`. The six-digit suffix matches the binary file. Each package contains its single binary under `packs/` and is published at `1.0.0`. A pack is about 0.4 MB (see [measured sizes](/catalogue/catalogue-production/#measured-sizes)).
+1. One public npm package per new 10,000-puzzle pack. For example, `@tabletop-games/pathwise-pack-001000` holds levels 9,990,001–10,000,000. The six-digit suffix matches the binary file. Each package contains its single binary under `packs/` and is published at `1.0.0`. A pack is about 0.4 MB (see [measured sizes](/catalogue/catalogue-production/#measured-sizes)).
 2. One release in `Tabletop-Games/Pathwise`, tagged `catalogue-v<v>` (starting at `catalogue-v1`). It contains the new packs and the signed manifest as assets. The newest release serves `releases/latest/download/manifest.json`.
 3. The npm package `@tabletop-games/pathwise-catalogue`, version `1.<v>.0`, containing `manifest.json` and `manifest.sig`. The app requests major version `1` to find the newest manifest.
 
@@ -64,6 +72,18 @@ Everything here runs on your machine. The tool prints the commands and never run
    curl -sSL https://github.com/Tabletop-Games/Pathwise/releases/download/catalogue-v1/pack-000002.pwc | shasum -a 256
    ```
 6. Optionally purge the manifest on jsDelivr so players see it sooner (see jsDelivr's purge documentation).
+
+### Verify the dedicated mirror
+
+Use the [catalogue tools](https://github.com/Tabletop-Games/Pathwise-Catalogue#readme) with the pinned application checkout. Keep a full export locally. Archive the next signed pair in a new version directory and review the cumulative entries before preparing a draft. Draft preparation re-certifies the complete export and compares GitHub asset digests. Only the new packs, both manifest files and checksums go into the release.
+
+```sh
+cd Pathwise-Catalogue
+python3 -m unittest
+python3 catalogue.py --app ../Pathwise audit
+```
+
+For future batches publish and check the new immutable pack files first. Verify the dedicated release and the original GitHub fallback before moving the npm manifest. Never run the generated publish script unattended during the transition. Check manifest and signature bytes on each mirror after publication.
 
 ### Extending later
 
