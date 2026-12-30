@@ -168,7 +168,7 @@ build/validate_catalogue export --dir catalogue/run --out catalogue/packs
 build/validate_catalogue sign --manifest catalogue/packs --key ~/pathwise-keys/signing.key --key-id 2026-a
 ```
 
-`export` writes `pack-000001.pwc` and so on and an unsigned `manifest.json`. It writes only complete packs from an unbroken run starting at pack 1, reads every level back from the packed file and compares it with the log, and refuses to overwrite a pack that differs. Packs already in `--out` are kept byte for byte.
+`export` writes `pack-000001.pwlp` and so on and an unsigned `manifest.json`. It writes only complete packs from an unbroken run starting at pack 1, reads every level back from the packed file and compares it with the log, and refuses to overwrite a pack that differs. Packs already in `--out` are kept byte for byte.
 
 ### Verify
 
