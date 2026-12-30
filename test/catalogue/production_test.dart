@@ -1,6 +1,7 @@
 @Timeout(Duration(minutes: 6))
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -27,6 +28,7 @@ import '../../tool/catalogue/production/produce.dart';
 import '../../tool/catalogue/production/publish.dart';
 import '../../tool/catalogue/production/verify.dart';
 import '../../tool/catalogue/production/workspace.dart';
+import '../../tool/modal/search_cache.dart';
 import '../support/catalogue_fixture.dart';
 
 const identity = EngineIdentity(
@@ -412,6 +414,61 @@ void main() {
         expect(UnresolvedLog(dir.unresolved).read(), isEmpty);
       },
     );
+
+    test(
+      'out-of-order searches reproduce local records byte for byte',
+      () async {
+        final sample = List.generate(12, (i) => 100001 + i);
+        final file = File('${scratch('search').path}/search.jsonl');
+        final rows = [identity.id];
+        var rejected = 0;
+        for (final level in sample.reversed) {
+          final prefix = <List<Object>>[];
+          for (var i = 0; i <= maxCandidate; i++) {
+            final result = generateCandidate(level, i);
+            if (result.valid) {
+              rows.add(
+                jsonEncode([
+                  level,
+                  prefix,
+                  base64Encode(result.record!),
+                  result.milliseconds,
+                ]),
+              );
+              break;
+            }
+            prefix.add([result.primary, result.cheap, result.milliseconds]);
+            rejected++;
+          }
+        }
+        expect(rejected, greaterThan(0));
+        file.writeAsStringSync(rows.join('\n'));
+        final original = recordsOf(await run(sample));
+        final cached = SearchCache(InlineRunner(), file, identity.id, sample);
+        final replay = recordsOf(await run(sample, runner: cached));
+        expect(replay.length, sample.length);
+        expect(replay, original);
+      },
+    );
+
+    test('rejects stale, missing and repeated search data', () {
+      final file = File('${scratch('search').path}/search.jsonl');
+      final first = generateCandidate(100003, 0);
+      expect(first.valid, isTrue);
+      final row = jsonEncode([100003, [], base64Encode(first.record!), 0]);
+      for (final rows in [
+        'old\n$row',
+        'current',
+        'current\n$row\n$row',
+        'current\n[1,[]]',
+      ]) {
+        file.writeAsStringSync(rows);
+        expect(
+          () => SearchCache(InlineRunner(), file, 'current', [100003]),
+          throwsFormatException,
+        );
+      }
+    });
 
     test('the result does not depend on the number of workers', () async {
       final single = recordsOf(await run(levels));
