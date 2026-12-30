@@ -17,7 +17,7 @@ The campaign beyond the first 10,000 levels is downloaded. This page covers wher
 
 The downloader fetches manifest.json and manifest.sig from the same source and verifies the signature with the trusted key in the app. A failed request or invalid pair triggers the fallback. Cached copies can lag behind a promotion. Both sources point to the same pack downloads, so a GitHub Releases outage can delay new levels. Installed packs remain playable offline. Partial downloads can resume on a later attempt when the host supports HTTP Range. The app verifies the size and SHA-256 against the signed manifest.
 
-For packs 000001 through 000010, the original `.pwc` file and its `SHA256SUMS` remain available alongside the identical `.pwlp` download. Compare either file to the same SHA-256 digest in the signed manifest. New releases use only `.pwlp` and `SHA256SUMS`. Installed and partial downloads keep their private build 15 cache names across upgrades.
+Each release has exactly two uploaded assets. Download the `.pwlp` file and `SHA256SUMS` into the same directory and run `shasum -a 256 -c SHA256SUMS`. The publisher also verifies the pack against the signed manifest. Installed and partial downloads keep their private build 15 cache names across upgrades.
 
 The bundle command writes these templates into `assets/catalogue/config.json`. The six-digit pack tag comes from the pack number. The Latest badge has no effect on discovery.
 
