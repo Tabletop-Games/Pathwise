@@ -145,7 +145,7 @@ The target requires 1,000 full packs. The first ten occupy 4,118,161 bytes, so a
 | Catalogue 2 | 000011–000100 | 1,000,000 |
 | Catalogues 3–11 | 100 each | 10,000,000 |
 
-Work in resumable ranges using the same accepted ledger. The dedicated publisher allows at most 100 new packs per release. If a smaller batch ships, adjust later version numbers. A stand-alone high-level sample cannot prove global uniqueness. Never splice one into production.
+Work in resumable ranges using the same accepted ledger. The dedicated publisher allows at most 100 new packs per signed catalogue version, with a separate release for each pack. If a smaller batch ships, adjust later version numbers. A stand-alone high-level sample cannot prove global uniqueness. Never splice one into production.
 
 Before extending player access, stress-test cloud and local saves separately from content delivery. The current cloud envelope caps encoded data at 2 MiB and decoded data at 64 MiB. Test a representative history with times, stars, hints and transactions, including round trips through existing saves and offline progress. Successfully rendering a distant Journey stop does not establish that its history fits.
 
@@ -186,7 +186,7 @@ build/validate_catalogue reproduce --packs catalogue/packs --level 137
 build/validate_catalogue publish-prepare --packs catalogue/packs --out catalogue/publish-v1
 ```
 
-Then publish as described in [catalogue publishing](/catalogue/catalogue-publishing/). When extending the same export directory, the tool increments the catalogue version and release tag. Each new pack uses its own npm package at `1.0.0`.
+Then publish as described in [catalogue publishing](/catalogue/catalogue-publishing/). When extending the same export directory, the tool increments the catalogue version and legacy batch tag. Each new pack uses its own npm package at `1.0.0`.
 
 ### Bundle pack 1 into the app
 

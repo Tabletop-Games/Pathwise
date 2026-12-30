@@ -17,7 +17,7 @@ An app reads a pack only when the format version and the rules version both equa
 
 ## Packs
 
-A pack holds the levels `(n-1) × 10,000 + 1` to `n × 10,000`. Pack `000001` is levels 1–10,000, pack `000100` is levels 990,001–1,000,000. The file is `pack-NNNNNN.pwc`. Development fixtures use a smaller pack size; production packs hold exactly 10,000.
+A pack holds the levels `(n-1) × 10,000 + 1` to `n × 10,000`. Pack `000001` is levels 1–10,000, pack `000100` is levels 990,001–1,000,000. The file is `pack-NNNNNN.pwc`. The extension stands for Pathwise Catalogue, the binary format read by the game. Development fixtures use a smaller pack size; production packs hold exactly 10,000.
 
 All integers are little-endian.
 
@@ -125,7 +125,7 @@ The decoded profile has no technique counts and no formation list; it has the ba
 
 - `channel` is `production` or `development`. A store release accepts only `production`.
 - Packs are listed in order with no gaps. Every pack but the last holds `packSize` levels.
-- `package` and `version` name the npm package and exact version that hold the pack; `tag` names the GitHub release. Mirrors build version-pinned URLs from them, so the bytes behind a URL never change.
+- `package` and `version` name the npm package and exact version that hold the pack. The signed `tag` identifies the legacy GitHub batch. The dedicated mirror derives `pack-NNNNNN` from the pack number, independently of the batch tag. Both downloads must match the signed size and SHA-256.
 - `since` is the catalogue version in which the pack was first published. It is also in the pack header.
 
 A new manifest keeps every earlier entry unchanged and appends. An app that has a pack refuses a manifest that lists it differently: packs are immutable.
