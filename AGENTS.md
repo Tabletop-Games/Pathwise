@@ -6,12 +6,12 @@ Pathwise is a pre-release, Android-only, local-first Flutter route-puzzle game b
 
 ## Product policy
 
-- **Android only.** Do not build, test, investigate or modify iOS. Do not add iOS CI jobs or iOS code paths. The `ios/` directory is dormant scaffolding excluded from analysis; see [docs/development.md](docs/development.md#android-only).
+- **Android only.** Do not build, test, investigate or modify iOS. Do not add iOS CI jobs or iOS code paths. The `ios/` directory is dormant scaffolding excluded from analysis; see [development](https://tabletop-games.github.io/Pathwise/development/development/#android-only).
 - **Offline-capable.** Daily Challenge, Time Attack, tutorials, every coin purchase and every campaign level that is installed work without a network. The first 10,000 campaign levels ship in the APK; later levels download once, in packs, and then stay. Reaching a pack that is not installed says that it needs a connection and never blocks other modes. Ads, Google Play Billing, Play Games (sign-in and cloud save) and pack downloads need connectivity, and they fail gracefully. `ConnectivityService` is the only place that decides whether the device is online; screens never probe the network. Gameplay never waits for a network feature.
-- **No hosted backend.** Do not add Cloud Run, Firestore, custom APIs, paid hosting, domains or backend-issued identities. The campaign packs are static, signed, immutable files on free public hosts (jsDelivr and UNPKG over npm, GitHub Releases); see [catalogue publishing](docs/catalogue-publishing.md). Progress syncs through Google Play Games Saved Games ([docs/cloud-saves.md](docs/cloud-saves.md)). The client is not tamper-proof and the docs say so.
+- **No hosted backend.** Do not add Cloud Run, Firestore, custom APIs, paid hosting, domains or backend-issued identities. The campaign packs are static, signed, immutable files on free public hosts (jsDelivr and UNPKG over npm, GitHub Releases); see [catalogue publishing](https://tabletop-games.github.io/Pathwise/catalogue/catalogue-publishing/). Progress syncs through Google Play Games Saved Games ([cloud saves](https://tabletop-games.github.io/Pathwise/engineering/cloud-saves/)). The client is not tamper-proof and the docs say so.
 - **Pre-release: no historical compatibility.** There are no existing players. Do not write or keep migrations, legacy readers, old identifiers, old generation versions or compensation for earlier development builds. Keep one current save schema and one current cloud envelope. Current-format validation, corruption detection, transaction integrity and real purchase restoration stay.
-- **Current product facts live in [docs/](docs/)**: [gameplay](docs/gameplay.md), [puzzle engine](docs/puzzle-engine.md), [catalogue production](docs/catalogue-production.md), [catalogue format](docs/catalogue-format.md), [catalogue publishing](docs/catalogue-publishing.md), [economy](docs/economy.md), [design system](docs/design-system.md), [architecture](docs/architecture.md), [monetization](docs/monetization.md), [cloud saves](docs/cloud-saves.md), [security](docs/security.md), [Play Games](docs/play-games.md), [development](docs/development.md), [release](docs/release.md), [Play Console setup](docs/play-console-setup.md). Read the one you are changing before changing it. Do not infer product rules from an old test.
-- **Puzzle quality is logical structure, not counts.** A board is accepted only when it has one solution, logic can solve it without guessing, and every wall formation, ice cell and gate changes how it is solved. Never raise difficulty by adding walls, mechanics or cells, or by removing checkpoints. Change the generator only together with `docs/puzzle-engine.md`, the tests in `test/domain/`, and `generationVersion` if boards change. The campaign is a catalogue produced by `tool/validate_catalogue.dart` ([catalogue production](docs/catalogue-production.md)). A generator change affects only levels produced after it; published packs never change, and an engine change that would make them wrong is a `gameplayRulesVersion` bump. Never weaken a gate, accept a downgraded or fallback board, or relax a test to meet an acceptance target; a level that cannot be built stays unresolved and is reported. See [puzzle engine](docs/puzzle-engine.md).
+- Check the implementation and tests first. Human guides live in `content/` on `gh-pages`. Use a local worktree or [the documentation](https://tabletop-games.github.io/Pathwise/). Never infer product rules from old tests.
+- **Puzzle quality is logical structure, not counts.** A board is accepted only when it has one solution, logic can solve it without guessing, and every wall formation, ice cell and gate changes how it is solved. Never raise difficulty by adding walls, mechanics or cells, or by removing checkpoints. Change the generator only together with the puzzle engine guide, the tests in `test/domain/`, and `generationVersion` if boards change. The campaign is a catalogue produced by `tool/validate_catalogue.dart` ([catalogue production](https://tabletop-games.github.io/Pathwise/catalogue/catalogue-production/)). A generator change affects only levels produced after it; published packs never change, and an engine change that would make them wrong is a `gameplayRulesVersion` bump. Never weaken a gate, accept a downgraded or fallback board, or relax a test to meet an acceptance target; a level that cannot be built stays unresolved and is reported. See [puzzle engine](https://tabletop-games.github.io/Pathwise/engineering/puzzle-engine/).
 - Do not invent economic rates or gameplay rules. Economy values live in `lib/model/economy.dart`, `lib/model/journey.dart` and `lib/model/progression.dart`. Keep chapter rewards indexed by the chapter being claimed. Simulate continuing pack releases by default and use `--live` to test the manifest ceiling. Research mastery and visual theme mastery are separate. ThemeStage defines permanent cosmetic upgrades and their first-unlock pricing. Keep both optional. Star thresholds live in `lib/logic/star_rating.dart`.
 
 ## Design work
@@ -37,7 +37,7 @@ Before any substantial UI, UX, theme, artwork, animation or screen work, load th
 Run before every commit, and expect CI to run the same:
 
 ```sh
-dart format --output=none --set-exit-if-changed .
+dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze --no-pub
 flutter test --no-pub
 dart run tool/economy_simulation.dart
@@ -45,13 +45,13 @@ dart run tool/validate_catalogue.dart modes --daily 30 --attack 10
 # CI also produces, signs and verifies a small development catalogue with the same tool (see verify.yml)
 ```
 
-Release-affecting changes also need the Android debug APK, the minified release APK and AAB, and the R8 checks in [docs/release.md](docs/release.md). Analyzer infos fail CI. Do not use `continue-on-error` for a correctness check. Do not claim a build, test or emulator run that did not happen.
+Release-affecting changes also need the Android debug APK, the minified release APK and AAB, and the R8 checks in [the release checklist](https://tabletop-games.github.io/Pathwise/development/release/). Analyzer infos fail CI. Do not use `continue-on-error` for a correctness check. Do not claim a build, test or emulator run that did not happen.
 
 ## Keep the repository in step with the code
 
 A change is not finished until the repository matches it. When you add, change or remove a feature:
 
-1. Update the relevant document in `docs/`.
+1. Link a companion `gh-pages` PR for product, tooling, release or design changes. Update the relevant MDX, run `npm run reference` with GAME_DIR pointing at this checkout and inspect the diff. Publish compatible replacements before removing old paths.
 2. Update this file and the design skill if a rule or reusable principle changed.
 3. Update or rewrite the affected tests. Delete tests of removed behaviour. Do not weaken a test to make it pass; a failing test that finds a real defect stays.
 4. Delete superseded code, orphaned assets, unused dependencies and unused tooling.
@@ -66,8 +66,8 @@ Do not add a new audit report or historical document for each task. History belo
 - Work on a branch, open a pull request into `main`, and never force-push or rewrite shared history. Do not merge your own pull request unless asked.
 - Never commit credentials. CI scans tracked files for private keys and tokens.
 
-For Android startup changes, follow the first-frame rules in [the design system](docs/design-system.md#first-playable-frame) and run `test/widgets/startup_theme_test.dart` alongside the affected flows.
+For Android startup changes: Decode board surfaces, medallions, mechanics and both gate states alongside local startup work. Resolve the equipped tip before presenting Home. Keep Journey scenery and Fortune Wheel painter assets scoped to those features. Yield between Android sound batches. Never wait for network services to accept a Play tap. On a cold launch, tap Play once on the first Home frame and check the first puzzle frame for an artwork swap. See [the design system](https://tabletop-games.github.io/Pathwise/design/design-system/#first-playable-frame) and run `test/widgets/startup_theme_test.dart` alongside the affected flows.
 
 ## Runtime checks
 
-For changes to Journey image ownership or routing, exercise repeated tab transitions and verify cleanup after leaving the last map. See [performance checks](docs/development.md#release-performance-checks).
+For changes to Journey image ownership or routing, exercise repeated tab transitions and verify cleanup after leaving the last map. See [performance checks](https://tabletop-games.github.io/Pathwise/development/development/#release-performance-checks).
