@@ -56,7 +56,9 @@ export default async function Page({ params }) {
       )}
       <DocsTitle>{title}</DocsTitle>
       <DocsDescription>{description}</DocsDescription>
-      <DocsBody>
+      <DocsBody
+        className={page.slugs[0] === "legal" ? "legal-sections" : undefined}
+      >
         <Body components={components} />
       </DocsBody>
       <div className="flex flex-wrap items-center gap-2">
