@@ -13,7 +13,7 @@ No paid hosting, domain, backend, account system or database is involved. Everyt
 
 Build 15 uses the three mirrors below. Its GitHub manifest URL resolves through **Latest** on the app repository. Keep that designation on the catalogue release and preserve all original tags while those clients depend on it. When publishing an APK with GitHub CLI, use `--latest=false`. Never copy a new manifest over an existing release.
 
-For a candidate build, pass `--repo Tabletop-Games/Pathwise-Catalogue` and an isolated `--assets` directory to `bundle`. Check that only the two GitHub templates change. Test each mirror in isolation because the downloader returns the first valid manifest. A valid cached npm response can hide a broken GitHub fallback. Changing the repository for new builds does not update installed clients.
+Build 16 and the bundle command default to `Tabletop-Games/Pathwise-Catalogue` for GitHub manifest and pack downloads. The two npm mirrors, trusted key and signed pack contents stay the same. Keep publishing to the original repository for older clients. Test each mirror in isolation because the downloader returns the first valid manifest. A valid cached npm response can hide a broken GitHub fallback. Changing the repository for new builds does not update installed clients.
 
 ## Mirrors
 
