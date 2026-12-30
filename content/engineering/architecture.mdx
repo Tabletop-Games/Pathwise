@@ -59,7 +59,7 @@ flowchart LR
 
 - **Application Initialization (`lib/main.dart`)**:
   - `main()` configures `PaintingBinding.instance.imageCache` (48 MiB / 200 entries), registers licenses, constructs `GameStateStorage`, `AttackClock`, `ConnectivityService`, `PreferencesKeyValueStore`, and `AppSession` (owning `CloudSyncService` and `AppModel`).
-  - On Android, native launch screen stays visible while `initialize()` syncs `AttackClock` and loads `pathwise.save.v1` (schema 16).
+  - On Android, native launch screen stays visible while `initialize()` syncs `AttackClock` and loads `pathwise.save.v1` (schema 16 or [paged schema 17](/engineering/cloud-saves/#large-campaigns)).
   - `PathwiseRoot` provides `AppModel`, `ConnectivityService`, and `CloudSyncService`, and `PathwiseApp` provides `BillingService`, `AdService`, and `AchievementSync`.
 - **Single Source of Truth**:
   - `AppModel` owns the authoritative in-memory `Wallet`, `Progression`, `PlayStreak`, hints, cosmetics, entitlements, and puzzle results. ViewModels never duplicate mutable balances or entitlements.
@@ -134,7 +134,7 @@ sequenceDiagram
 
 ## 6. Local Persistence & Cloud Synchronization
 
-The device save (`pathwise.save.v1`, schema 16) is authoritative for offline gameplay. `CloudSyncService` runs serialized passes (`_lock`), compares `economyDigest` and `payloadDigest` against `CloudBase`, merges only `progressKeys` automatically, and prompts the player via `CloudChoiceWatcher` when both devices modified economy.
+The device save (`pathwise.save.v1`, schema 16 or [paged schema 17](/engineering/cloud-saves/#large-campaigns)) is authoritative for offline gameplay. `CloudSyncService` runs serialized passes (`_lock`), compares `economyDigest` and `payloadDigest` against `CloudBase`, merges only `progressKeys` automatically, and prompts the player via `CloudChoiceWatcher` when both devices modified economy.
 
 ```mermaid
 flowchart TD

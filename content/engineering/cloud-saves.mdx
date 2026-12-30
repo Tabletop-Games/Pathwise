@@ -11,20 +11,33 @@ This document describes the design, the rules a sync pass follows, and what the 
 
 ## What is stored
 
-One saved game per player, named `pathwise-progress-v1` (debug builds use a local test store, see below). Its payload is the same snapshot map the app writes to the device, so there is one schema.
+Each player has one root saved game named `pathwise-progress-v1` (debug builds use a local test store, see below). Its payload is the same snapshot map the app writes to the device, so there is one schema.
 
 The cloud envelope uses canonical JSON with optional gzip compression:
 
 | Field | Meaning |
 | --- | --- |
-| `format`, `version` | `pathwise-cloud`, version 5. Any other format or version is treated as damaged and is never overwritten without the player's choice. |
+| `format`, `version` | `pathwise-cloud`, version 5 for legacy saves or 6 for paged campaigns. Any other format or version is treated as damaged and is never overwritten without the player's choice. |
 | `revision` | Increments on every successful upload. Used to detect remote changes. |
 | `savedAt` | Upload time in milliseconds, for display only. |
 | `economy` | SHA-256 of the economy unit (below). Lets a device compare copies without parsing both. |
 | `payloadDigest` | SHA-256 of the whole payload. Detects corruption or tampering. |
 | `payload` | Coins, hints, purchases and entitlement flags, research, boosts, chapter chests, discoveries, streak, achievements, results, daily and Time Attack records, tutorials, preferences, and the unfinished route. |
 
-Canonical JSON (sorted keys) keeps digests stable across devices. Envelopes of at least 64 KiB are gzip-compressed. The transport limit is 2 MiB, and the decoder allows at most 32 MiB after expansion. The bound protects mobile memory. A save beyond either limit cannot sync to the single Play Games slot but remains local.
+Canonical JSON (sorted keys) keeps digests stable across devices. Envelopes of at least 64 KiB are gzip-compressed. Pathwise limits each encoded root to 2 MiB and its expanded form to 64 MiB.
+
+## Large campaigns
+
+Build 16 reads existing schema 16 saves. At 2,048 solved campaign levels or when a 513th campaign credit enters the wallet, the next save switches to schema 17. The app keeps the previous device snapshot under `pathwise.save.v1.previous16` during migration. No manual conversion is required.
+
+Each page holds 32,768 level results or reward flags. A four-byte result records time, hints, best stars and unassisted status. Separate pages preserve exceptionally long runs and high hint counts. The wallet keeps the most recent 512 campaign credits as individual transactions. Older credits contribute to the archived balance and retain individual claim bits to prevent duplicate rewards. Journey uses bit sets for chapter and discovery claims.
+
+The most recently edited page of each type travels inside the root. Other pages live in private device files and in Saved Games under `pathwise-progress-v1-p-<sha256>`. A sync writes changed pages before committing the root. A restore verifies every referenced page, reusing matching local data. Missing or corrupt pages stop the restore. The local conflict backup has its own page directory.
+
+Use the same or a newer build on every device after migration. Earlier builds cannot read version 6. If an older installation reports a damaged cloud save, update it before choosing any replacement option.
+
+Run `flutter test test/model/paged_save_test.dart` for the simulated ten-million-level round trip. Before a large rollout, check first restore time, offline recovery, quota and interrupted uploads with two Play Games installations. The in-memory provider cannot measure service limits or latency. Old immutable cloud pages can remain after replacements.
+
 
 Excluded: Play Games and Play Billing tokens, account identifiers, device identifiers, and any secrets. The device keeps a hash of the current Play Games account in its local sync base solely to detect an account switch; it is not uploaded. Purchase tokens are not stored. The grant record is a hash of the token, so a purchase cannot be credited twice.
 
