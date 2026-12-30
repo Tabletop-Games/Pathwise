@@ -340,6 +340,8 @@ final class GameAssetCache extends ChangeNotifier {
   final _images = <String, ui.Image>{};
   final _loading = <String, Future<void>>{};
 
+  bool isLoaded(String path) => _images.containsKey(path);
+
   ui.Image? imageFor(String assetPath) {
     final cached = _images[assetPath];
     if (cached != null) return cached;
@@ -436,12 +438,9 @@ final class GameAssetCache extends ChangeNotifier {
   @visibleForTesting
   int get journeyImageCount => _images.keys.where(_isJourneyAsset).length;
   int _journeyGeneration = 0;
-  int _revision = 0;
-  int get revision => _revision;
 
   void evictJourneyAssets() {
     _journeyGeneration++;
-    _revision++;
     // A new visit must not join a decode from the previous generation.
     _loading.removeWhere((path, _) => _isJourneyAsset(path));
     final keys = _images.keys.where(_isJourneyAsset).toList();
@@ -480,7 +479,6 @@ final class GameAssetCache extends ChangeNotifier {
         return;
       }
       _images[assetPath] = frame.image;
-      _revision++;
       notifyListeners();
     } catch (_) {
       // Headless unit tests without asset bundle fall back to vector painters.

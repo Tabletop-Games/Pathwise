@@ -120,16 +120,22 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
       _slotForLevel(math.min(level, _maxLevelForExtent(_extent))),
       viewportHeight,
     ).clamp(0.0, scroll.position.maxScrollExtent).toDouble();
-    if (MediaQuery.disableAnimationsOf(context) ||
-        (target - scroll.offset).abs() > viewportHeight * 2.5) {
+    final delta = target - scroll.offset;
+    if (MediaQuery.disableAnimationsOf(context)) {
       scroll.jumpTo(target);
-    } else {
-      scroll.animateTo(
-        target,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-      );
+      return;
     }
+    // Bound work on distant returns, then ease into the same landing
+    // position as a short trip. A touch interrupts the scroll normally.
+    final travel = math.min(delta.abs(), viewportHeight * 10);
+    if (travel < delta.abs()) scroll.jumpTo(target - delta.sign * travel);
+    scroll.animateTo(
+      target,
+      duration: Duration(
+        milliseconds: (300 + 185 * math.sqrt(travel / viewportHeight)).round(),
+      ),
+      curve: Curves.easeInOutCubic,
+    );
   }
 
   void _prefetchScenery() {
@@ -208,13 +214,6 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
     final insets = MediaQuery.paddingOf(context);
 
     final panel = palette.surface.withValues(alpha: highContrast ? 1 : .97);
-    Widget control(Widget child) => Material(
-      color: panel,
-      shape: CircleBorder(side: BorderSide(color: palette.cardEdge)),
-      elevation: 4,
-      shadowColor: Colors.black54,
-      child: child,
-    );
     final controls = SafeArea(
       bottom: false,
       minimum: const EdgeInsets.symmetric(horizontal: 12),
@@ -223,87 +222,52 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Material(
-                    elevation: 5,
-                    shadowColor: Colors.black54,
-                    color: panel,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      side: BorderSide(color: palette.cardEdge),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 7, 14, 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 7,
-                            children: [
-                              Text(
-                                'Journey',
-                                style: TextStyle(
-                                  fontFamily: 'Bricolage',
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -.4,
-                                  color: palette.ink,
-                                  height: 1.1,
-                                ),
-                              ),
-                              Text(
-                                chapterName(chapter),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: palette.mutedInk,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '$location   ·   $clears / $chapterSize',
-                            semanticsLabel:
-                                'Chapter ${chapter + 1}, current level $highest, $clears of $chapterSize cleared',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GameText.numeric(
-                              TextStyle(
-                                fontSize: 12.5,
-                                height: 1.1,
-                                fontWeight: FontWeight.w700,
-                                color: palette.ink,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          LinearProgressIndicator(
-                            value: clears / chapterSize,
-                            minHeight: 4,
-                            borderRadius: BorderRadius.circular(3),
-                            color: palette.route,
-                            backgroundColor: palette.quiet,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+            Material(
+              color: panel,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: palette.cardEdge),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
                 ),
-                const SizedBox(width: 8),
-                control(
-                  IconButton(
-                    tooltip: 'Recenter on current level',
-                    icon: PathIcon(PathGlyph.location, color: palette.ink),
-                    onPressed: () => _focusLevel(highest),
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      children: [
+                        Text('Journey', style: GameText.label(palette)),
+                        Text(
+                          chapterName(chapter),
+                          style: GameText.caption(palette),
+                        ),
+                        Text(
+                          '$location · $clears/$chapterSize',
+                          semanticsLabel:
+                              'Chapter ${chapter + 1}, current level $highest, $clears of $chapterSize cleared',
+                          style: GameText.numeric(
+                            GameText.caption(palette)
+                                .copyWith(color: palette.ink),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: clears / chapterSize,
+                      minHeight: 3,
+                      borderRadius: BorderRadius.circular(3),
+                      color: palette.route,
+                      backgroundColor: palette.quiet,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
             if (treasureCount > 0)
               Padding(
@@ -344,6 +308,16 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
       ),
       child: Scaffold(
         bottomNavigationBar: const GameNavigation(tab: GameTab.journey),
+        floatingActionButton: FloatingActionButton(
+          heroTag: null,
+          tooltip: 'Recenter on current level',
+          backgroundColor: palette.surface,
+          foregroundColor: palette.ink,
+          elevation: 2,
+          shape: CircleBorder(side: BorderSide(color: palette.cardEdge)),
+          onPressed: () => _focusLevel(highest),
+          child: PathIcon(PathGlyph.location, color: palette.ink),
+        ),
         backgroundColor: palette.canvas,
         body: Center(
           child: ConstrainedBox(
