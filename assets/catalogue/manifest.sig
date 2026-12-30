@@ -1,5 +1,5 @@
 {
-  "keyId": "2026-a",
+  "keyId": "pathwise-catalogue-1",
   "algorithm": "ed25519",
-  "signature": "05f0672c6ae4c5bdfaecd0785084550aaf69ab6eb54eb571129e4fc69b03b8db11b0361d5e95363a72993a4b7ffd4eff54ef5a2a701a98e5d11f9af4b1a40304"
+  "signature": "62c5e2de614b09be7749f4cc6e8fbc6b7e3ad3f6810dd602cf96a754384049813d25e6d12daffc3e208dbd80d21777f2187d1ec8d5568b426708ede456171704"
 }
