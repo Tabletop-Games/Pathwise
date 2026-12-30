@@ -1,59 +1,15 @@
 ---
 title: "Changelog"
-description: "Explore the development history leading to the current Android build."
+description: "What’s new in Pathwise for Android."
 ---
 
-## Android 1.0.0 · build 12
+## v1.0.0
 
-This is a development build. The repository does not establish a public release date or distribution history.
+Draw a single path through every tile and visit each numbered checkpoint in order.
 
-- **Store** — buy 12, 32 or 80 hints directly alongside coin offers. Google Play supplies localized prices. Permanent upgrades cover themes, tips and ad removal.
-- **Campaign** — signed level packs replace live generation for production play. Installed boards work offline. Daily and timed boards still use the local engine.
-- **Journey** — scroll through illustrated chapters of 25 levels, return to the current tile and collect chapter treasure.
-- **Play** — discover walls, ice, gates and paired portals. The solver checks uniqueness and a separate logic pass rates difficulty.
-- **Progress** — local saves support optional Play Games recovery. Streak recovery, Research, Boosts and timed rewards share persistent progress.
-
-## Earlier development milestones
-
-The [original development notes](https://github.com/Tabletop-Games/Pathwise/blob/e0de2af62c2758328110044b876259d485862f17/CHANGELOG.md) record individual design iterations. Earlier prototypes explored a level grid, Endless, Expedition and Field Notes. The team retired those modes and replaced the online-only experiment with local play. The artwork moved from vector tips to illustrated collectibles and themed landscapes.
-
-The following labels come from earlier development notes. Their numbering does not indicate the order of Play Store releases.
-
-### Early 1.0.0 development
-
-- Add text-only sharing for Daily Challenge, Time Attack, Expedition, level milestones, achievements and selected Research and theme discoveries. Messages preview real results and the canonical Google Play link before opening Android or a supported destination.
-- Add 37 Play Games achievement definitions, including standard, incremental and hidden achievements, durable local progress, account-specific confirmation and an optional native achievements screen. Keep in-game coin rewards separate from remote synchronization. Include a Play Console import workflow and 512 px category icons.
-- Add the Fortune Wheel with rolling free and verified video allowances, published odds, and an accessible reveal.
-- Expand Research to 151 ranks, add Trail Provisions and a 60-minute coin boost, make High Contrast free, and spread optional themes across early and prestige prices.
-- Add Field Notes, a clean-run Expedition achievement, and private on-device economy counters with a manual export.
-
-- Replace Endless with Expedition. Preserve the original three introductory trails and continue into procedurally generated trails with recurring milestones, indexed replay records, and offline resumption.
-- Add 13 permanent Research upgrades, eight temporary boosts and collectible supply crates.
-- Replace per-puzzle free resets with a persistent shared three-slot hint tank. Coin refills restore three. Each hint after the third on a board requires a separate rewarded ad.
-- Expand the Vault to 23 themes and update the Play coin packs to 500, 1,250, 3,000, 7,500 and 18,000 coins.
-- Add signed AdMob reward verification for tank refills, extra hints and coins. Raise interstitial spacing to four minutes and require five qualifying exits per opportunity.
-- Add Android Play Games v2 authentication, local achievement synchronization, account linking and configured leaderboard viewing. See the publisher guide for activation requirements and integration limits.
-- Use Android build code 8 in the repository, subject to the publisher confirming the Play Console artifact history.
-
-Internal development versions follow.
-
-
-### Prototype 1.2.0
-
-- Added offline Time Attack with a ten-minute Android monotonic clock, automatic progression, scores, records, and capped rewards.
-- Added progressive, persisted hints and separate extra-hint routes through optional rewarded video or coins for ad-free players.
-- Added adaptive banners, centralized interstitial pacing, optional coin-video confirmations, and separate permanent Remove Ads and Premium products. Retained the permanent all-theme pass.
-- Expanded the cosmetic catalog and responsive Levels grid. Added standard, adaptive, and themed launcher artwork and a matching Play listing icon.
-- Migrated to save schema 3 while retaining existing progression, puzzle seeds, balance, themes, and verified entitlements.
-
-### Prototype 1.1.0
-
-- Expanded the campaign to deterministic, ongoing progression with unique solutions. Added a horizontal twelve-level grid with locked, current, and completed states, best times, replay, and direct continuation. Existing boards and progress retain their identifiers.
-- Added Pathwise Coins, a transaction ledger, first-clear and streak rewards, and seven achievements. Added a cosmetic store with live previews, purchase confirmation, and six new themes.
-- Redesigned results to show completion time, personal best, reward, balance, and navigation. Added longest streak, total play time, unlocked level, and economy totals to statistics.
-- Added optional Play Billing and AdMob infrastructure, including backend receipt verification, durable deduplication, localized prices, and consent-gated ad loading. Production services ship disabled without valid configuration.
-- Extended the save schema while preserving v1 routes, completion records, themes, and preferences. Optimized pointer rendering and made Android release code and resource shrinking explicit.
-
-### Prototype 1.0.0
-
-- Initial offline Android prototype with 36 levels, daily and endless puzzles, three themes, local statistics, and persistent progress.
+- **Campaign** — Explore chapters of 25 puzzles. Learn to navigate walls, ice, gates and portals as you progress.
+- **Daily Challenge** — Solve three connected puzzles each day to build a streak.
+- **Time Attack** — Race the clock in one, three or five minutes and track your best scores.
+- **Collections** — Earn coins, unlock themes and path tips, and claim achievement rewards.
+- **Offline play** — Play installed levels, Daily Challenge and Time Attack without a connection. Download additional campaign packs as you go.
+- **Cloud saves** — Keep progress on your device and optionally sync it through Google Play Games.

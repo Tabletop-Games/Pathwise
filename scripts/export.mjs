@@ -10,7 +10,7 @@ const site = "https://tabletop-games.github.io/Pathwise";
 const ids = new Set(
   JSON.parse(read("out/search.json")).internalDocumentIDStore.internalIdToId,
 );
-const urls = [site + "/"],
+const urls = [],
   index = ["# Pathwise"],
   full = ["# Pathwise"];
 for (const file of globSync("content/**/*.mdx").sort()) {
@@ -21,19 +21,33 @@ for (const file of globSync("content/**/*.mdx").sort()) {
     "# " +
     title +
     "\n\n" +
+    JSON.parse(raw.match(/^description: (.*)$/m)[1]) +
+    "\n\n" +
     raw
       .replace(/^---[\s\S]*?\n---\n/, "")
       .replace(/<Callout title="(.*?)">/g, "**$1**")
       .replaceAll("</Callout>", "")
+      .replace(/<\/?Cards?>/g, "")
+      .replace(
+        / *<Card title="([^"]+)" href="([^"]+)"(?: description="([^"]+)")?\s*\/?>/g,
+        (_, name, href, desc) =>
+          "- [" + name + "](" + href + ")" + (desc ? " — " + desc : ""),
+      )
+      .replace(/<img [^>]+>/g, "")
+      .replace(/^ +$/gm, "")
+      .replace(/\n{3,}/g, "\n\n")
       .trim()
       .replaceAll("](/", "](" + site + "/") +
     "\n";
-  const url = site + "/" + path + "/";
-  assert(ids.has("/" + path), path);
+  const route = path === "index" ? "/" : "/" + path;
+  const url = site + route.replace(/\/?$/, "/");
+  assert(ids.has(route), path);
   urls.push(url);
   index.push("- [" + title + "](" + site + "/md/" + path + ".md)");
   full.push(md);
-  mkdirSync("out/md/" + path.split("/")[0], { recursive: true });
+  mkdirSync("out/md/" + (path.includes("/") ? path.split("/")[0] : ""), {
+    recursive: true,
+  });
   write("out/md/" + path + ".md", md);
   if (path.startsWith("legal/")) {
     // Serve full static content at the legacy address. Normalize the router path before hydration.
