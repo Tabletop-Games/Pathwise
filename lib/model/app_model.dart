@@ -18,6 +18,8 @@ import '../logic/puzzle.dart';
 import '../logic/puzzle_service.dart';
 import '../logic/sound_service.dart';
 import '../logic/star_rating.dart';
+import '../persistence/save_pages.dart';
+import 'campaign_history.dart';
 import 'economy.dart';
 import 'economy_activity.dart';
 import 'entitlements.dart';
@@ -79,19 +81,32 @@ class AppModel extends ChangeNotifier
     _achievements = AchievementLedger(_map(snapshot['nativeAchievements']));
     activity = EconomyActivity(_map(snapshot['economyActivity']));
     _attempts.addAll(_map(snapshot['attempts']));
+    _paged = snapshot['schemaVersion'] == pagedSchema;
+    if (_paged) _campaign.load(snapshot);
     for (final entry in _map(snapshot['results']).entries) {
       final data = _map(entry.value);
       final time = data['milliseconds'];
       final hints = data['hints'];
       if (time is int && time >= 0 && hints is int && hints >= 0) {
-        _results[entry.key] = (
+        final run = (
           milliseconds: time,
           hints: hints,
           unassisted: data['unassisted'] == true || hints == 0,
         );
         final savedStars = data['stars'];
-        if (savedStars is int && savedStars >= 0 && savedStars <= 3) {
-          _levelStars[entry.key] = savedStars;
+        final level = _levelFromKey(entry.key);
+        if (level != null && level > 0) {
+          if (snapshot['schemaVersion'] == pagedSchema)
+            throw const FormatException('Mixed campaign formats');
+          _putLevel(
+            level,
+            run,
+            savedStars is int && savedStars >= 0 && savedStars <= 3
+                ? savedStars
+                : 0,
+          );
+        } else {
+          _results[entry.key] = run;
         }
       }
     }
@@ -163,6 +178,7 @@ class AppModel extends ChangeNotifier
     _hintPurchaseSerial = snapshot['hintPurchaseSerial'] as int? ?? 0;
     final journey = _map(snapshot['journey']);
     final chests = journey['chapterChests'];
+    if (_paged) _chapterChests.restore(journey['chapterChestsBits']);
     if (chests is List) {
       _chapterChests.addAll(
         chests.whereType<int>().where((chapter) => chapter >= 0),
@@ -173,6 +189,7 @@ class AppModel extends ChangeNotifier
       journey['clears'] is int ? journey['clears'] as int : 0,
     );
     final claimedMysteries = journey['claimedMysteries'];
+    if (_paged) _claimedMysteries.restore(journey['claimedMysteriesBits']);
     if (claimedMysteries is List) {
       _claimedMysteries.addAll(claimedMysteries.whereType<int>());
     }
@@ -197,6 +214,9 @@ class AppModel extends ChangeNotifier
       _today(),
       archivedCoins: snapshot['archivedCoins'] as int? ?? 0,
     );
+    if (snapshot['schemaVersion'] == pagedSchema) {
+      _wallet.archive.load(pagesOf(snapshot), _map(snapshot['activePages']));
+    }
     for (final event in _map(snapshot['coinAdDays']).entries) {
       if (event.value is String) _coinAdDays[event.key] = event.value as String;
     }
@@ -233,14 +253,17 @@ class AppModel extends ChangeNotifier
     final savedTime = snapshot['playMilliseconds'];
     _playMilliseconds = savedTime is int && savedTime >= 0
         ? savedTime
-        : _results.values.fold(0, (sum, run) => sum + run.milliseconds);
-    for (final key in _results.keys) {
-      if (_levelFromKey(key) case final level?) {
-        _highestUnlocked = max(_highestUnlocked, level + 1);
-        _levelsSolved++;
-        _recordCampaignStars(oldStars: null, newStars: _levelStars[key] ?? 0);
-      }
-    }
+        : _results.values.fold(
+            _campaign.elapsed,
+            (sum, run) => sum + run.milliseconds,
+          );
+    _highestUnlocked = _campaign.highest + 1;
+    _levelsSolved = _campaign.count;
+    _zeroStarClears = _campaign.ratings[0];
+    _oneStarClears = _campaign.ratings[1];
+    _twoStarClears = _campaign.ratings[2];
+    _threeStarClears = _campaign.ratings[3];
+    _campaignStars = _oneStarClears + 2 * _twoStarClears + 3 * _threeStarClears;
     final savedUnlocked = snapshot['highestUnlocked'];
     if (savedUnlocked is int)
       _highestUnlocked = max(_highestUnlocked, savedUnlocked);
@@ -1055,7 +1078,7 @@ class AppModel extends ChangeNotifier
 
   int _playMilliseconds = 0;
   int _accountedMilliseconds = 0;
-  final _chapterChests = <int>{};
+  final _chapterChests = JourneyIds();
 
   List<int> get pendingChapterChests => _chapterChests.toList()..sort();
 
@@ -1066,7 +1089,7 @@ class AppModel extends ChangeNotifier
       level <= chapterEnd(chapter);
       level++
     ) {
-      if (_results.containsKey('levels/$level')) cleared++;
+      if (_campaign.has(level)) cleared++;
     }
     return cleared;
   }
@@ -1101,7 +1124,7 @@ class AppModel extends ChangeNotifier
   }
 
   int _journeyClears = 0;
-  final _claimedMysteries = <int>{};
+  final _claimedMysteries = JourneyIds();
   String? _upcomingDiscoveryItem;
   Discovery? latestDiscovery;
   bool latestDiscoveryClaimed = false;
@@ -1333,7 +1356,24 @@ class AppModel extends ChangeNotifier
   late final SoundService sound;
   final _attempts = <String, dynamic>{};
   final _results = <String, RunResult>{};
-  final _levelStars = <String, int>{};
+  final _campaign = CampaignHistory();
+  bool _paged = false;
+  final _legacyLevels = <int>{};
+  void _putLevel(int level, RunResult? result, int stars) {
+    _campaign.set(level, result, stars);
+    if (!_paged) {
+      if (result == null) {
+        _legacyLevels.remove(level);
+      } else {
+        _legacyLevels.add(level);
+      }
+      if (_legacyLevels.length >= 2048) {
+        _paged = true;
+        _legacyLevels.clear();
+      }
+    }
+  }
+
   final elapsed = ValueNotifier(Duration.zero);
   final _watch = Stopwatch();
   Timer? _tick;
@@ -1407,8 +1447,8 @@ class AppModel extends ChangeNotifier
   /// campaign never copies its entire results history to settle one clear.
   void Function() _campaignRollback(PuzzleId id) {
     final wallet = _wallet.snapshot();
-    final result = _results[id.key];
-    final stars = _levelStars[id.key];
+    final result = _campaign.get(id.level);
+    final stars = _campaign.stars(id.level);
     final attempt = _attempts[id.key];
     final chapter = chapterFor(id.level);
     final hadChest = _chapterChests.contains(chapter);
@@ -1439,16 +1479,7 @@ class AppModel extends ChangeNotifier
     final activity = List.of(_prefs.notifications.activityTimestamps);
     return () {
       _wallet.restore(wallet);
-      if (result == null) {
-        _results.remove(id.key);
-      } else {
-        _results[id.key] = result;
-      }
-      if (stars == null) {
-        _levelStars.remove(id.key);
-      } else {
-        _levelStars[id.key] = stars;
-      }
+      _putLevel(id.level, result, stars ?? 0);
       if (attempt != null) _attempts[id.key] = attempt;
       if (!hadChest) _chapterChests.remove(chapter);
       _highestUnlocked = beforeHighestUnlocked;
@@ -1650,23 +1681,21 @@ class AppModel extends ChangeNotifier
     elapsed.value += delta;
   }
 
-  RunResult? result(PuzzleId id) => _results[id.key];
+  RunResult? result(PuzzleId id) =>
+      id.mode == PlayMode.levels ? _campaign.get(id.level) : _results[id.key];
 
   /// Highest earned star rating (0–3) for a completed campaign level, or null
   /// if not yet completed.
-  int? starsFor(PuzzleId id) {
-    if (id.mode != PlayMode.levels || !_results.containsKey(id.key)) {
-      return null;
-    }
-    return _levelStars[id.key] ?? 0;
-  }
+  int? starsFor(PuzzleId id) =>
+      id.mode == PlayMode.levels ? _campaign.stars(id.level) : null;
 
   StarThresholds? get activeStarThresholds =>
       _game != null && activeId?.mode == PlayMode.levels
       ? starThresholdsForBoard(_game!.board)
       : null;
-  int get solved => _results.length;
+  int get solved => _results.length + _campaign.count;
   int get unassisted =>
+      _campaign.unassisted +
       _results.values.where((value) => value.unassisted).length;
   int get levelsSolved => _levelsSolved;
   int get highestUnlocked => _highestUnlocked;
@@ -2078,7 +2107,7 @@ class AppModel extends ChangeNotifier
       _results.keys.where((key) => key.startsWith('daily/')).length;
 
   Duration? best(PlayMode mode) {
-    int? bestTime;
+    int? bestTime = mode == PlayMode.levels ? _campaign.best : null;
     for (final record in _results.entries) {
       if (!record.key.startsWith('${mode.name}/')) continue;
       final time = record.value.milliseconds;
@@ -2183,6 +2212,13 @@ class AppModel extends ChangeNotifier
   }
 
   Future<void> open(PuzzleId id, {bool replay = false}) async {
+    // Finish the previous transaction before a new attempt can be edited
+    // and closed. Otherwise its deferred flush may observe a detached board.
+    if (_campaignWrite case final pending?) {
+      final request = _request;
+      await pending;
+      if (_disposed || request != _request) return;
+    }
     if (id.mode == PlayMode.levels && !canPlayLevel(id.level)) return;
     if (_inPlay) _leave();
     final request = ++_request;
@@ -2512,12 +2548,13 @@ class AppModel extends ChangeNotifier
       }
       completedThisVisit = true;
       final coinsBefore = coinBalance;
-      _results[id.key] = (
+      final completedRun = (
         milliseconds: improved ? time : previous.milliseconds,
         hints: improved ? totalHints : previous.hints,
         unassisted: totalHints == 0 || (previous?.unassisted ?? false),
       );
       final mult = progression.multiplier(progressionTime);
+      if (id.mode != PlayMode.levels) _results[id.key] = completedRun;
       var levelStars = 0;
       if (id.mode == PlayMode.levels) {
         final prevStars = previous == null ? 0 : (starsFor(id) ?? 0);
@@ -2525,7 +2562,7 @@ class AppModel extends ChangeNotifier
         final bestStars = max(prevStars, levelStars);
         attemptStars = levelStars;
         previousAttemptBestStars = prevStars;
-        _levelStars[id.key] = bestStars;
+        _putLevel(id.level, completedRun, bestStars);
         _recordCampaignStars(
           oldStars: previous == null ? null : prevStars,
           newStars: bestStars,
@@ -2748,9 +2785,13 @@ class AppModel extends ChangeNotifier
     final rollback = _campaignRollback(id);
     final previousAchievements = achievementCounters;
     final coinsBefore = coinBalance;
-    _results[id.key] = (milliseconds: 15000, hints: 0, unassisted: true);
+
     final demoStars = starThresholdsForBoard(levelOneBoard).rate(15000);
-    _levelStars[id.key] = demoStars;
+    _putLevel(id.level, (
+      milliseconds: 15000,
+      hints: 0,
+      unassisted: true,
+    ), demoStars);
     _recordCampaignStars(oldStars: null, newStars: demoStars);
     _achievements.precision++;
     _levelsSolved++;
@@ -2939,8 +2980,13 @@ class AppModel extends ChangeNotifier
     final payload = jsonEncode(snapshot);
     _pendingWrite = _pendingWrite.then((_) async {
       try {
-        await storage.save(payload);
-        onPersisted?.call(jsonDecode(payload) as Map<String, dynamic>);
+        await storage.persist(snapshot, payload);
+        if (onPersisted != null) {
+          final saved = jsonDecode(payload) as Map<String, dynamic>;
+          if (snapshot.containsKey(pagesKey))
+            saved[pagesKey] = snapshot[pagesKey];
+          onPersisted!(saved);
+        }
         if (storageError && !_disposed) {
           storageError = false;
           notifyListeners();
@@ -2960,8 +3006,22 @@ class AppModel extends ChangeNotifier
   /// The complete device save. Cloud sync uses the same map as its payload.
   Map<String, dynamic> snapshotMap() => _snapshotMap();
 
+  Map<String, dynamic> _legacyResult(int level) {
+    final run = _campaign.get(level)!;
+    return {
+      'milliseconds': run.milliseconds,
+      'hints': run.hints,
+      'unassisted': run.unassisted,
+      'stars': _campaign.stars(level),
+    };
+  }
+
+  bool get _usePages => _paged || !_wallet.archive.isEmpty;
   Map<String, dynamic> _snapshotMap() => {
-    'schemaVersion': GameStateStorage.schemaVersion,
+    if (_usePages)
+      ..._campaign.save(_wallet.archive)
+    else
+      'schemaVersion': GameStateStorage.schemaVersion,
     if (_journeyClears != 0 ||
         _upcomingDiscoveryItem != null ||
         _chapterChests.isNotEmpty ||
@@ -2969,9 +3029,16 @@ class AppModel extends ChangeNotifier
       'journey': {
         'clears': _journeyClears,
         if (_upcomingDiscoveryItem case final upcoming?) 'upcoming': upcoming,
-        if (_chapterChests.isNotEmpty) 'chapterChests': pendingChapterChests,
+        if (_chapterChests.isNotEmpty)
+          if (_usePages)
+            'chapterChestsBits': _chapterChests.bits
+          else
+            'chapterChests': pendingChapterChests,
         if (_claimedMysteries.isNotEmpty)
-          'claimedMysteries': _claimedMysteries.toList()..sort(),
+          if (_usePages)
+            'claimedMysteriesBits': _claimedMysteries.bits
+          else
+            'claimedMysteries': _claimedMysteries.toList()..sort(),
       },
     'levelOneDemoSeen': _levelOneDemoSeen,
     'mechanicTutorials': _tutorialStatus,
@@ -3029,12 +3096,14 @@ class AppModel extends ChangeNotifier
     'highestUnlocked': _highestUnlocked,
     'attempts': _attempts,
     'results': {
+      if (!_paged && _wallet.archive.isEmpty)
+        for (final level in _legacyLevels)
+          'levels/$level': _legacyResult(level),
       for (final entry in _results.entries)
         entry.key: {
           'milliseconds': entry.value.milliseconds,
           'hints': entry.value.hints,
           'unassisted': entry.value.unassisted,
-          if (_levelStars[entry.key] case final stars?) 'stars': stars,
         },
     },
   };

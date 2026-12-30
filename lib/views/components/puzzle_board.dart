@@ -26,8 +26,14 @@ import 'tip_art.dart';
 part 'board_feedback.dart';
 part 'board_pieces.dart';
 
-const tileCorner = .17;
+// Match the rounded face of the stone atlas, in cell units.
+const tileCorner = .08;
 const tileExtent = .94;
+
+RRect _tileFace(Offset center) => RRect.fromRectAndRadius(
+  Rect.fromCenter(center: center, width: tileExtent, height: tileExtent),
+  const Radius.circular(tileCorner),
+);
 
 /// The tile face is inset from the cell boundary on both axes.
 double boardFrameRadius(double cellSize, double padding) =>
@@ -156,6 +162,10 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     vsync: this,
     duration: const Duration(milliseconds: 220),
     animationBehavior: AnimationBehavior.preserve,
+  );
+  late final _missedPulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
   );
   late final AnimationController _completePulse = AnimationController(
     vsync: this,
@@ -621,6 +631,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
     _cueClock.dispose();
     _rejection.dispose();
     _checkpointPulse.dispose();
+    _missedPulse.dispose();
     _completePulse.dispose();
     super.dispose();
   }
@@ -628,6 +639,15 @@ class _PuzzleBoardState extends State<PuzzleBoard>
   @override
   void didUpdateWidget(covariant PuzzleBoard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final route = widget.model.path;
+    if (widget.model.complete ||
+        route.isEmpty ||
+        route.last != widget.puzzle.finish ||
+        MediaQuery.disableAnimationsOf(context)) {
+      if (!_missedPulse.isDismissed) _missedPulse.reset();
+    } else if (_missedPulse.isDismissed) {
+      _missedPulse.forward();
+    }
     if (oldWidget.tipStyle != widget.tipStyle) {
       _tracker = _newTracker();
       _settle();
@@ -739,6 +759,7 @@ class _PuzzleBoardState extends State<PuzzleBoard>
                       checkpointPulse: _checkpointPulse,
                       pulsedCheckpointCell: () => _pulsedCheckpointCell,
                       completePulse: _completePulse,
+                      missedPulse: _missedPulse,
                       reducedMotion: MediaQuery.disableAnimationsOf(context),
                     ),
                   ),
@@ -911,14 +932,11 @@ void _paintTile(
     Colors.black,
     highContrast ? .06 : (palette.dark ? .14 : .065),
   )!;
-  final tile = RRect.fromRectAndRadius(
-    Rect.fromCenter(center: center, width: tileExtent, height: tileExtent),
-    const Radius.circular(tileCorner),
-  );
-  final painted = !highContrast && _slab(canvas, center, base, palette);
+  final tile = _tileFace(center);
   canvas.save();
+  canvas.clipRRect(tile);
+  final painted = !highContrast && _slab(canvas, center, base, palette);
   if (!painted) {
-    canvas.clipRRect(tile);
     canvas.drawRect(
       tile.outerRect,
       Paint()
@@ -1324,6 +1342,7 @@ class _BoardPainter extends CustomPainter {
     this.checkpointPulse,
     this.pulsedCheckpointCell,
     this.completePulse,
+    this.missedPulse,
     this.showTip = false,
     this.showNextCheckpoint = true,
     this.reducedMotion = false,
@@ -1336,6 +1355,7 @@ class _BoardPainter extends CustomPainter {
            if (cueClock != null) cueClock,
            if (checkpointPulse != null) checkpointPulse,
            if (completePulse != null) completePulse,
+           if (missedPulse != null) missedPulse,
          ]),
        );
 
@@ -1346,6 +1366,7 @@ class _BoardPainter extends CustomPainter {
   final AnimationController? checkpointPulse;
   final int? Function()? pulsedCheckpointCell;
   final AnimationController? completePulse;
+  final AnimationController? missedPulse;
 
   /// The static preview paints its own tip. Live boards use the tip layer.
   final bool showTip;
@@ -1400,14 +1421,7 @@ class _BoardPainter extends CustomPainter {
       if (axis.distance > 0) nudge = axis / axis.distance * amount;
     }
     for (var cell = 0; cell < puzzle.area; cell++) {
-      final tile = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: _center(cell),
-          width: tileExtent,
-          height: tileExtent,
-        ),
-        const Radius.circular(tileCorner),
-      );
+      final tile = _tileFace(_center(cell));
       canvas.save();
       if (cell == target) canvas.translate(nudge.dx, nudge.dy);
       _paintTile(
@@ -1438,16 +1452,40 @@ class _BoardPainter extends CustomPainter {
             ..style = PaintingStyle.stroke,
         );
       }
-      canvas.restore();
       if (!complete && route.last == puzzle.finish && !visited.contains(cell)) {
+        final t = reducedMotion ? 0.0 : missedPulse?.value ?? 0.0;
+        final glow = (1 - math.cos(4 * math.pi * t)) / 2;
+        const borderWidth = .035;
+        canvas.save();
+        canvas.clipRRect(tile);
         canvas.drawRRect(
-          tile.deflate(.045),
+          tile,
           Paint()
-            ..color = palette.accent
+            ..color = const Color(0xffffd477)
+                .withValues(alpha: .38 + .42 * glow),
+        );
+        final stripe = Paint()
+          ..strokeWidth = .085
+          ..color = const Color(0xfff69813).withValues(alpha: .45 + .35 * glow);
+        for (double x = tile.left - tile.width; x < tile.right; x += .21) {
+          canvas.drawLine(
+            Offset(x, tile.bottom),
+            Offset(x + tile.height, tile.top),
+            stripe,
+          );
+        }
+        canvas.restore();
+        canvas.drawRRect(
+          tile.deflate(borderWidth / 2),
+          Paint()
+            ..color = palette.dark
+                ? const Color(0xffffcc66)
+                : const Color(0xffa95305)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = .065,
+            ..strokeWidth = borderWidth,
         );
       }
+      canvas.restore();
     }
 
     final glowingWalls = move?.reason == MoveRejection.wall

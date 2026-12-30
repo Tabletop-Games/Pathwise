@@ -28,6 +28,7 @@ import '../../tool/catalogue/production/produce.dart';
 import '../../tool/catalogue/production/publish.dart';
 import '../../tool/catalogue/production/verify.dart';
 import '../../tool/catalogue/production/workspace.dart';
+import '../../tool/modal/search_cache.dart';
 import '../support/catalogue_fixture.dart';
 
 const identity = EngineIdentity(
@@ -414,6 +415,61 @@ void main() {
       },
     );
 
+    test(
+      'out-of-order searches reproduce local records byte for byte',
+      () async {
+        final sample = List.generate(12, (i) => 100001 + i);
+        final file = File('${scratch('search').path}/search.jsonl');
+        final rows = [identity.id];
+        var rejected = 0;
+        for (final level in sample.reversed) {
+          final prefix = <List<Object>>[];
+          for (var i = 0; i <= maxCandidate; i++) {
+            final result = generateCandidate(level, i);
+            if (result.valid) {
+              rows.add(
+                jsonEncode([
+                  level,
+                  prefix,
+                  base64Encode(result.record!),
+                  result.milliseconds,
+                ]),
+              );
+              break;
+            }
+            prefix.add([result.primary, result.cheap, result.milliseconds]);
+            rejected++;
+          }
+        }
+        expect(rejected, greaterThan(0));
+        file.writeAsStringSync(rows.join('\n'));
+        final original = recordsOf(await run(sample));
+        final cached = SearchCache(InlineRunner(), file, identity.id, sample);
+        final replay = recordsOf(await run(sample, runner: cached));
+        expect(replay.length, sample.length);
+        expect(replay, original);
+      },
+    );
+
+    test('rejects stale, missing and repeated search data', () {
+      final file = File('${scratch('search').path}/search.jsonl');
+      final first = generateCandidate(100003, 0);
+      expect(first.valid, isTrue);
+      final row = jsonEncode([100003, [], base64Encode(first.record!), 0]);
+      for (final rows in [
+        'old\n$row',
+        'current',
+        'current\n$row\n$row',
+        'current\n[1,[]]',
+      ]) {
+        file.writeAsStringSync(rows);
+        expect(
+          () => SearchCache(InlineRunner(), file, 'current', [100003]),
+          throwsFormatException,
+        );
+      }
+    });
+
     test('the result does not depend on the number of workers', () async {
       final single = recordsOf(await run(levels));
       final pool = await IsolateRunner.start(3);
@@ -580,9 +636,9 @@ void main() {
       expect(result.newPacks, [1, 2]);
       expect(result.manifest.totalLevels, 12);
       expect(result.manifest.channel, 'development');
-      expect(File('${out.path}/pack-000001.pwc').existsSync(), isTrue);
+      expect(File('${out.path}/pack-000001.pwlp').existsSync(), isTrue);
       final reader = PackReader.parse(
-        File('${out.path}/pack-000002.pwc').readAsBytesSync(),
+        File('${out.path}/pack-000002.pwlp').readAsBytesSync(),
       );
       expect(reader.header.firstLevel, 7);
       expect(reader.header.development, isTrue);
@@ -598,7 +654,7 @@ void main() {
       expect(good.levels, 12);
       expect(good.packs, 2);
 
-      final pack = File('${out.path}/pack-000001.pwc');
+      final pack = File('${out.path}/pack-000001.pwlp');
       final bytes = pack.readAsBytesSync();
       bytes[bytes.length - 3] ^= 1;
       pack.writeAsBytesSync(bytes);
@@ -639,16 +695,17 @@ void main() {
       () async {
         export();
         signManifestFile(out, keyFile, 'test');
-        final before = File('${out.path}/pack-000001.pwc').readAsBytesSync();
-        final beforeTwo = File('${out.path}/pack-000002.pwc').readAsBytesSync();
+        final before = File('${out.path}/pack-000001.pwlp').readAsBytesSync();
+        final beforeTwo = File('${out.path}/pack-000002.pwlp')
+            .readAsBytesSync();
 
         await run(List.generate(6, (i) => i + 13), into: dir);
         final result = export(version: 2);
         expect(result.newPacks, [3]);
         expect(result.reusedPacks, [1, 2]);
-        expect(File('${out.path}/pack-000001.pwc').readAsBytesSync(), before);
+        expect(File('${out.path}/pack-000001.pwlp').readAsBytesSync(), before);
         expect(
-          File('${out.path}/pack-000002.pwc').readAsBytesSync(),
+          File('${out.path}/pack-000002.pwlp').readAsBytesSync(),
           beforeTwo,
         );
         // The old signature is gone: the new manifest must be signed again.
@@ -665,25 +722,8 @@ void main() {
         );
 
         final publication = scratch('incremental-publication');
-        final plan = preparePublish(packs: out, out: publication);
-        final scope = Directory('${publication.path}/npm/@tabletop-games');
-        expect(
-          scope.listSync().map(
-            (dir) => dir.path.split(Platform.pathSeparator).last,
-          ),
-          unorderedEquals(['pathwise-pack-000003', 'pathwise-catalogue']),
-        );
-        final release = Directory('${publication.path}/release/catalogue-v2');
-        expect(
-          release.listSync().map((file) => file.uri.pathSegments.last),
-          unorderedEquals(['pack-000003.pwc', 'manifest.json', 'manifest.sig']),
-        );
-        expect(plan.commands, hasLength(3));
-        final manifestPackage = jsonDecode(
-          File('${scope.path}/pathwise-catalogue/package.json')
-              .readAsStringSync(),
-        ) as Map<String, Object?>;
-        expect(manifestPackage['version'], '1.2.0');
+        preparePublish(packs: out, out: publication);
+        expect(publication.listSync().single.path, endsWith('pack-000003'));
       },
     );
 
@@ -695,7 +735,7 @@ void main() {
 
     test('a pack that was changed after publishing is never overwritten', () {
       export();
-      final file = File('${out.path}/pack-000001.pwc');
+      final file = File('${out.path}/pack-000001.pwlp');
       final bytes = file.readAsBytesSync();
       bytes[70] ^= 1;
       file.writeAsBytesSync(bytes);
@@ -805,57 +845,27 @@ void main() {
       );
     });
 
-    test('npm packages, release assets and a script are laid out, not run', () {
+    test('release previews contain only the immutable pack and checksum', () {
       final keyFile = File('${scratch('key').path}/signing.key')
         ..writeAsStringSync('${hexOf(testSeed)}\n');
       signManifestFile(packs, keyFile, 'test');
       final out = Directory('${scratch('pub').path}/out');
-      final plan = preparePublish(packs: packs, out: out);
-      for (final number in [1, 2]) {
-        final name = '@tabletop-games/pathwise-pack-00000$number';
-        final json = jsonDecode(
-          File('${out.path}/npm/$name/package.json').readAsStringSync(),
-        ) as Map<String, Object?>;
-        expect(json['name'], name);
-        expect(json['version'], '1.0.0');
-        final files = Directory('${out.path}/npm/$name/packs').listSync();
-        expect(files.map((file) => file.uri.pathSegments.last), [
-          packFileName(number),
-        ]);
+      preparePublish(packs: packs, out: out);
+      expect(out.listSync(), hasLength(2));
+      for (final n in [1, 2]) {
+        final dir = Directory('${out.path}/pack-00000$n');
+        final file = 'pack-00000$n.pwlp';
+        expect(dir.listSync(), hasLength(2));
+        final bytes = File('${dir.path}/$file').readAsBytesSync();
+        expect(bytes, File('${packs.path}/$file').readAsBytesSync());
+        expect(
+          File('${dir.path}/SHA256SUMS').readAsStringSync(),
+          '${sha256Hex(bytes)}  $file\n',
+        );
       }
-      final manifestPackage = jsonDecode(
-        File('${out.path}/npm/@tabletop-games/pathwise-catalogue/package.json')
-            .readAsStringSync(),
-      ) as Map<String, Object?>;
-      expect(manifestPackage['name'], '@tabletop-games/pathwise-catalogue');
-      expect(manifestPackage['version'], '1.1.0');
-      expect(
-        File('${out.path}/npm/@tabletop-games/pathwise-catalogue/manifest.sig')
-            .existsSync(),
-        isTrue,
-      );
-      expect(
-        File('${out.path}/release/catalogue-v1/pack-000001.pwc').existsSync(),
-        isTrue,
-      );
-      expect(
-        File('${out.path}/release/catalogue-v1/manifest.json').existsSync(),
-        isTrue,
-      );
-      final script = File('${out.path}/publish.sh').readAsStringSync();
-      expect(script, contains('npm publish'));
-      expect(script, contains('gh release create catalogue-v1'));
-      expect(plan.commands, [
-        '(cd npm/@tabletop-games/pathwise-pack-000001 && npm publish --access public)',
-        '(cd npm/@tabletop-games/pathwise-pack-000002 && npm publish --access public)',
-        startsWith(
-          'gh release create catalogue-v1 release/catalogue-v1/* --repo Tabletop-Games/Pathwise ',
-        ),
-        '(cd npm/@tabletop-games/pathwise-catalogue && npm publish --access public)',
-      ]);
     });
 
-    test('rejects two packs assigned to the same npm package', () {
+    test('rejects duplicate legacy package identifiers', () {
       final file = File('${packs.path}/manifest.json');
       file.writeAsStringSync(
         file.readAsStringSync().replaceAll(
@@ -886,15 +896,7 @@ void main() {
       signManifestFile(packs, keyFile, 'test');
       final out = scratch('occupied');
       File('${out.path}/x').writeAsStringSync('x');
-      expect(
-        () => preparePublish(
-          packs: packs,
-          out: out,
-          repository: 'owner/repo',
-          manifestPackage: 'm',
-        ),
-        throwsStateError,
-      );
+      expect(() => preparePublish(packs: packs, out: out), throwsStateError);
     });
 
     test('the generated configuration is valid and lists mirrors in order', () {
@@ -902,7 +904,7 @@ void main() {
       final config = CatalogueConfig.parse(text);
       expect(
         [for (final m in config.mirrors) m.name],
-        ['jsdelivr', 'unpkg', 'github-releases'],
+        ['github-releases', 'jsdelivr-github'],
       );
       final entry = PackEntry(
         number: 2,
@@ -915,22 +917,23 @@ void main() {
         version: '1.0.0',
         tag: 'catalogue-v1',
       );
+      for (final mirror in config.mirrors) {
+        expect(
+          mirror.packUri(entry).toString(),
+          'https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/download/pack-000002/pack-000002.pwlp',
+        );
+      }
       expect(
-        config.mirrors[0].packUri(entry).toString(),
-        'https://cdn.jsdelivr.net/npm/@tabletop-games/pathwise-pack-000002@1.0.0/packs/pack-000002.pwc',
+        config.manifestUri(config.mirrors.first).toString(),
+        'https://raw.githubusercontent.com/Tabletop-Games/Pathwise-Catalogue/main/production/manifest.json',
       );
       expect(
-        config.mirrors[1].packUri(entry).toString(),
-        'https://unpkg.com/@tabletop-games/pathwise-pack-000002@1.0.0/packs/pack-000002.pwc',
+        config.manifestUri(config.mirrors.last, signature: true).toString(),
+        'https://cdn.jsdelivr.net/gh/Tabletop-Games/Pathwise-Catalogue@main/production/manifest.sig',
       );
-      expect(
-        config.mirrors[2].packUri(entry).toString(),
-        'https://github.com/Tabletop-Games/Pathwise/releases/download/catalogue-v1/pack-000002.pwc',
-      );
-      expect(
-        config.manifestUri(config.mirrors[0]).toString(),
-        'https://cdn.jsdelivr.net/npm/@tabletop-games/pathwise-catalogue@1/manifest.json',
-      );
+      expect(packReleaseTag(1000), 'pack-001000');
+      expect(text, isNot(contains('npm')));
+      expect(text, isNot(contains('unpkg')));
     });
 
     test('a development fixture is never fit for a store release', () {
@@ -958,7 +961,7 @@ void main() {
         ..writeAsStringSync('${hexOf(testSeed)}\n');
       signManifestFile(packs, keyFile, 'test');
       final assets = scratch('bundle');
-      File('${assets.path}/pack-000009.pwc').writeAsBytesSync([1]);
+      File('${assets.path}/pack-000009.pwlp').writeAsBytesSync([1]);
       bundleCatalogue(
         packs: packs,
         assets: assets,
@@ -967,11 +970,10 @@ void main() {
           channel: 'development',
           keys: [testKey],
           repository: 'owner/repo',
-          manifestPackage: 'm',
         ),
       );
-      expect(File('${assets.path}/pack-000009.pwc').existsSync(), isFalse);
-      expect(File('${assets.path}/pack-000001.pwc').existsSync(), isTrue);
+      expect(File('${assets.path}/pack-000009.pwlp').existsSync(), isFalse);
+      expect(File('${assets.path}/pack-000001.pwlp').existsSync(), isTrue);
       expect(File('${assets.path}/config.json').existsSync(), isTrue);
       expect(
         () => bundleCatalogue(
@@ -987,7 +989,6 @@ void main() {
               ),
             ],
             repository: 'owner/repo',
-            manifestPackage: 'm',
           ),
         ),
         throwsA(isA<CatalogueFormatException>()),
@@ -1029,7 +1030,7 @@ void main() {
         ],
       );
       final assets = scratch('release');
-      File('${assets.path}/pack-000001.pwc').writeAsBytesSync(bytes);
+      File('${assets.path}/pack-000001.pwlp').writeAsBytesSync(bytes);
       File('${assets.path}/manifest.json').writeAsBytesSync(manifest.toBytes());
       File('${assets.path}/manifest.sig').writeAsBytesSync(
         encodeSignatureFile('test', ed25519SignForTest(manifest.toBytes())),
@@ -1039,11 +1040,10 @@ void main() {
           channel: 'production',
           keys: [testKey],
           repository: 'owner/repo',
-          manifestPackage: 'pw-manifest',
         ),
       );
       expect(checkReleaseCatalogue(assets), isEmpty);
-      File('${assets.path}/pack-000001.pwc').deleteSync();
+      File('${assets.path}/pack-000001.pwlp').deleteSync();
       expect(checkReleaseCatalogue(assets), isNotEmpty);
     });
   });

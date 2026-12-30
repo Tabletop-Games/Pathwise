@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../persistence/page_files.dart';
+import '../persistence/save_pages.dart';
 import 'cloud_save_format.dart';
 import 'cloud_save_provider.dart';
 import 'key_value_store.dart';
@@ -51,6 +53,7 @@ typedef ApplySnapshot = Future<bool> Function(Map<String, dynamic> payload);
 /// transactional ledger. See https://tabletop-games.github.io/Pathwise/engineering/cloud-saves/.
 class CloudSyncService extends ChangeNotifier {
   CloudSyncService({
+    PageFiles? backupFiles,
     required CloudSaveProvider provider,
     required KeyValueStore store,
     required String prefix,
@@ -69,7 +72,8 @@ class CloudSyncService extends ChangeNotifier {
       Duration(minutes: 2),
       Duration(minutes: 5),
     ],
-  }) : _provider = provider,
+  }) : _backupFiles = backupFiles ?? PageFiles('campaign-backup'),
+       _provider = provider,
        _store = store,
        _prefix = prefix,
        _snapshot = snapshot,
@@ -240,7 +244,7 @@ class CloudSyncService extends ChangeNotifier {
       try {
         if (keepDevice) {
           // The cloud copy is about to be overwritten. Keep it on the device.
-          await _backup(choice.remote.encode());
+          await _backup(choice.remote.encode(), choice.remote.payload);
           final local = _snapshot();
           final rev = _nextRevision(choice.remote);
           final committed = await _writeCloud(local, rev);
@@ -295,7 +299,7 @@ class CloudSyncService extends ChangeNotifier {
         _set(CloudSyncStatus.error);
         return;
       }
-      final remote = _decodeOrNull(fetch.bytes);
+      final remote = await _decodeOrNull(fetch.bytes);
       if (remote == null) {
         _message = 'There is no cloud save for this account yet.';
         _set(CloudSyncStatus.idle);
@@ -330,11 +334,8 @@ class CloudSyncService extends ChangeNotifier {
     final CloudEnvelope envelope;
     try {
       envelope = CloudEnvelope.decode(base64Decode(text));
-    } on FormatException {
-      _message = 'The backup couldn’t be read. Your current save was kept.';
-      _set(CloudSyncStatus.error);
-      return;
-    } on CorruptSave {
+      await hydratePages(envelope.payload, _backupFiles.read);
+    } on Object {
       _message = 'The backup couldn’t be read. Your current save was kept.';
       _set(CloudSyncStatus.error);
       return;
@@ -417,13 +418,14 @@ class CloudSyncService extends ChangeNotifier {
         }
         final CloudEnvelope? remote;
         try {
-          remote = _decodeOrNull(fetch.bytes);
+          remote = await _decodeOrNull(fetch.bytes);
         } on CorruptSave {
           _message =
               'Your cloud save could not be read. Your device copy is safe.';
           _set(CloudSyncStatus.damaged);
           return false;
         }
+        if (accountKey != await _accountKey()) throw const CloudUnavailable();
         final local = _snapshot();
         final plan = planSync(base: _base, local: local, remote: remote);
         switch (plan) {
@@ -517,6 +519,31 @@ class CloudSyncService extends ChangeNotifier {
       _set(CloudSyncStatus.error);
       return false;
     }
+    // Publish immutable dependencies first. Only the root advances progress.
+    final pages = pagesOf(payload);
+    if (pages.isNotEmpty) {
+      final account = await _provider.currentAccount();
+      if (account == null) throw const CloudUnavailable();
+      if (account != _pageAccount) {
+        _remoteHashes.clear();
+        _pageAccount = account;
+      }
+      for (final page in pages.values.cast<SavePage>()) {
+        if (_remoteHashes.contains(page.hash)) continue;
+        if (account != await _provider.currentAccount())
+          throw const CloudUnavailable();
+        final upload = await _provider.commit(
+          '$saveName-p-${page.hash}',
+          page.bytes,
+          'Pathwise campaign',
+        );
+        if (!upload.committed)
+          await _provider.resolve(upload.conflictId!, page.bytes);
+        _remoteHashes.add(page.hash);
+      }
+      if (account != await _provider.currentAccount())
+        throw const CloudUnavailable();
+    }
     final result = await _provider.commit(saveName, bytes, 'Pathwise progress');
     if (result.committed) return true;
     // Another device wrote between our read and this write. Keep the cloud's
@@ -556,12 +583,21 @@ class CloudSyncService extends ChangeNotifier {
         revision: _base?.revision ?? 1,
         savedAt: _now().millisecondsSinceEpoch,
       ).encode(),
+      local,
     );
   }
 
-  Future<void> _backup(List<int> bytes) async {
+  final PageFiles _backupFiles;
+  Future<void> _backup(List<int> bytes, [Map<String, dynamic>? payload]) async {
     if (bytes.isEmpty) return;
+    try {
+      payload ??= (await _decodeOrNull(bytes))!.payload;
+      await _backupFiles.stage(payload);
+    } on Object {
+      throw const CloudUnavailable('backup failed');
+    }
     await _store.setString(_backupKey, base64Encode(bytes));
+    await _backupFiles.prune(payload);
     _hasBackup = true;
   }
 
@@ -601,9 +637,50 @@ class CloudSyncService extends ChangeNotifier {
     _timer = Timer(retryDelays[index], () => unawaited(syncNow()));
   }
 
-  CloudEnvelope? _decodeOrNull(List<int>? bytes) {
+  String? _pageAccount;
+  final _remoteHashes = <String>{};
+
+  Future<CloudEnvelope?> _decodeOrNull(List<int>? bytes) async {
+    _remoteHashes.clear();
     if (bytes == null || bytes.isEmpty) return null;
-    return CloudEnvelope.decode(bytes);
+    final envelope = CloudEnvelope.decode(bytes);
+    if (envelope.payload['schemaVersion'] != pagedSchema) return envelope;
+    final account = await _provider.currentAccount();
+    if (account == null) throw const CloudUnavailable();
+    final cached = <String, Uint8List>{
+      if (deviceSaveReadable)
+        for (final page in pagesOf(_snapshot()).values.cast<SavePage>())
+          page.hash: page.bytes,
+    };
+    try {
+      await hydratePages(envelope.payload, (hash) async {
+        if (cached[hash] case final data?) return data;
+        final fetch = await _provider.fetch('$saveName-p-$hash');
+        for (final candidate in [
+          fetch.bytes,
+          fetch.conflictRemote,
+          fetch.conflictLocal,
+        ]) {
+          if (candidate == null || candidate.length > cloudSaveMaxBytes)
+            continue;
+          final page = SavePage(Uint8List.fromList(candidate));
+          if (page.hash != hash) continue;
+          if (fetch.conflict)
+            await _provider.resolve(fetch.conflictId!, page.bytes);
+          return cached[hash] = page.bytes;
+        }
+        throw const CorruptSave('Missing or damaged campaign page');
+      });
+    } on FormatException {
+      throw const CorruptSave('Invalid campaign index');
+    }
+    if (account != await _provider.currentAccount())
+      throw const CloudUnavailable();
+    _pageAccount = account;
+    _remoteHashes.addAll(
+      pagesOf(envelope.payload).values.cast<SavePage>().map((p) => p.hash),
+    );
+    return envelope;
   }
 
   Future<CloudBase?> _loadBase() async {

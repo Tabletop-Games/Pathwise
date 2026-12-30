@@ -446,7 +446,83 @@ void main() {
     },
   );
 
-  testWidgets('fast drag, reverse drag, Undo, Clear, Hint and completion', (
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'early finish keeps the board in place and offers Undo (reduced motion $reduced)',
+      (tester) async {
+        await tester.binding.setSurfaceSize(
+          reduced ? const Size(320, 640) : const Size(390, 820),
+        );
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final dispatcher = tester.binding.platformDispatcher;
+        dispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+          disableAnimations: reduced,
+        );
+        addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+        final model = AppModel(
+          storage: MemoryStorage(),
+          snapshot: {},
+          loader: (_) async => fixture(),
+        )..setHaptics(false);
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: model,
+            child: const PathwiseApp(),
+          ),
+        );
+        await tester.tap(find.text('Journey'));
+        await tester.pumpAndSettle();
+        await tester.tap(_journeyLevel(1));
+        await tester.pumpAndSettle();
+        final undoPosition = tester.getCenter(find.text('Undo'));
+        final restartPosition = tester.getCenter(find.text('Restart'));
+        final hintPosition = tester.getCenter(find.text('Hint · 3 left'));
+        expect(undoPosition.dy, closeTo(restartPosition.dy, 1));
+        expect(
+          hintPosition.dx,
+          inInclusiveRange(undoPosition.dx, restartPosition.dx),
+        );
+        if (reduced) {
+          expect(hintPosition.dy, greaterThan(undoPosition.dy));
+        } else {
+          expect(hintPosition.dy, closeTo(undoPosition.dy, 1));
+        }
+        final grid = find.byKey(const ValueKey('puzzle-grid'));
+        final before = tester.getRect(grid);
+        for (final cell in [1, 2, 5, 4, 7, 8]) {
+          model.tap(cell);
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.getRect(grid), before);
+        expect(find.text('Almost there!'), findsOneWidget);
+        expect(
+          find.text('Cover the 2 highlighted tiles before reaching 4.'),
+          findsOneWidget,
+        );
+        expect(find.text('Reset board'), findsNothing);
+        expect(find.byIcon(Icons.undo_rounded), findsNWidgets(2));
+        final undo = find.widgetWithText(GameButton, 'Undo');
+        await tester.ensureVisible(undo);
+        await tester.tap(undo);
+        await tester.pumpAndSettle();
+        expect(model.path, [0, 1, 2, 5, 4, 7]);
+        expect(find.text('Almost there!'), findsNothing);
+        model.tap(8);
+        await tester.pump();
+        expect(find.text('Almost there!'), findsOneWidget);
+        model.tap(4);
+        await tester.pump();
+        expect(find.text('Almost there!'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await model.flush();
+        model.dispose();
+      },
+    );
+  }
+
+  testWidgets('fast drag, reverse drag, Undo, Restart, Hint and completion', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 820));
@@ -465,6 +541,8 @@ void main() {
     await tester.tap(_journeyLevel(1));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Clear'), findsNothing);
+    expect(find.text('Restart'), findsOneWidget);
     final grid = find.byKey(const ValueKey('puzzle-grid'));
     final board = tester.getRect(grid);
     const size = 3;
@@ -482,6 +560,8 @@ void main() {
     expect(model.path, [0, 1]);
     await drag.up();
     await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.undo_rounded), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(model.path, [0]);
@@ -490,7 +570,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.hintCell, 1);
     expect(find.text('Move right'), findsOneWidget);
-    await tester.tap(find.byTooltip('Restart puzzle'));
+    await tester.tap(find.text('Restart'));
     await tester.pumpAndSettle();
     expect(find.text('Restart puzzle?'), findsOneWidget);
     await tester.tap(find.text('Keep playing'));
@@ -499,8 +579,13 @@ void main() {
     expect(model.hintsRemaining, 2);
     await tester.tapAt(center(1));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Clear'));
+    model.addElapsedForTest(const Duration(seconds: 30));
+    await tester.tap(find.text('Restart'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Restart').last);
+    await tester.pumpAndSettle();
+    expect(model.elapsed.value.inSeconds, 0);
+    expect(model.hintsRemaining, 2);
     expect(model.path, [0]);
 
     final diagonal = await tester.startGesture(center(0));
@@ -543,8 +628,8 @@ void main() {
     complete(model);
     await model.flush();
     await tester.pump();
-    await tester.ensureVisible(_journeyButton());
-    await tester.tap(_journeyButton());
+    await tester.ensureVisible(find.byType(BackButton));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(CampaignJourneyView), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
@@ -824,6 +909,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Play daily'));
     await tester.pumpAndSettle();
+    expect(find.text('Restart'), findsNothing);
+    model.addElapsedForTest(const Duration(seconds: 30));
     for (var remaining = 3; remaining > 0; remaining--) {
       final button = find.text('Hint · $remaining left');
       expect(button, findsOneWidget);
@@ -833,6 +920,7 @@ void main() {
       expect(find.textContaining(RegExp(r'^[0-3]/3$')), findsNothing);
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
+      expect(model.elapsed.value.inSeconds, greaterThanOrEqualTo(30));
     }
     await tester.pumpWidget(const SizedBox());
     model.dispose();
@@ -1048,7 +1136,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
         expect(find.text('Level complete!'), findsOneWidget);
-        final journey = find.bySemanticsLabel('Return to Journey');
+        final journey = find.byType(BackButton);
+        expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+        expect(find.byType(GameNavigation), findsNothing);
         await tester.ensureVisible(journey);
         await tester.tap(journey);
         await tester.pump();
@@ -1435,7 +1525,7 @@ void main() {
   );
 
   testWidgets(
-    'Time Attack opens with the selected duration and shows results at expiration',
+    'Time Attack Clear preserves score and countdown through expiration',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1459,10 +1549,28 @@ void main() {
       expect(find.text('1:00'), findsOneWidget);
       expect(find.text('Score '), findsOneWidget);
       expect(find.text('Solved '), findsOneWidget);
-      now += 60000;
+      expect(find.text('Restart'), findsNothing);
+      complete(model);
+      await tester.pumpAndSettle();
+      final score = model.attack!.score;
+      expect(score, greaterThan(0));
+      final route = fixture().solution;
+      model.begin(route.first);
+      model.step(route[1]);
+      model.end();
+      now += 10000;
       model.refreshAttackClock();
       await tester.pumpAndSettle();
-      expect(find.text('Run complete'), findsOneWidget);
+      expect(model.path.length, 2);
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(model.path, [route.first]);
+      expect(model.attack!.score, score);
+      expect(find.text('0:50'), findsOneWidget);
+      now += 50000;
+      model.refreshAttackClock();
+      await tester.pumpAndSettle();
+      expect(find.text('New personal best!'), findsOneWidget);
       await tester.tap(find.text('Share score'));
       await tester.pumpAndSettle();
       expect(find.byType(SelectableText), findsNothing);
@@ -1476,5 +1584,3 @@ void main() {
     },
   );
 }
-
-Finder _journeyButton() => find.byKey(const ValueKey('nav-Journey'));

@@ -26,8 +26,8 @@ PackEntry entry(int number, {int size = 100, int? last, String? sha}) =>
 void main() {
   group('numbering', () {
     test('packs map to levels as documented', () {
-      expect(packFileName(1), 'pack-000001.pwc');
-      expect(packFileName(100), 'pack-000100.pwc');
+      expect(packFileName(1), 'pack-000001.pwlp');
+      expect(packFileName(100), 'pack-000100.pwlp');
       expect(firstLevelOfPack(1, 10000), 1);
       expect(firstLevelOfPack(100, 10000), 990001);
       expect(packNumberFor(1, 10000), 1);
@@ -233,7 +233,7 @@ void main() {
       final pack = entry(2);
       expect(
         config.mirrors.single.packUri(pack).toString(),
-        'https://cdn.example.test/pkg-001@1.0.0/packs/pack-000002.pwc',
+        'https://cdn.example.test/pkg-001@1.0.0/packs/pack-000002.pwlp',
       );
       expect(
         config.manifestUri(config.mirrors.single).toString(),

@@ -7,9 +7,12 @@ import 'bytes.dart';
 import 'ed25519.dart';
 import 'versions.dart';
 
-/// The file name of pack [number], such as `pack-000001.pwc`.
-String packFileName(int number) =>
-    'pack-${number.toString().padLeft(6, '0')}.pwc';
+/// Dedicated mirror release. Signed batch tags remain valid on legacy mirrors.
+String packReleaseTag(int number) =>
+    'pack-${number.toString().padLeft(6, '0')}';
+
+/// The file name of pack [number], such as `pack-000001.pwlp`.
+String packFileName(int number) => '${packReleaseTag(number)}.pwlp';
 
 /// The first level of pack [number] when every pack holds [packSize] levels.
 int firstLevelOfPack(int number, int packSize) => (number - 1) * packSize + 1;
@@ -47,12 +50,12 @@ final class PackEntry {
   /// written in the pack's own header.
   final int since;
 
-  /// The npm package and exact version that hold this pack. Mirrors build
-  /// version-pinned URLs from these, so a published copy never changes.
+  /// Legacy mirror identifiers retained in the signed v1 format. Build 16
+  /// resolves releases by number and does not require a registry package.
   final String package;
   final String version;
 
-  /// The GitHub release tag that holds this pack as an asset.
+  /// Legacy batch identifier, independent of the dedicated pack release.
   final String tag;
 
   int get count => lastLevel - firstLevel + 1;

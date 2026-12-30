@@ -172,13 +172,14 @@ class AppSession extends ChangeNotifier {
     final old = _model;
     AppModel? candidate;
     try {
-      if (payload['schemaVersion'] != GameStateStorage.schemaVersion) {
+      if (!GameStateStorage.supported(payload)) {
         return false;
       }
       final next = buildModel(payload);
       candidate = next;
       if (storage.isProtected) {
-        await storage.restoreProtectedSave(jsonEncode(next.snapshotMap()));
+        final data = next.snapshotMap();
+        await storage.persist(data, jsonEncode(data), recovering: true);
       } else if (!await next.flush()) {
         next.dispose();
         return false;

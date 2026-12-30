@@ -130,14 +130,14 @@ extension PaletteLookup on BuildContext {
 }
 
 /// A consistent 48dp navigation target on illustrated pages.
-Widget? pageBackButton(BuildContext context) {
-  if (!Navigator.canPop(context)) return null;
+Widget? pageBackButton(BuildContext context, {VoidCallback? onPressed}) {
+  if (onPressed == null && !Navigator.canPop(context)) return null;
   final p = context.palette;
   return Center(
     child: Material(
       color: p.surface,
       shape: CircleBorder(side: BorderSide(color: p.cardEdge)),
-      child: BackButton(color: p.ink),
+      child: BackButton(color: p.ink, onPressed: onPressed),
     ),
   );
 }
