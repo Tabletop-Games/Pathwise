@@ -312,6 +312,7 @@ List<_CrossingSpan> _crossingSpans(JourneyTrail template) => switch (template) {
 class _JourneyWorldPainter extends CustomPainter {
   _JourneyWorldPainter({
     required this.cache,
+    required this.pixelRatio,
     required this.scroll,
 
     required this.extent,
@@ -321,6 +322,7 @@ class _JourneyWorldPainter extends CustomPainter {
   }) : super(repaint: Listenable.merge([scroll, GameAssetCache.instance]));
 
   final _WorldCache cache;
+  final double pixelRatio;
   final ScrollController scroll;
 
   final double extent;
@@ -399,6 +401,7 @@ class _JourneyWorldPainter extends CustomPainter {
       palette,
       highContrast,
       highestUnlocked,
+      pixelRatio,
       GameAssetCache.instance.revision,
     );
     // Anchor recordings in world space so a reverse fling reuses the
@@ -411,6 +414,7 @@ class _JourneyWorldPainter extends CustomPainter {
       cache.signature = signature;
     }
     var picture = cache.windows[index];
+    final reused = picture != null;
     if (picture == null) {
       final recorder = ui.PictureRecorder();
       final buffered = Size(size.width, size.height + stride);
@@ -427,7 +431,18 @@ class _JourneyWorldPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size, doAntiAlias: false);
     canvas.translate(0, offset - origin - stride);
-    canvas.drawPicture(picture);
+    if (reused) {
+      cache.drawScene(
+        canvas,
+        picture,
+        Size(size.width, size.height + stride),
+        pixelRatio,
+      );
+    } else {
+      // Newly decoded assets invalidate the recording. Avoid allocating a
+      // texture until a second frame actually uses this same recording.
+      canvas.drawPicture(picture);
+    }
     canvas.restore();
   }
 
@@ -1152,6 +1167,7 @@ class _JourneyWorldPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_JourneyWorldPainter oldDelegate) =>
+      pixelRatio != oldDelegate.pixelRatio ||
       scroll != oldDelegate.scroll ||
       extent != oldDelegate.extent ||
       palette != oldDelegate.palette ||
@@ -1163,7 +1179,47 @@ class _JourneyWorldPainter extends CustomPainter {
 class _WorldCache {
   final windows = <int, ui.Picture>{};
   Object? signature;
+  ui.Picture? _source;
+  ui.Image? _scene;
+
+  // Keep one flattened scenery layer. The level widgets remain at native
+  // resolution. Limit both the texture dimensions and memory (~12 MiB).
+  void drawScene(Canvas canvas, ui.Picture source, Size size, double ratio) {
+    final scale = math.min(
+      ratio,
+      math.min(
+        4096 / size.longestSide,
+        math.sqrt(3000000 / (size.width * size.height)),
+      ),
+    );
+    if (!identical(_source, source)) {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder)
+        ..scale(scale)
+        ..drawPicture(source);
+      final scaled = recorder.endRecording();
+      _scene?.dispose();
+      _scene = scaled.toImageSync(
+        (size.width * scale).ceil(),
+        (size.height * scale).ceil(),
+      );
+      scaled.dispose();
+      _source = source;
+    }
+    canvas.save();
+    canvas.scale(1 / scale);
+    canvas.drawImage(
+      _scene!,
+      Offset.zero,
+      Paint()..filterQuality = FilterQuality.low,
+    );
+    canvas.restore();
+  }
+
   void clear() {
+    _source = null;
+    _scene?.dispose();
+    _scene = null;
     for (final picture in windows.values) {
       picture.dispose();
     }

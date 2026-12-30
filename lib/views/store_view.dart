@@ -108,6 +108,7 @@ class _StoreViewState extends State<StoreView> {
                 child: Column(
                   children: [
                     GamePageHeader(
+                      showBack: false,
                       title: 'Store',
                       trailing: BalanceChip(
                         coins: model.coinBalance,

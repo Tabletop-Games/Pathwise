@@ -1521,7 +1521,29 @@ Future<void> showHintShop(BuildContext context, AppModel model) async {
     final saved = action == 'video' || await model.buyHint();
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(saved ? '1 hint added' : 'Could not buy a hint')),
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        elevation: 2,
+        backgroundColor: context.palette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: context.palette.cardEdge),
+        ),
+        duration: Duration(milliseconds: saved ? 1800 : 3500),
+        content: Row(
+          children: [
+            const SemanticAssetImage(SemanticAsset.hint, size: 32),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                saved ? '1 hint added' : 'Could not buy a hint',
+                style: GameText.label(context.palette),
+              ),
+            ),
+            if (saved) PathIcon(PathGlyph.solved, color: context.palette.route),
+          ],
+        ),
+      ),
     );
   }
   if (action == 'insufficient') {

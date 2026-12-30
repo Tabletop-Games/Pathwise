@@ -225,11 +225,6 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
           children: [
             Row(
               children: [
-                if (Navigator.canPop(context))
-                  control(BackButton(color: palette.ink))
-                else
-                  const SizedBox(width: 48),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Material(
                     elevation: 5,
@@ -391,6 +386,7 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
                         child: CustomPaint(
                           painter: _JourneyWorldPainter(
                             cache: _world,
+                            pixelRatio: MediaQuery.devicePixelRatioOf(context),
                             scroll: _scroll!,
 
                             extent: _extent,
@@ -432,33 +428,28 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
                         },
                       ),
                     ),
-                    for (final top in [true, false])
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: top ? 0 : null,
-                        bottom: top ? null : 0,
-                        height: top ? insets.top + 44 : 12,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: top
-                                    ? Alignment.topCenter
-                                    : Alignment.bottomCenter,
-                                end: top
-                                    ? Alignment.bottomCenter
-                                    : Alignment.topCenter,
-                                colors: const [
-                                  Color(0xad0d211e),
-                                  Color(0x690d211e),
-                                  Colors.transparent,
-                                ],
-                              ),
+
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: insets.top + 44,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0xad0d211e),
+                                Color(0x690d211e),
+                                Colors.transparent,
+                              ],
                             ),
                           ),
                         ),
                       ),
+                    ),
                     AnimatedBuilder(
                       animation: _scroll!,
                       builder: (context, _) {
