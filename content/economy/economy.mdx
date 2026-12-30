@@ -131,7 +131,7 @@ Run `dart run tool/economy_simulation.dart` for 24 seeds per profile over 7,300 
 
 Session budgets reserve 30 seconds per planned video and four seconds between boards. Three boards make one Daily. Players claim eligible achievements, spin once per attended day and prefer inexpensive upgrades and cosmetics. Strategic players also buy freezes and use boosts. A missed hint purchase assumes the player solves unaided. The model approximates difficulty, precision, replay improvements, ad availability and daily qualification. It does not predict churn or guarantee that a player stays for twenty years. Track actual clear pace, hint shortages, time between upgrades and pack exhaustion before adjusting prices. The journey_economy.dart tool isolates first-chapter examples.
 
-### Theme mastery
+## Theme mastery
 
 Each theme includes its own landscape. The four visual stages in lib/model/theme_mastery.dart are optional permanent coin purchases on owned themes. They never affect play, earnings, or access to puzzles. Each stage requires the previous stage on that theme. The first purchase of each stage anywhere costs one tenth of the standard price. There is no expiry. The first four purchases on a single favourite total 2,350 coins. Each additional fully upgraded theme costs 23,500. All 27 cost 613,350 together.
 

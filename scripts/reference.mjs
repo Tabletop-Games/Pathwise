@@ -63,3 +63,19 @@ assert(
   read("content/development/release.mdx").includes(version),
   "Review the release version",
 );
+
+const collection = "content/play/collection.mdx";
+const tips = [
+  ...rules
+    .split("enum PathTip {")[1]
+    .split(";")[0]
+    .matchAll(/\w+\('([^']+)', (\d+)\)/g),
+];
+assert(tips.length > 0);
+const guide =
+  read(collection).split("\n## Tip prices")[0].trimEnd() +
+  "\n\n## Tip prices\n\n| Tip | Coins |\n| --- | ---: |\n" +
+  tips.map(([, name, cost]) => "| " + name + " | " + cost + " |").join("\n") +
+  "\n";
+if (process.argv.includes("--write")) writeFileSync(collection, guide);
+else assert.equal(read(collection), guide, "Regenerate the tip prices");

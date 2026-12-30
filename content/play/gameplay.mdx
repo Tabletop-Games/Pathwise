@@ -36,13 +36,25 @@ Mechanic tiles are never checkpoints and never overlap. The solver, the logic en
 
 ## Modes
 
-| Mode | Description |
-| --- | --- |
-| **Campaign** | The production manifest lists 100,000 certified levels, produced ahead of time ([catalogue production](/catalogue/catalogue-production/)). The first 10,000 ship with the app; the rest arrive as downloads of 10,000 levels, fetched in the background before you reach them and kept for good. Offline you can play every level you have; reaching one that has not been downloaded says that the next levels need a connection, and the other modes keep working. A level is the same board for every player, on every device and after a reinstall. Levels 1–20 are open boards that teach checkpoint order. Walls arrive at level 21, ice at 61, gates at 101 and portals at 141. Each starts alone on a small guided board and is practised alone for nine levels. From level 181 mechanics combine. Difficulty rises, then holds in waves, with an easier board in every block of ten, and boards range from 4×4 to 7×7. Structure matters more than size: small boards can be hard. |
-| **Daily Challenge** | Three deterministic boards for the device's local calendar day: a 4×4 and a 5×5 warm-up, then a 6×6 board whose theme changes with the day (corridors, chambers, ice, a key and gate, a portal, a bottleneck, or walls with ice). The timer carries the accumulated playing time into each stage. |
-| **Time Attack** | Solve as many boards as possible in 1, 3 or 5 minutes, growing from 4×4 to 7×7 with a stable seed per run. The next board is prepared while the current one is played, and any time the player still waits for a board is given back to the run and to that board's solve time. Deadlines use Android elapsed time and boot identity, so changing the wall clock does not extend a run. Stop and Restart discard the active run. Best scores are kept per duration. |
 
-Time Attack stays quick to read: open boards and a few simple walls, with no ice, gates or portals.
+### Campaign
+
+The production manifest lists 100,000 certified levels, produced ahead of time ([catalogue production](/catalogue/catalogue-production/)). The first 10,000 ship with the app; the rest arrive as downloads of 10,000 levels, fetched in the background before you reach them and kept for good. Offline you can play every level you have; reaching one that has not been downloaded says that the next levels need a connection, and the other modes keep working.
+
+A level is the same board for every player, on every device and after a reinstall. Levels 1–20 are open boards that teach checkpoint order. Walls arrive at level 21, ice at 61, gates at 101 and portals at 141. Each starts alone on a small guided board and is practised alone for nine levels. From level 181 mechanics combine. Difficulty rises, then holds in waves, with an easier board in every block of ten, and boards range from 4×4 to 7×7. Structure matters more than size: small boards can be hard.
+
+
+### Daily Challenge
+
+Three deterministic boards for the device's local calendar day: a 4×4 and a 5×5 warm-up, then a 6×6 board whose theme changes with the day (corridors, chambers, ice, a key and gate, a portal, a bottleneck, or walls with ice). The timer carries the accumulated playing time into each stage.
+
+
+### Time Attack
+
+Solve as many boards as possible in 1, 3 or 5 minutes, growing from 4×4 to 7×7 with a stable seed per run. The next board is prepared while the current one is played, and any time the player still waits for a board is given back to the run and to that board's solve time. Deadlines use Android elapsed time and boot identity, so changing the wall clock does not extend a run. Stop and Restart discard the active run. Best scores are kept per duration.
+
+
+Each clear adds 100 points. Only finished, unassisted runs with a positive score can be submitted to [Play Games](/engineering/play-games/). Time Attack stays quick to read: open boards and a few simple walls, with no ice, gates or portals.
 
 ## Time and stars
 
@@ -53,11 +65,11 @@ Time Attack stays quick to read: open boards and a few simple walls, with no ice
 
 ## Journey and rewards
 
-The home screen opens Achievements, where players can claim earned rewards and see remaining milestones sorted by completion percentage. Long-term milestones include campaign, three-star, hint-free, first-try, Daily and collectible tip goals. Owned themes and tips can be equipped from the Store.
+The home screen opens Achievements, where players can claim earned rewards and see remaining milestones sorted by completion percentage. Long-term milestones include campaign, three-star, hint-free, first-try, Daily and collectible tip goals. Open the Store to [preview and equip your collection](/play/collection/).
 
 For first-try achievements, a Daily counts once when all of its checkpoints are cleared without hints or Clear. Each finished checkpoint records its eligibility so leaving the app between stages does not reset it. A saved checkpoint without that record cannot establish a first-try clear.
 
-- Journey shows the campaign bottom to top as a lazy path of isometric platforms. It opens at the current level, offers a recenter button for the highest unlocked level, and opens a replay from any completed platform. Chapters are 25 levels.
+- Journey shows the campaign bottom to top as a path of isometric platforms. It opens at the current level, offers a recenter button for the highest unlocked level, and opens a replay from any completed platform. Chapters are 25 levels.
 - **Chapter treasure.** Clearing all 25 levels of a chapter makes its treasure claimable from the level results, Home or Journey. Home opens the first pending treasure directly. Journey opens a single pending treasure directly or lets the player pick from multiple chests. The results screen opens a claim popup, and dismissed rewards remain available in Journey. Return to Journey opens Journey. Claiming is local and ad-free and grants chapter-scaled coins (25 in Chapter 1 and 50 in Chapter 10) and one hint exactly once (one ledger entry and the hint in the same save).
 - The campaign result and the Level 1 tutorial confirmation appear after local storage saves the solve. If a write fails, the game keeps the completed route on screen and offers a retry. A retry grants the clear reward once.
 - **Completion multiplier.** After a first campaign clear, the player may stop a moving 2×/3×/4× marker (3× only when reduced motion is on). A rewarded video then grants the difference on the clear's earned coins, once per level, only after the SDK earned callback. Nothing about the clear depends on ads or the network.
@@ -71,7 +83,7 @@ Daily results show a streak celebration, the last seven days of recorded complet
 
 ## Hints
 
-New profiles start with three hints. The wallet is global across modes and survives new puzzles, Replay, Clear and Time Attack restarts. Hints are bought with coins or earned from a rewarded video. Per-attempt usage is kept for statistics.
+New profiles start with three hints. The wallet is global across modes and survives new puzzles, Replay, Clear and Time Attack restarts. Spend 50 coins for a hint or earn one from an optional rewarded video when available. Google Play also offers [direct hint packs](/economy/economy/#direct-hint-purchases) in billing-enabled builds. Per-attempt usage is kept for statistics.
 
 ## Notifications
 

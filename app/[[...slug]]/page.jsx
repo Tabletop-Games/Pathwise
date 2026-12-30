@@ -31,9 +31,18 @@ export async function generateMetadata({ params }) {
     twitter: { card: "summary_large_image", images: [base + "/share.png"] },
   };
 }
+function MobileBrand() {
+  return (
+    <Link href="/" className="mobile-brand">
+      <img width="30" height="30" src="/Pathwise/icon.png" alt="" />
+      Pathwise
+    </Link>
+  );
+}
 function Home() {
   return (
     <DocsPage full>
+      <MobileBrand />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -150,6 +159,7 @@ export default async function Page({ params }) {
   const { body: Body, toc, title, description } = page.data;
   return (
     <DocsPage toc={toc}>
+      <MobileBrand />
       <DocsTitle>{title}</DocsTitle>
       <DocsDescription>{description}</DocsDescription>
       <DocsBody>

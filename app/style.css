@@ -170,6 +170,31 @@ html:not(.dark) .hero img:last-child {
   }
 }
 [role="listbox"] [role="option"] {
-  max-height: 9rem;
+  max-height: 6rem;
+  overflow: hidden;
+}
+
+.mobile-brand {
+  display: none;
+}
+@media (max-width: 767px) {
+  .mobile-brand {
+    order: -1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    font-size: 20px;
+    margin-bottom: 10px;
+  }
+  .mobile-brand img {
+    border-radius: 8px;
+  }
+}
+[role="option"] > div:last-child:not(:first-child) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
