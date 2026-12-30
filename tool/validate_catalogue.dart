@@ -38,11 +38,8 @@ Package
   validate_catalogue reproduce --packs PACKS --level N
   validate_catalogue sizes   --packs PACKS
   validate_catalogue publish-prepare --packs PACKS --out DIR
-                             [--repo Tabletop-Games/Pathwise] [--license FILE]
-                             [--manifest-package @tabletop-games/pathwise-catalogue]
   validate_catalogue bundle  --packs PACKS --pub FILE
-                             [--repo Tabletop-Games/Pathwise]
-                             [--manifest-package @tabletop-games/pathwise-catalogue]
+                             [--repo Tabletop-Games/Pathwise-Catalogue]
                              [--assets assets/catalogue] [--pack-numbers 1]
   validate_catalogue check-release [--assets assets/catalogue]
 
@@ -106,21 +103,8 @@ Future<void> main(List<String> args) async {
         'tag',
         'allow-short',
       },
-      'publish-prepare' => const {
-        'packs',
-        'out',
-        'repo',
-        'manifest-package',
-        'license',
-      },
-      'bundle' => const {
-        'packs',
-        'pub',
-        'repo',
-        'manifest-package',
-        'assets',
-        'pack-numbers',
-      },
+      'publish-prepare' => const {'packs', 'out'},
+      'bundle' => const {'packs', 'pub', 'repo', 'assets', 'pack-numbers'},
       _ => null,
     };
     if (allowed != null) {

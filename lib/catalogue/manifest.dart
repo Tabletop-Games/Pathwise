@@ -50,12 +50,12 @@ final class PackEntry {
   /// written in the pack's own header.
   final int since;
 
-  /// The npm package and exact version that hold this pack. Mirrors build
-  /// version-pinned URLs from these, so a published copy never changes.
+  /// Legacy mirror identifiers retained in the signed v1 format. Build 16
+  /// resolves releases by number and does not require a registry package.
   final String package;
   final String version;
 
-  /// The GitHub release tag that holds this pack as an asset.
+  /// Legacy batch identifier, independent of the dedicated pack release.
   final String tag;
 
   int get count => lastLevel - firstLevel + 1;

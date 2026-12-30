@@ -153,13 +153,14 @@ final class MirrorDownloader {
       data = BytesBuilder(copy: false);
     }
     final failures = <String>[];
+    // Manifest fallbacks can share a single release URL.
+    final tried = <Uri>{};
     for (final mirror in config.mirrors) {
+      final uri = mirror.packUri(pack);
+      if (!tried.add(uri)) continue;
       try {
         if (data.length < pack.bytes) {
-          final response = await fetcher.get(
-            mirror.packUri(pack),
-            offset: data.length,
-          );
+          final response = await fetcher.get(uri, offset: data.length);
           if (response.status != 200 && response.status != 206) {
             unawaited(response.body.drain<void>().catchError((Object _) {}));
             throw HttpException('HTTP ${response.status}');

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pathwise/catalogue/config.dart';
 import 'package:pathwise/catalogue/download.dart';
 import 'package:pathwise/catalogue/manifest.dart';
 import 'package:pathwise/catalogue/pack_store.dart';
@@ -31,6 +32,37 @@ void main() {
   });
 
   group('mirrors', () {
+    test('manifest fallback does not retry a shared pack URL', () async {
+      final config = fixture.config;
+      final first = config.mirrors.first;
+      final second = config.mirrors.last;
+      final shared = MirrorDownloader(
+        fetcher: net,
+        store: store,
+        config: CatalogueConfig(
+          channel: config.channel,
+          keys: config.keys,
+          manifest: config.manifest,
+          mirrors: [
+            first,
+            MirrorConfig(
+              name: second.name,
+              manifestUrl: second.manifestUrl,
+              packUrl: first.packUrl,
+            ),
+          ],
+        ),
+      );
+      net.statusByHost['one.example.test'] = 503;
+      await shared.fetchManifest();
+      net.requests.clear();
+      await expectLater(
+        shared.fetchPack(fixture.manifest.entryNumbered(2)!),
+        throwsA(isA<DownloadFailure>()),
+      );
+      expect(net.requests, hasLength(1));
+    });
+
     test('the first mirror is used when it works', () async {
       final bytes = await downloader.fetchPack(
         fixture.manifest.entryNumbered(2)!,

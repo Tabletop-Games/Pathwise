@@ -695,20 +695,10 @@ int sizesCommand(Map<String, String> flags) {
 /// `publish-prepare`.
 int publishCommand(Map<String, String> flags) {
   final packs = Directory(_need(flags, 'packs'));
-  final plan = preparePublish(
-    packs: packs,
-    out: Directory(_need(flags, 'out')),
-    repository: flags['repo'] ?? defaultCatalogueRepository,
-    manifestPackage: flags['manifest-package'] ?? defaultManifestPackage,
-    license: File(flags['license'] ?? 'LICENSE'),
-  );
+  final out = Directory(_need(flags, 'out'));
+  preparePublish(packs: packs, out: out);
   stdout.writeln(
-    'Prepared ${plan.directory.path}. Nothing was published. To publish:',
-  );
-  stdout.writeln(
-    'Run sh ${plan.directory.path}/publish.sh packs, publish individual '
-    'Pathwise-Catalogue drafts, run the legacy step, promote and audit '
-    'the dedicated manifest, then run the manifest step last.',
+    'Prepared release previews in ${out.path}. Use Pathwise-Catalogue/draft.py with the complete signed export to publish.',
   );
   return 0;
 }
@@ -728,7 +718,6 @@ int bundleCommand(Map<String, String> flags) {
     channel: manifest.channel,
     keys: [key],
     repository: flags['repo'] ?? clientCatalogueRepository,
-    manifestPackage: flags['manifest-package'] ?? defaultManifestPackage,
   );
   final written = bundleCatalogue(
     packs: packs,
