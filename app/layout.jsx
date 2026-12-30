@@ -9,23 +9,31 @@ export default function Layout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <Provider>
-          <DocsLayout
-            tree={source.pageTree}
-            nav={{
-              title: (
-                <span className="brand">
-                  <img width="32" height="32" src="/Pathwise/icon.png" alt="" />
-                  Pathwise
-                </span>
-              ),
-              url: "/",
-            }}
-            githubUrl={repo}
-          >
-            {children}
-          </DocsLayout>
-        </Provider>
+        <div className="isolate">
+          <Provider>
+            <DocsLayout
+              tree={source.pageTree}
+              nav={{
+                title: (
+                  <span className="inline-flex items-center gap-2">
+                    <img
+                      className="rounded-md"
+                      width="24"
+                      height="24"
+                      src="/Pathwise/icon.png"
+                      alt=""
+                    />
+                    Pathwise
+                  </span>
+                ),
+                url: "/",
+              }}
+              githubUrl={repo}
+            >
+              {children}
+            </DocsLayout>
+          </Provider>
+        </div>
       </body>
     </html>
   );

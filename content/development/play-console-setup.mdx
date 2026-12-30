@@ -70,7 +70,7 @@ Check the linked project, Android OAuth credentials, package and certificate fin
 
 ## 5. Billing (Play Console owner, Manual)
 
-1. Play Console → Monetize with Play → Products → In-app products. Configure the five permanent products, five coin packs and three hint packs in the [billing product handoff](/development/billing-product-handoff/).
+1. Play Console → Monetize with Play → Products → In-app products. Check the names and IDs of all 13 listings against the [billing product handoff](/development/billing-product-handoff/).
 2. The five coin packs and three hint packs are consumable. The five permanent products are one-time, non-consumable products. Use `pathwise_premium_all_access` for Premium and keep retired development products out of the active lineup.
 3. Activate each product and set prices. The app shows the price returned by Play. Do not put prices in the code.
 4. Monetization setup → copy the **licensing public key** into `PATHWISE_PLAY_BILLING_PUBLIC_KEY`. The app uses it to verify purchase signatures on the device.
@@ -135,7 +135,7 @@ Record any failure with the Play Console page and the device model; do not paste
 ## 10. Remaining manual steps (not automatable in this repository)
 
 - Create and configure the Play Games Services project, enable Saved Games, and add testers (section 3).
-- Create the five permanent products, five coin packs and three hint packs and obtain the licensing public key (section 5).
+- Verify the five permanent products, five coin packs and three hint packs and obtain the licensing public key (section 5).
 - Create the internal testing release and tester lists (section 6).
 - Confirm the AdMob settings (section 7).
 - Run the verification checklist on real devices (section 9).

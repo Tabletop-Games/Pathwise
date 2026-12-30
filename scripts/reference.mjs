@@ -79,3 +79,17 @@ const guide =
   "\n";
 if (process.argv.includes("--write")) writeFileSync(collection, guide);
 else assert.equal(read(collection), guide, "Regenerate the tip prices");
+
+// Play Console uses quantity names, independently of the in-game pack tiers.
+for (const id of ids) {
+  const pack = /^pathwise_(coins|hints)_(\d+)$/.exec(id);
+  if (!pack) continue;
+  const name =
+    Number(pack[2]).toLocaleString("en-US") +
+    " " +
+    (pack[1] === "coins" ? "Coins" : "Hints");
+  assert(
+    handoff.includes("| " + name + " | `" + id + "` |"),
+    "Check the Play Console name for " + id,
+  );
+}

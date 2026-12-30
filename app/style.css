@@ -44,44 +44,21 @@
   --color-fd-muted-foreground: var(--muted);
   --color-fd-secondary: var(--tile);
   --color-fd-secondary-foreground: var(--ink);
-  --color-fd-accent: var(--covered);
+  --color-fd-accent: color-mix(in srgb, var(--ink) 6%, transparent);
   --color-fd-accent-foreground: var(--ink);
   --color-fd-primary: var(--route);
   --color-fd-primary-foreground: var(--on-route);
   --color-fd-ring: var(--route);
   --color-fd-border: color-mix(in srgb, var(--ink) 17%, transparent);
 }
-#nd-sidebar {
-  background: var(--surface);
-  color: var(--ink);
-  border-color: var(--tile);
-}
-#nd-sidebar a[aria-current="page"],
-#nd-sidebar a[data-active="true"] {
-  background: var(--covered);
-  color: var(--ink);
-}
-#nd-sidebar .brand {
-  font-size: 22px;
-  letter-spacing: -0.02em;
-}
 body {
   font-family: Bricolage, system-ui, sans-serif;
 }
-.brand,
 .actions {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-}
-.brand {
-  font-weight: 800;
-  font-size: 21px;
-  letter-spacing: -0.04em;
-}
-.brand img {
-  border-radius: 9px;
 }
 .hero {
   display: grid;
@@ -151,17 +128,6 @@ html:not(.dark) .hero img:last-child {
   color: var(--color-fd-primary);
   margin-bottom: 5px;
 }
-.prose {
-  overflow-wrap: break-word;
-}
-.prose table {
-  font-size: 14px;
-  min-width: 540px;
-}
-:focus-visible {
-  outline: 3px solid var(--color-fd-primary);
-  outline-offset: 3px;
-}
 @media (max-width: 760px) {
   .hero,
   .routes {
@@ -207,11 +173,6 @@ html:not(.dark) .hero img:last-child {
     gap: 0;
   }
 }
-[role="listbox"] [role="option"] {
-  max-height: 6rem;
-  overflow: hidden;
-}
-
 .mobile-brand {
   display: none;
 }
@@ -229,49 +190,6 @@ html:not(.dark) .hero img:last-child {
   .mobile-brand img {
     border-radius: 8px;
   }
-}
-[role="option"] > div:last-child:not(:first-child) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-#nd-page:not([data-fd-full="true"]) {
-  max-width: 824px;
-  width: 100%;
-  justify-self: center;
-  padding-inline: clamp(22px, 3vw, 36px);
-}
-.guide-title {
-  font-size: clamp(32px, 4vw, 50px);
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  margin-block: 8px;
-}
-#nd-page .prose {
-  color: var(--muted);
-  line-height: 1.65;
-  font-size: 17px;
-}
-#nd-page .prose :is(h2, h3, strong) {
-  color: var(--ink);
-}
-#nd-page .prose li::marker {
-  color: var(--route);
-}
-#nd-page .prose a:not(h2 a, h3 a, h4 a) {
-  color: var(--route);
-  text-underline-offset: 3px;
-}
-.prose :is(td, th) {
-  word-break: normal;
-  overflow-wrap: normal;
-  min-width: 6rem;
-}
-.prose td code {
-  overflow-wrap: anywhere;
 }
 .policy-heading {
   position: relative;
@@ -308,6 +226,9 @@ html:not(.dark) .hero img:last-child {
 }
 #nd-page .policy {
   counter-reset: checkpoint;
+  color: var(--muted);
+  line-height: 1.65;
+  font-size: 17px;
 }
 #nd-page .policy > p:first-child {
   font-size: 15px;
@@ -371,12 +292,7 @@ html:not(.dark) .hero img:last-child {
     font-size: 13px;
     margin: 0 0 22px;
   }
-  #nd-page .prose {
+  #nd-page .policy {
     font-size: 16px;
   }
-}
-
-/* Keep sticky search and TOC controls below Glass's portaled mobile drawer. */
-#fd-glass-layout {
-  isolation: isolate;
 }

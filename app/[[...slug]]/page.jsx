@@ -161,7 +161,6 @@ export default async function Page({ params }) {
   const { body: Body, toc, title, description } = page.data;
   return (
     <DocsPage toc={toc}>
-      <MobileBrand />
       {legal ? (
         <div className="policy-heading">
           <DocsTitle>{title}</DocsTitle>
@@ -169,14 +168,14 @@ export default async function Page({ params }) {
         </div>
       ) : (
         <>
-          <DocsTitle className="guide-title">{title}</DocsTitle>
+          <DocsTitle>{title}</DocsTitle>
           <DocsDescription>{description}</DocsDescription>
         </>
       )}
-      <DocsBody className={legal ? "policy" : "guide"}>
+      <DocsBody className={legal ? "policy" : undefined}>
         <Body components={components} />
       </DocsBody>
-      <div className="actions">
+      <div className="flex flex-wrap items-center gap-4 text-sm text-fd-muted-foreground">
         <EditOnGitHub href={repo + "/edit/gh-pages/content/" + page.path} />
         <a href={"/Pathwise/md/" + page.path.slice(0, -1)}>Markdown</a>
         <a href={repo + "/tree/main"}>Source</a>
