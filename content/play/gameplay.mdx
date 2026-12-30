@@ -17,6 +17,7 @@ On your first visit, follow the highlighted squares on level 1. Replay the tutor
 - **Undo** reverts the last completed input action, including a retraction. **Clear** returns the route to checkpoint 1 and can itself be undone. Neither stops the attempt clock.
 - **Hint** follows the unique verified solution. It keeps the correct prefix, retracts a divergent tail, and highlights a progressively longer correct segment. Repeating Hint while a highlight is visible reuses it. The final move is always the player's.
 - Completion needs full coverage and the final checkpoint in the same accepted move. The result, rewards and any advancement are saved in one snapshot.
+- If you reach the last checkpoint too soon, amber stripes mark the tiles you missed. Tap **Undo** on the **Almost there!** card to undo your last stroke, or retrace your route. The stripes disappear when you move away from the finish.
 - Daily and timed puzzles are generated locally. Production campaign puzzles come from signed packs. Every board has exactly one solution, proved by an exact solver, and can be solved by logic without guessing. A search timeout does not count as proof. How boards are built and rated is in [puzzle engine](/engineering/puzzle-engine/).
 
 The Level 1 demo outlines one tile at a time to guide the route. Start at 1 and drag to the outlined tile.
