@@ -113,7 +113,7 @@ Campaign and Daily play offer a falling crate after 45 s of foreground play and 
 
 ## Fortune Wheel
 
-Six equal wedges. The weighted prize is chosen locally with secure randomness, the cooldown and prize are persisted before the animation starts, and the wallet is credited when the wheel stops. Reopening resumes an interrupted spin with the same prize. The free spin refreshes every 24 hours on the elapsed-time clock.
+The six wedges are drawn at equal sizes but have [different probabilities](#fortune-wheel-odds). The weighted prize is chosen locally with secure randomness, the cooldown and prize are persisted before the animation starts, and the wallet is credited when the wheel stops. Reopening resumes an interrupted spin with the same prize. The free spin refreshes every 24 hours on the elapsed-time clock.
 
 ## Ads
 
@@ -159,3 +159,14 @@ Android 1.0.0+12 · 100,000 levels in the production manifest · 10,000 levels p
 | Crates per window | 8 |
 | Coins per freeze | 150 |
 | Freeze inventory limit | 2 |
+
+### Fortune Wheel odds
+
+| Coins | Probability |
+| ---: | ---: |
+| 10 | 30% |
+| 15 | 25% |
+| 25 | 20% |
+| 40 | 15% |
+| 60 | 8% |
+| 125 | 2% |

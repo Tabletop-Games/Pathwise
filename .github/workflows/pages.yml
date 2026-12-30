@@ -21,6 +21,7 @@ jobs:
           sparse-checkout: |
             lib/model
             assets/catalogue
+            assets/data
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc

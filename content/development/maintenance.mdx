@@ -10,11 +10,17 @@ npm ci
 npm run build
 ```
 
-For a base-path preview serve a parent directory containing a Pathwise symlink to out. Open /Pathwise/ on that server.
+For a base-path preview on macOS or Linux, run the following from the website directory and open `http://127.0.0.1:8080/Pathwise/`.
+
+```sh
+preview=$(mktemp -d)
+ln -s "$PWD/out" "$preview/Pathwise"
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$preview"
+```
 
 ## Coordinated changes
 
-Link the application and website pull requests. Review player rules, economy, saves, public interfaces, catalogue compatibility, design tokens and release commands against the proposed app commit. Set GAME_DIR to the app checkout when running `npm run reference`. Commit the result and review numerical changes. Keep mandatory operating instructions local. Publish compatible guidance before removing existing paths. Rebuild after merging main.
+Link the application and website pull requests. Review player rules, economy, saves, public interfaces, catalogue compatibility, design tokens and release commands against the proposed app commit. Set GAME_DIR to the app checkout when running `npm run reference`. Commit the result and review numerical changes. Keep mandatory operating instructions local. Publish compatible guidance before removing existing paths. CI compares the handoff, release version, manifest, economy and wheel odds to main. For dependent changes, prepare both PRs, merge the application first, then rerun the website check. The existing Pages artifact stays live until the new build passes.
 
 ## Deployment
 

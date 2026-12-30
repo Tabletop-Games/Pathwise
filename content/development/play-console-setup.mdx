@@ -3,10 +3,10 @@ title: "Play Console and AdMob setup"
 description: "Configure Play services and complete the publisher checks."
 ---
 
-This guide covers the configuration that Pathwise needs in Google Play Console, Play Games Services and AdMob. There are two people involved:
+This guide covers the configuration that Pathwise needs in Google Play Console, Play Games Services and AdMob. Confirm each setting in the publisher account before rollout. The responsibilities are split between two roles.
 
-- **Developer** (you): owns the code, the AdMob account and the build.
-- **Play Console owner** (your friend): owns the Play Console account and the app listing.
+- **Developer** manages the code, the AdMob account and the build.
+- **Play Console owner** manages the Play Console account and the app listing.
 
 The owner does not need to share their password. Everything below is done by inviting or switching to accounts with the permissions listed.
 
@@ -31,7 +31,7 @@ Collect these first. None of them are invented here; copy them from the console.
 
 | Item | Value | Where to find it |
 | --- | --- | --- |
-| Production package name | `com.shenmareparas.pathwise` | App already in Play Console |
+| Production package name | `com.shenmareparas.pathwise` | Confirm against the Android application ID and Play listing |
 | Debug package name | `com.shenmareparas.pathwise.debug` | Used only for local testing |
 | Play Games Services application ID (number) | `<GAMES_APP_ID>` | Play Games Services → Configuration (or the game's listing) |
 | Upload key SHA-1 | `<UPLOAD_SHA1>` | Your upload keystore, `keytool -list -v` |
@@ -64,11 +64,9 @@ Debug builds do not need Play Games. By default they use a local fake save, so n
 
 Debug and production saves stay separate even then, because the app package names differ and the debug build uses its own local key prefix.
 
-## 4. Google Cloud (no billing required)
+## 4. Google Cloud and sign-in
 
-Play Games Services is configured in Play Console. Pathwise does not need a Google Cloud project, a billing account, Firestore, Cloud Run or a service account for this architecture. Do not create any of them for this release.
-
-The OAuth client that Play Games sign-in uses is created automatically for the Play Games project. If the console asks you to set an OAuth consent screen, you may skip it for Saved Games sign-in. If you later add server-side features, revisit this.
+Check the linked project, Android OAuth credentials, package and certificate fingerprints in the publisher account. Complete any consent or verification steps the console requires. Verify sign-in and a Saved Games round trip with a tester before rollout. The app uses no custom backend, Firestore or Cloud Run. Do not distribute service account keys with the client.
 
 ## 5. Billing (Play Console owner, Manual)
 

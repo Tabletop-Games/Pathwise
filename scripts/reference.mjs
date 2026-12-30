@@ -28,6 +28,14 @@ const rows = Object.entries(fields).map(([key, label]) => {
   const value = rules.match(new RegExp("int get " + key + " => (\\d+);"))[1];
   return "| " + label + " | " + value + " |";
 });
+const prizes = JSON.parse(game("assets/data/fortune-prizes.json"));
+assert.equal(
+  prizes.reduce((total, item) => total + item.weight, 0),
+  100,
+);
+const odds = prizes.map(
+  ({ coins, weight }) => "| " + coins + " | " + weight + "% |",
+);
 const target = "content/economy/economy.mdx";
 const body = read(target).split("\n## Build reference")[0].trimEnd();
 const next =
@@ -42,6 +50,8 @@ const next =
   manifest.packSize.toLocaleString("en-US") +
   " levels per pack.\n\n| Rule | Value |\n| --- | ---: |\n" +
   rows.join("\n") +
+  "\n\n### Fortune Wheel odds\n\n| Coins | Probability |\n| ---: | ---: |\n" +
+  odds.join("\n") +
   "\n";
 if (process.argv.includes("--write")) writeFileSync(target, next);
 else

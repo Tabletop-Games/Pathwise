@@ -58,11 +58,11 @@ Turn off Wi-Fi and mobile data on the emulator to check that play continues offl
 ## Verification
 
 ```sh
-dart format --output=none --set-exit-if-changed .
+dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze --no-pub
 flutter test --no-pub
 dart run tool/economy_simulation.dart
-dart run tool/validate_catalogue.dart modes
+dart run tool/validate_catalogue.dart modes --daily 30 --attack 10
 ```
 
 CI also produces a small development catalogue (levels 1–300 in packs of 100), signs it with a throwaway key and verifies it, so the whole catalogue pipeline runs on every pull request. The real catalogue is produced locally on a Mac with the compiled tool; see [catalogue production](/catalogue/catalogue-production/). CI never produces production levels.
@@ -104,7 +104,7 @@ Python tools use only the standard library; run them with `python3`, or `uv run`
 
 ## Working agreements
 
-Instructions for coding agents are in [`AGENTS.md`](https://github.com/Tabletop-Games/Pathwise/blob/main/AGENTS.md). The short version: keep the repository in step with the code, delete what a change makes obsolete, commit as Aman Sanoj, and use a pull request.
+Instructions for coding agents are in [`AGENTS.md`](https://github.com/Tabletop-Games/Pathwise/blob/main/AGENTS.md). Work on a branch and open a pull request against main. Include the checks you ran and link the [companion documentation change](/development/maintenance/) when behavior changes. Preserve author credits and never force-push shared history.
 
 The Developer dashboard can simulate each premium capability independently. Debug overrides live in device preferences and do not enter the purchase ledger or the cloud save. Resetting them leaves Google Play ownership intact.
 
