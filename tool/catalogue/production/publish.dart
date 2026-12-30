@@ -10,6 +10,7 @@ import 'package:pathwise/catalogue/versions.dart';
 import 'export.dart';
 
 const defaultCatalogueRepository = 'Tabletop-Games/Pathwise';
+const clientCatalogueRepository = 'Tabletop-Games/Pathwise-Catalogue';
 const defaultManifestPackage = '@tabletop-games/pathwise-catalogue';
 
 const _encoder = JsonEncoder.withIndent('  ');
@@ -22,7 +23,7 @@ const _encoder = JsonEncoder.withIndent('  ');
 String catalogueConfigJson({
   required String channel,
   required List<TrustedKey> keys,
-  String repository = defaultCatalogueRepository,
+  String repository = clientCatalogueRepository,
   String manifestPackage = defaultManifestPackage,
 }) {
   final config = {

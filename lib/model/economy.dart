@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../persistence/save_pages.dart';
 import 'game_state.dart';
 import 'native_achievements.dart';
 import 'user_preferences.dart';
@@ -228,6 +229,8 @@ typedef WalletSnapshot = ({
   int spent,
   int archivedCoins,
   List<String> recentRewardIds,
+  PageTable archive,
+  List<String> campaignIds,
 });
 
 /// Stable event IDs make retries idempotent. Archived credits remain part of the balance.
@@ -261,6 +264,34 @@ final class Wallet {
     }
   }
 
+  // Stable campaign reward IDs occupy distinct bits, even after their
+  // transaction rows leave the recent activity list.
+  PageTable archive = PageTable('credits', 32768);
+  final _campaignIds = <String>[];
+  static (int, int)? _position(String id) {
+    final fields = id.split('/');
+    final n = fields.length >= 3 ? int.tryParse(fields[2]) : null;
+    if (n == null || n < 0 || n > 100000000 || fields[2] != n.toString())
+      return null;
+    return switch (fields) {
+      ['clear', 'levels', _] => (n, 1),
+      ['star', 'levels', _, '1'] => (n, 2),
+      ['star', 'levels', _, '2'] => (n, 4),
+      ['star', 'levels', _, '3'] => (n, 8),
+      ['journey', 'multiplier', _] => (n, 16),
+      ['journey', 'chapter', _] => (n * 25, 32),
+      ['journey', 'mystery', _] => (n * 10, 64),
+      _ => null,
+    };
+  }
+
+  bool _archived(String id) {
+    final pos = _position(id);
+    if (pos == null) return false;
+    final (n, bit) = pos;
+    return (archive.read(n ~/ 32768)?[n % 32768] ?? 0) & bit != 0;
+  }
+
   final _history = <String, CoinTransaction>{};
   int _earned;
   int _archivedCoins;
@@ -271,12 +302,21 @@ final class Wallet {
   int get spent => _spent;
   int get balance => earned - spent;
   Iterable<CoinTransaction> get history => _history.values;
-  bool contains(String id) => _history.containsKey(id);
+  bool contains(String id) => _history.containsKey(id) || _archived(id);
   int amountOf(String id) => _history[id]?.amount ?? 0;
 
   bool add(String id, String label, int amount, DateTime date) {
     if (contains(id) || balance + amount < 0 || amount == 0) return false;
     _history[id] = CoinTransaction(id, label, amount, date);
+    if (amount > 0 && _position(id) != null) {
+      _campaignIds.add(id);
+      if (_campaignIds.length > 512) {
+        final removed = _history.remove(_campaignIds.removeAt(0))!;
+        final (n, bit) = _position(removed.id)!;
+        archive.edit(n ~/ 32768)[n % 32768] |= bit;
+        _archivedCoins += removed.amount;
+      }
+    }
     if ((id.startsWith('trail/') ||
             id.startsWith('wheel/') ||
             id.startsWith('notes/')) &&
@@ -300,6 +340,8 @@ final class Wallet {
     earned: _earned,
     spent: _spent,
     archivedCoins: _archivedCoins,
+    archive: archive.copy(),
+    campaignIds: List.of(_campaignIds),
     recentRewardIds: List<String>.of(_recentRewardIds),
   );
 
@@ -307,6 +349,10 @@ final class Wallet {
     _history
       ..clear()
       ..addAll(snap.history);
+    archive = snap.archive;
+    _campaignIds
+      ..clear()
+      ..addAll(snap.campaignIds);
     _earned = snap.earned;
     _spent = snap.spent;
     _archivedCoins = snap.archivedCoins;

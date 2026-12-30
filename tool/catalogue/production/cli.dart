@@ -728,7 +728,7 @@ int bundleCommand(Map<String, String> flags) {
   final json = catalogueConfigJson(
     channel: manifest.channel,
     keys: [key],
-    repository: flags['repo'] ?? defaultCatalogueRepository,
+    repository: flags['repo'] ?? clientCatalogueRepository,
     manifestPackage: flags['manifest-package'] ?? defaultManifestPackage,
   );
   final written = bundleCatalogue(

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../persistence/save_pages.dart';
+
 /// Versioned envelope stored in a Play Games Saved Game. The payload is the
 /// same snapshot map the app keeps on the device, so both copies share one
 /// schema. Any other format or version is rejected as damaged.
@@ -127,7 +129,9 @@ final class CloudEnvelope {
     final json = utf8.encode(
       canonicalJson({
         'format': cloudSaveFormat,
-        'version': cloudSaveVersion,
+        'version': payload['schemaVersion'] == pagedSchema
+            ? 6
+            : cloudSaveVersion,
         'revision': revision,
         'savedAt': savedAt,
         'economy': economy,
@@ -166,7 +170,11 @@ final class CloudEnvelope {
     }
     if (decoded is! Map ||
         decoded['format'] != cloudSaveFormat ||
-        decoded['version'] != cloudSaveVersion) {
+        decoded['version'] !=
+            (decoded['payload'] is Map &&
+                    decoded['payload']['schemaVersion'] == pagedSchema
+                ? 6
+                : cloudSaveVersion)) {
       throw const CorruptSave('unknown format or version');
     }
     final revision = decoded['revision'];
@@ -243,6 +251,8 @@ Map<String, dynamic> combine(
 ) {
   final result = Map<String, dynamic>.from(economyFrom);
   for (final key in progressKeys) {
+    // A schema describes the representation of its campaign and wallet.
+    if (key == 'schemaVersion') continue;
     if (progressFrom.containsKey(key)) result[key] = progressFrom[key];
   }
   return result;
@@ -258,6 +268,7 @@ bool isFreshSave(Map<String, dynamic> payload) {
       ledger is! List ||
       ledger.every((row) => row is Map && row['id'] == 'starter');
   return onlyWelcome &&
+      (payload['campaignCount'] ?? 0) == 0 &&
       (results is! Map || results.isEmpty) &&
       (attempts is! Map || attempts.isEmpty);
 }
@@ -283,9 +294,9 @@ final class SaveSummary {
       }
     }
     final results = payload['results'];
-    var levels = 0;
+    var levels = payload['campaignCount'] as int? ?? 0;
     if (results is Map) {
-      levels = results.keys
+      levels += results.keys
           .where((key) => key.toString().startsWith('levels/'))
           .length;
     }

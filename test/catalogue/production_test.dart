@@ -925,7 +925,7 @@ void main() {
       );
       expect(
         config.mirrors[2].packUri(entry).toString(),
-        'https://github.com/Tabletop-Games/Pathwise/releases/download/catalogue-v1/pack-000002.pwc',
+        'https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/download/catalogue-v1/pack-000002.pwc',
       );
       expect(
         config.manifestUri(config.mirrors[0]).toString(),
