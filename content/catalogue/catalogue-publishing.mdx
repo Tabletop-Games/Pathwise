@@ -7,7 +7,7 @@ The campaign beyond the first 10,000 levels is downloaded. This page covers wher
 
 ## Build 16 distribution
 
-[Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue) hosts all new campaign data. Each release contains one immutable pack of 10,000 levels and a SHA256SUMS file. For example, [pack-000010](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/tag/pack-000010) covers levels 90,001 to 100,000.
+[Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue) hosts all new campaign data. Each release contains one immutable pack of 10,000 levels and a SHA256SUMS file. Catalogue 2 covers levels 1 to 200,000. For example, [pack-000020](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/tag/pack-000020) covers levels 190,001 to 200,000.
 
 | Resource | Source |
 | --- | --- |
@@ -60,7 +60,7 @@ Continue the same production run and export directory. Preserve all existing ent
 
 ## Keys
 
-Create the signing key once with `validate_catalogue keygen`. The public key goes into the app's `config.json` (it is also in `signing.pub`). The private key `signing.key` must stay off the repository and be backed up: without it nobody can extend the catalogue, and anyone who has it can publish a catalogue the app trusts. To rotate, add a second trusted key in a new release of the app first, then sign with it.
+Build 16 trusts only `pathwise-catalogue-1`. The number identifies the first signing key and stays the same across catalogue updates. Use the existing private key and verify against `config/catalogue-signing.pub`. Keep the private key backed up outside the repository. To rotate, add a second trusted key in a new release of the app first, then sign with it.
 
 ## Releases of the app
 

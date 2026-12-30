@@ -3,7 +3,7 @@ title: "Catalogue production"
 description: "Produce, resume, certify and reproduce campaign boards."
 ---
 
-Campaign levels are not generated on the player's phone. They are produced ahead of time on a developer machine, certified, packed into signed binary files and shipped: the first 10,000 levels inside the APK and the rest as downloads. Every board must pass certification at its assigned difficulty and be distinct from all earlier boards.
+Campaign levels are not generated on the player's phone. They are produced ahead of time on Modal or a developer machine, certified, packed into signed binary files and shipped: the first 10,000 levels inside the APK and the rest as downloads. Every board must pass certification at its assigned difficulty and be distinct from all earlier boards.
 
 `tool/validate_catalogue.dart` is the production system. It is the same tool that was the catalogue validator: it keeps the engine, the exact solver, the logic engine, structural generation, workers and diagnostics, and adds a deterministic production pipeline on top.
 
@@ -142,8 +142,9 @@ The target requires 1,000 full packs. The first ten occupy 4,118,161 bytes, so a
 | Proposed publication | New packs | Last level |
 | --- | --- | --- |
 | Catalogue 1 (published) | 000001–000010 | 100,000 |
-| Catalogue 2 | 000011–000100 | 1,000,000 |
-| Catalogues 3–11 | 100 each | 10,000,000 |
+| Catalogue 2 | 000011–000020 | 200,000 |
+| Catalogue 3 | 000021–000100 | 1,000,000 |
+| Catalogues 4–12 | 100 each | 10,000,000 |
 
 Work in resumable ranges using the same accepted ledger. The dedicated publisher allows at most 100 new packs per signed catalogue version, with a separate release for each pack. If a smaller batch ships, adjust later version numbers. A stand-alone high-level sample cannot prove global uniqueness. Never splice one into production.
 
@@ -160,12 +161,32 @@ build/validate_catalogue produce --dir catalogue/run --levels 100001-1000000 --w
 
 Stop and resume as often as you like. Work in whatever ranges suit your evenings.
 
+### Parallel production on Modal
+
+Run the commands below from the app repository with [uv](https://docs.astral.sh/uv/) and an authenticated Modal profile. The launcher submits work and downloads the result. All puzzle generation, certification, duplicate checks, pack building and catalogue verification run on Modal.
+
+For each 10,000-level pack, Modal schedules five 2,000-level jobs with eight Dart CPU workers each. Up to 50 jobs can run concurrently, subject to workspace capacity. The AOT solver runs on CPUs. The jobs have no GPU, GitHub token or production signing key.
+
+This example extends a signed 200,000-level catalogue by ten packs. Use the production ledger that created the published catalogue and a matching checkout of Pathwise-Catalogue for the previous signed manifest. Keep the launcher connected through completion.
+
+```sh
+uv run tool/modal/search.py --first-pack 21 --packs 10
+uv run tool/modal/finish.py --first-pack 21 --packs 10 \
+  --ledger catalogue/previous-run \
+  --previous ../Pathwise-Catalogue/production \
+  --out catalogue/batch-21-30.zip
+```
+
+- **Search** stores completed shards in the Modal workspace under a fingerprint of the worker and engine sources. A retry reuses finished shards. [Modal Dict entries expire](https://modal.com/docs/reference/modal.Dict), so finish the batch promptly. Treat this workspace as trusted production infrastructure.
+- **Assembly** runs after every shard has returned. It takes only `accepted.bin`, `production.json`, the previous manifest and signature as production inputs. The coordinator settles levels in ascending order and searches for the next valid candidate if a board conflicts with any earlier pack or its neighbours. An unresolved level stops export.
+- **Verification** rebuilds the previous packs against their signed digests and checks the combined catalogue with a disposable key. The archive contains the extended `run/` ledger, `verification.txt` and the cumulative `unsigned/` export. No production signature is included.
+- **Release** requires review and signing with the existing production key. Follow [catalogue publishing](/catalogue/catalogue-publishing/). Back up the returned ledger and use it for the next batch once the signed manifest has been promoted. Increment the first pack number and use a new output path.
+
 ### Export packs
 
 ```sh
-build/validate_catalogue keygen --out ~/pathwise-keys --key-id 2026-a      # once; back up signing.key, never commit it
 build/validate_catalogue export --dir catalogue/run --out catalogue/packs
-build/validate_catalogue sign --manifest catalogue/packs --key ~/pathwise-keys/signing.key --key-id 2026-a
+build/validate_catalogue sign --manifest catalogue/packs --key ~/pathwise-keys/signing.key --key-id pathwise-catalogue-1
 ```
 
 `export` writes `pack-000001.pwlp` and so on and an unsigned `manifest.json`. It writes only complete packs from an unbroken run starting at pack 1, reads every level back from the packed file and compares it with the log, and refuses to overwrite a pack that differs. Packs already in `--out` are kept byte for byte.
@@ -173,7 +194,7 @@ build/validate_catalogue sign --manifest catalogue/packs --key ~/pathwise-keys/s
 ### Verify
 
 ```sh
-build/validate_catalogue verify-packs --packs catalogue/packs --pub ~/pathwise-keys/signing.pub --production --recertify-every 50
+build/validate_catalogue verify-packs --packs catalogue/packs --pub config/catalogue-signing.pub --production --recertify-every 50
 build/validate_catalogue sizes --packs catalogue/packs
 build/validate_catalogue reproduce --packs catalogue/packs --level 137
 ```
@@ -191,7 +212,7 @@ Then publish as described in [catalogue publishing](/catalogue/catalogue-publish
 ### Bundle pack 1 into the app
 
 ```sh
-build/validate_catalogue bundle --packs catalogue/packs --pub ~/pathwise-keys/signing.pub \
+build/validate_catalogue bundle --packs catalogue/packs --pub config/catalogue-signing.pub \
   --pack-numbers 1
 build/validate_catalogue check-release
 ```
