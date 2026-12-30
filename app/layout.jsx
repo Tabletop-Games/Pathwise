@@ -21,10 +21,6 @@ export default function Layout({ children }) {
               ),
               url: "/",
             }}
-            links={[
-              { text: "How to play", url: "/play/start" },
-              { text: "Changelog", url: "/project/changelog" },
-            ]}
             githubUrl={repo}
           >
             {children}

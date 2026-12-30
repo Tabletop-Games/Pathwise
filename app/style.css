@@ -375,3 +375,8 @@ html:not(.dark) .hero img:last-child {
     font-size: 16px;
   }
 }
+
+/* Keep sticky search and TOC controls below Glass's portaled mobile drawer. */
+#fd-glass-layout {
+  isolation: isolate;
+}
