@@ -13,7 +13,9 @@ Live ads and billing are off by default. Enable them only after the checklist in
 | Interstitial | After a completed campaign or Daily exit, spaced by the ad-frequency rules, never during play |
 | Rewarded | Hint shop, Store coins, Boosts, falling crate, Fortune Wheel, campaign completion multiplier, mystery reward |
 
-Gameplay never waits for an ad. Optional rewarded videos remain available to ad-free players. Rewards come only from the SDK's earned callback: dismissal, load failure or show failure pays nothing, and each reward instance pays once. Android debug and profile builds use Google's sample ad units. The release build can run consent (UMP) with production metadata while blocking ad requests.
+Eligible puzzles reserve space before a banner arrives. A loaded banner can return on the next puzzle at the same size. Leaving gameplay for two minutes releases it. A missing banner can reflect consent, connection, available space or ad inventory.
+
+The game skips an unavailable interstitial. When an interstitial opens after a completed puzzle, the next puzzle starts after dismissal. Optional rewarded videos remain available to ad-free players. Rewards come only from the SDK's earned callback: dismissal, load failure or show failure pays nothing, and each reward instance pays once. Android debug and profile builds use Google's sample ad units. The release build can run consent (UMP) with production metadata while blocking ad requests.
 
 The Fortune Wheel loads an optional video when requested and offers a retry if no reward was received.
 
