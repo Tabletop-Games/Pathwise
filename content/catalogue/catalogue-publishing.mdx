@@ -5,93 +5,56 @@ description: "Publish immutable packs and verify mirrors before updating the man
 
 The campaign beyond the first 10,000 levels is downloaded. This page covers where packs are hosted, how the app finds and trusts them, and how to publish. The files are specified in [catalogue format](/catalogue/catalogue-format/) and produced as in [catalogue production](/catalogue/catalogue-production/#commands-on-macos).
 
-No paid hosting, domain, backend, account system or database is involved. Everything is a public, versioned, immutable file on a free public host, checked by the app against a signed manifest.
+## Build 16 distribution
 
-## Repository transition
+[Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue) hosts all new campaign data. Each release contains one immutable pack of 10,000 levels and a SHA256SUMS file. For example, [pack-000010](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/tag/pack-000010) covers levels 90,001 to 100,000.
 
-[Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue) mirrors signed campaign releases separately from the Android APK. Catalogue 1 covers levels 1–100,000 in ten packs. Each release holds one pack and its SHA256SUMS file. For example, [pack-000010](https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/tag/pack-000010) covers levels 90,001 to 100,000. Trust still comes from the public key in the game.
+| Resource | Source |
+| --- | --- |
+| Signed manifest and signature | [GitHub Raw](https://raw.githubusercontent.com/Tabletop-Games/Pathwise-Catalogue/main/production/manifest.json) under `main/production/` |
+| Fallback manifest and signature | [jsDelivr GitHub CDN](https://cdn.jsdelivr.net/gh/Tabletop-Games/Pathwise-Catalogue@main/production/manifest.json) under `@main/production/` |
+| Puzzle data | GitHub Releases at `releases/download/pack-NNNNNN/pack-NNNNNN.pwc` |
 
-Build 15 uses the three mirrors below. Its GitHub manifest URL resolves through **Latest** on the app repository. Keep that designation on the catalogue release and preserve all original tags while those clients depend on it. When publishing an APK with GitHub CLI, use `--latest=false`. Never copy a new manifest over an existing release.
+The downloader fetches manifest.json and manifest.sig from the same source and verifies the signature with the trusted key in the app. A failed request or invalid pair triggers the fallback. Cached copies can lag behind a promotion. Both sources point to the same pack downloads, so a GitHub Releases outage can delay new levels. Installed packs remain playable offline. Partial downloads can resume on a later attempt when the host supports HTTP Range. The app verifies the size and SHA-256 against the signed manifest.
 
-Build 16 and the bundle command default to `Tabletop-Games/Pathwise-Catalogue` for GitHub manifest and pack downloads. The GitHub fallback reads [manifest.json](https://raw.githubusercontent.com/Tabletop-Games/Pathwise-Catalogue/main/production/manifest.json) and its sibling manifest.sig directly from the production directory on main. The Latest badge has no effect here. The two npm mirrors, trusted key and signed pack contents stay the same. Keep publishing to the original repository for older clients. Test each mirror in isolation because the downloader returns the first valid manifest. A valid cached npm response can hide a broken GitHub fallback. Changing the repository for new builds does not update installed clients.
+The bundle command writes these templates into `assets/catalogue/config.json`. The six-digit pack tag comes from the pack number. The Latest badge has no effect on discovery.
 
-## Mirrors
+## Build 15 compatibility
 
-The app tries these in order and falls over to the next on any failure (network error, HTTP error, wrong size, wrong checksum):
-
-| Order | Mirror | What it serves |
-| --- | --- | --- |
-| 1 | jsDelivr, npm path | `https://cdn.jsdelivr.net/npm/<package>@<version>/packs/<file>` |
-| 2 | UNPKG | `https://unpkg.com/<package>@<version>/packs/<file>` |
-| 3 | GitHub Releases | `https://github.com/<owner>/<repo>/releases/download/<packTag>/<file>` |
-
-The templates are data in `assets/catalogue/config.json`, written by `validate_catalogue bundle`. The [example configuration](https://github.com/Tabletop-Games/Pathwise/blob/main/config/catalogue.example.json) uses the production package name and repository with a placeholder public key. Every pack template must contain `{file}` and pin `{version}`, `{packTag}` or the legacy `{tag}`, must be `https`, and must not contain `latest`; the configuration refuses to load otherwise.
-
-A partly downloaded pack carries over to the next mirror. Packs are immutable, so the bytes are the same everywhere, and the download resumes with an HTTP `Range` request where the mirror honours it and starts again where it does not. The SHA-256 in the signed manifest decides whether the result is accepted.
-
-## What is published
-
-For catalogue version *v*, the tool prepares these in publication order:
-
-1. One public npm package per new 10,000-puzzle pack. For example, `@tabletop-games/pathwise-pack-001000` holds levels 9,990,001–10,000,000. The six-digit suffix matches the binary file. Each package contains its single binary under `packs/` and is published at `1.0.0`. A pack is about 0.4 MB (see [measured sizes](/catalogue/catalogue-production/#measured-sizes)).
-2. One release per new pack in Pathwise-Catalogue. Use the same six-digit number for the tag and filename.
-3. One legacy release in `Tabletop-Games/Pathwise`, tagged `catalogue-v<v>` (starting at `catalogue-v1`). It contains the new packs and the signed manifest as assets. The newest release serves `releases/latest/download/manifest.json`.
-4. The approved manifest and signature in Pathwise-Catalogue under `production/`, promoted together after verification.
-5. The npm package `@tabletop-games/pathwise-catalogue`, version `1.<v>.0`, containing `manifest.json` and `manifest.sig`. The app requests major version `1` to find the newest manifest.
-
-The signed manifest records the catalogue version in which each pack first appeared. Publication selects packs whose recorded version matches the current catalogue version. Earlier packs retain their original URLs.
-
-### Caching
-
-A pack URL names an exact version, so any cache may keep it forever. The manifest URL names a version range, which a CDN refreshes on its own schedule. jsDelivr's maintainers say a range or tag can take up to 24 hours to move to a new version and that a purge API forces it ([jsdelivr/jsdelivr#18063](https://github.com/jsdelivr/jsdelivr/issues/18063)). A new catalogue version is therefore visible to players within about a day, sooner after a purge. Nothing in the app depends on the manifest arriving at a particular time; the player keeps every level already installed.
+Leave the existing ten npm pack packages, the signed npm manifest and the [original GitHub release](https://github.com/Tabletop-Games/Pathwise/releases/tag/catalogue-v1) intact. Build 15 checks jsDelivr over npm, UNPKG and the app repository's GitHub Releases in order. Keep catalogue-v1 as Latest there by using `--latest=false` for app releases. These clients retain levels 1 to 100,000. Players need build 16 or later for new dedicated releases.
 
 ## Publishing step by step
 
-The preparation command writes a script locally. Each publishing step below makes separate remote changes. Use a fresh output directory for each version.
+Use a full clone of [Pathwise-Catalogue](https://github.com/Tabletop-Games/Pathwise-Catalogue#readme) on clean published main, authenticated GitHub CLI, Python 3.10+ and the pinned application verifier specified in the README. Keep the complete signed export outside the repository. No npm login or registry upload is required.
 
-1. Produce and verify the packs ([catalogue production](/catalogue/catalogue-production/#commands-on-macos)).
-2. Prepare the upload directory:
-
-   ```sh
-   build/validate_catalogue publish-prepare --packs catalogue/packs --out catalogue/publish-v1
-   ```
-
-   It refuses an unsigned export and a directory that is not empty. Read `publish.sh` and the package folders.
-3. Log in once: `npm login` and `gh auth login`.
-4. Run `sh publish.sh packs` from the prepared directory. Follow the dedicated mirror procedure below before running the manifest step.
-5. Check from outside: download a pack from each mirror and compare its SHA-256 with the manifest:
+1. [Produce, sign and verify the export](/catalogue/catalogue-production/#commands-on-macos). To preview the new release directories locally, run `dart run tool/validate_catalogue.dart publish-prepare --packs ../signed-export --out ../release-preview` from the application checkout. Each directory contains one binary and its checksum. Pass the full signed export to the publisher.
+2. In Pathwise-Catalogue, check the history and prepare drafts.
 
    ```sh
-   curl -sSL https://cdn.jsdelivr.net/npm/@tabletop-games/pathwise-pack-000002@1.0.0/packs/pack-000002.pwc | shasum -a 256
-   curl -sSL https://unpkg.com/@tabletop-games/pathwise-pack-000002@1.0.0/packs/pack-000002.pwc | shasum -a 256
-   curl -fsSL https://github.com/Tabletop-Games/Pathwise-Catalogue/releases/download/pack-000002/pack-000002.pwc | shasum -a 256
-   curl -fsSL https://github.com/Tabletop-Games/Pathwise/releases/download/catalogue-v1/pack-000002.pwc | shasum -a 256
+   python3 -m unittest
+   python3 draft.py --app ../Pathwise ../signed-export
    ```
-6. Optionally purge the manifest on jsDelivr so players see it sooner (see jsDelivr's purge documentation).
 
-### Verify the dedicated mirror
+3. Review each level range and both asset digests. Publish the approved drafts. Retries reuse matching releases and stop on different bytes.
 
-Use the [catalogue tools](https://github.com/Tabletop-Games/Pathwise-Catalogue#readme) with the pinned verifier checkout and a complete signed export. Keep the complete signed export outside the repository. Start from a clean, full clone of the dedicated repository at published main. Use `git fetch --unshallow` if needed.
+   ```sh
+   python3 draft.py --app ../Pathwise --publish ../signed-export
+   ```
 
-[Git history](https://github.com/Tabletop-Games/Pathwise-Catalogue/commits/main/production/) preserves the signed pairs. The tools follow the first parent of main and check every change to the production pair. Each promotion advances one version, updates the signature and appends 1 to 100 packs. Earlier entries must remain identical. Run `git log --first-parent -- production/` to inspect previous promotions. Leave both production files unchanged during staging.
+4. Download and verify every required release before changing the local production pair.
 
-```sh
-cd Pathwise-Catalogue
-python3 -m unittest
-python3 draft.py --app ../Pathwise ../signed-export
-```
+   ```sh
+   python3 catalogue.py --app ../Pathwise promote ../signed-export
+   git diff -- production/
+   ```
 
-Review each draft's level range and asset digests. Publish the drafts with `python3 draft.py --app ../Pathwise --publish ../signed-export`. Retries reuse matching releases and stop on different bytes. Run `sh publish.sh legacy` from the prepared application directory for build 15. Confirm that the app repository's Latest release serves the signed batch.
-
-Back in Pathwise-Catalogue, run `python3 catalogue.py --app ../Pathwise promote ../signed-export`. This downloads all required packs and verifies the candidate before copying the signed pair to production locally. Commit both files in one change. After publication, compare both raw URLs to the reviewed pair and run `python3 catalogue.py --app ../Pathwise audit`. Finally run `sh publish.sh manifest` from the prepared directory. If a step fails, stop before advertising new packs.
+5. Review and commit both production files in one change. After pushing, compare both public manifest and signature pairs with the signed export, allowing for CDN cache updates. Run `python3 catalogue.py --app ../Pathwise audit`. Check a new pack with the app downloader.
 
 ### Extending later
 
-Produce more levels in the same production directory, export into the same packs directory and let the tool increment the catalogue version and release tag. Sign, verify and publish again. Existing packs are reused byte for byte; the export refuses to change one. Only the new packs are uploaded.
+[Git history](https://github.com/Tabletop-Games/Pathwise-Catalogue/commits/main/production/) preserves the signed pairs. Use `git fetch --unshallow` for a shallow clone. The tools follow the first parent of main. Each promotion advances one catalogue version, changes the signature and adds 1 to 100 packs. Inspect the previous promotions with `git log --first-parent -- production/`.
 
-### Mistakes
-
-A published npm version cannot be changed, and a pack must not be. If a pack is wrong, the fix is a new catalogue version and a level-for-level decision about the affected levels, not an overwrite; apps that already have the pack keep it and refuse a manifest that rewrites it. Nothing here can be recalled from a phone that has downloaded it. Run `verify-packs` with `--recertify-every` before publishing.
+Continue the same production run and export directory. Preserve all existing entries and pack bytes. If verification fails, stop before promotion. Never overwrite an existing pack. A correction needs a new version and a plan for devices that already installed the affected levels.
 
 ## Keys
 

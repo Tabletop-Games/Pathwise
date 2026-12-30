@@ -125,7 +125,7 @@ The decoded profile has no technique counts and no formation list; it has the ba
 
 - `channel` is `production` or `development`. A store release accepts only `production`.
 - Packs are listed in order with no gaps. Every pack but the last holds `packSize` levels.
-- `package` and `version` name the npm package and exact version that hold the pack. The signed `tag` identifies the legacy GitHub batch. The dedicated mirror derives `pack-NNNNNN` from the pack number, independently of the batch tag. Both downloads must match the signed size and SHA-256.
+- `package`, `version` and `tag` remain in the signed format for compatibility. Build 15 uses these values for npm mirrors and the original GitHub batch. Build 16 derives the GitHub release tag `pack-NNNNNN` from the pack number. New entries retain the legacy field conventions without publishing npm packages.
 - `since` is the catalogue version in which the pack was first published. It is also in the pack header.
 
 A new manifest keeps every earlier entry unchanged and appends. An app that has a pack refuses a manifest that lists it differently: packs are immutable.
