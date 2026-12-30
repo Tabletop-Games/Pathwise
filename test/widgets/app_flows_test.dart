@@ -52,6 +52,15 @@ void main() {
         tester.getTopLeft(find.byKey(const ValueKey('wheel-tile'))).dy,
         lessThan(tester.getTopLeft(find.text('Daily Challenge')).dy),
       );
+      final cards = [
+        'campaign-hero',
+        'wheel-tile',
+        'home-challenges',
+        'chapter-goal',
+      ].map((id) => tester.getRect(find.byKey(ValueKey(id)))).toList();
+      for (var i = 1; i < cards.length; i++) {
+        expect(cards[i].top - cards[i - 1].bottom, closeTo(12, .01));
+      }
       final pills = find.byType(ResourcePill);
       expect(pills, findsNWidgets(3));
       expect(

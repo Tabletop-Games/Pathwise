@@ -302,6 +302,11 @@ class _MainMenuViewState extends State<MainMenuView>
         : usable >= 600
         ? 680.0
         : 530.0;
+    Widget cardColumn(List<Widget> cards) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: GameTokens.spaceSm,
+      children: cards,
+    );
     final campaign = <Widget>[
       if (model.storageError) ...[
         GameCard(
@@ -327,9 +332,9 @@ class _MainMenuViewState extends State<MainMenuView>
             ],
           ),
         ),
-        const SizedBox(height: GameTokens.spaceXs),
       ],
       _CampaignHeroCard(
+        key: const ValueKey('campaign-hero'),
         palette: palette,
         theme: model.theme,
         equippedTip: model.equippedTip,
@@ -342,7 +347,6 @@ class _MainMenuViewState extends State<MainMenuView>
         onPlay: () =>
             openPuzzle(context, PuzzleId.level(model.highestUnlocked)),
       ),
-      const SizedBox(height: 10),
       _WheelCard(
         key: const ValueKey('wheel-tile'),
         palette: palette,
@@ -353,15 +357,12 @@ class _MainMenuViewState extends State<MainMenuView>
       if (context.select<ConnectivityService?, bool>(
         (service) => service?.state == ConnectivityState.offline,
       )) ...[
-        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           child: OfflineStatusChip(palette: palette),
         ),
       ],
-      const SizedBox(height: 10),
       if (model.pendingChapterChests.isNotEmpty) ...[
-        const SizedBox(height: 10),
         _PendingTreasureBanner(
           palette: palette,
           count: model.pendingChapterChests.length,
@@ -372,6 +373,7 @@ class _MainMenuViewState extends State<MainMenuView>
     ];
     final activities = <Widget>[
       _ShortcutRow(
+        key: const ValueKey('home-challenges'),
         children: [
           _ModeCard(
             palette: palette,
@@ -407,15 +409,14 @@ class _MainMenuViewState extends State<MainMenuView>
           ),
         ],
       ),
-      const SizedBox(height: 14),
       if (chapterProgress < chapterSize && !model.chapterClaimed(chapter)) ...[
         _ChapterGoal(
+          key: const ValueKey('chapter-goal'),
           chapter: chapter,
           palette: palette,
           cleared: chapterProgress,
           onTap: () => _openJourney(context),
         ),
-        const SizedBox(height: 8),
       ],
       if (availableAchievements > 0)
         ListTile(
@@ -432,7 +433,6 @@ class _MainMenuViewState extends State<MainMenuView>
           onTap: () => push(const PlayGamesView()),
         ),
       if (model.developerMode) ...[
-        const SizedBox(height: 8),
         TextButton.icon(
           onPressed: () => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => const DeveloperView()),
@@ -550,16 +550,13 @@ class _MainMenuViewState extends State<MainMenuView>
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: Column(children: campaign)),
-                          const SizedBox(width: GameTokens.margin),
-                          Expanded(child: Column(children: activities)),
+                          Expanded(child: cardColumn(campaign)),
+                          const SizedBox(width: GameTokens.spaceSm),
+                          Expanded(child: cardColumn(activities)),
                         ],
                       )
-                    else ...[
-                      ...campaign,
-                      const SizedBox(height: 16),
-                      ...activities,
-                    ],
+                    else
+                      cardColumn([...campaign, ...activities]),
                   ],
                 ),
               ),
@@ -573,6 +570,7 @@ class _MainMenuViewState extends State<MainMenuView>
 
 class _CampaignHeroCard extends StatelessWidget {
   const _CampaignHeroCard({
+    super.key,
     required this.palette,
     required this.theme,
     required this.equippedTip,
@@ -715,6 +713,7 @@ class _CampaignHeroCard extends StatelessWidget {
 class _ChapterGoal extends StatelessWidget {
   final int chapter;
   const _ChapterGoal({
+    super.key,
     required this.chapter,
     required this.palette,
     required this.cleared,
@@ -808,7 +807,7 @@ class _PendingTreasureBanner extends StatelessWidget {
 }
 
 class _ShortcutRow extends StatelessWidget {
-  const _ShortcutRow({required this.children});
+  const _ShortcutRow({super.key, required this.children});
 
   final List<Widget> children;
 
@@ -819,7 +818,8 @@ class _ShortcutRow extends StatelessWidget {
           MediaQuery.textScalerOf(context).scale(15) > 18) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [children.first, const SizedBox(height: 10), children.last],
+          spacing: GameTokens.spaceSm,
+          children: children,
         );
       }
       return IntrinsicHeight(
@@ -827,7 +827,7 @@ class _ShortcutRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: children.first),
-            const SizedBox(width: 10),
+            const SizedBox(width: GameTokens.spaceSm),
             Expanded(child: children.last),
           ],
         ),

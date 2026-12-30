@@ -3,7 +3,9 @@ package com.shenmareparas.pathwise;
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
 import android.net.Uri;
@@ -55,7 +57,26 @@ public class MainActivity extends FlutterActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        updateOrientation(getResources().getConfiguration());
         captureNotificationIntent(getIntent(), false);
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        updateOrientation(config);
+    }
+
+    private void updateOrientation(Configuration config) {
+        // The shortest side stays stable on rotation but changes on unfolding.
+        boolean compact = config.smallestScreenWidthDp > 0
+                && config.smallestScreenWidthDp < 600;
+        int orientation = compact && !isInMultiWindowMode()
+                ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        if (getRequestedOrientation() != orientation) {
+            setRequestedOrientation(orientation);
+        }
     }
 
     @Override
