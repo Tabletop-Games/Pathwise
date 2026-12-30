@@ -88,7 +88,7 @@ Refunds: Google reports refunds and revocations to the app when it starts (the a
 ## 7. AdMob (developer)
 
 1. AdMob → Apps → Pathwise → confirm the Android app ID matches `ca-app-pub-7623640820680894~1301071315`.
-2. Confirm the five Android ad units exist: banner, interstitial, rewarded (coins), extra hint, Fortune Wheel (see `config/production.example.json`).
+2. Confirm the five Android ad units exist: banner, interstitial, rewarded (coins), extra hint, Fortune Wheel (see `config/production.example.json`). Set [banner refresh in AdMob](https://support.google.com/admob/answer/3245199?hl=en). Use Google’s optimized setting or 90 seconds for a fixed interval. The SDK manages refresh while visible. The app backs off on initial load failure and has no separate timer for successful impressions.
 3. **No server-side verification URL is needed.** The earlier backend design set one; it is removed. Leave the rewarded units' "Server-side verification" setting off.
 4. Consent: keep UMP (Google's consent messages) configured in AdMob → Privacy & messaging. The app shows the consent form only where required.
 5. Keep the ad units' existing names and IDs unchanged.
