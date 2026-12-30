@@ -8,6 +8,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../model/economy.dart';
 import 'ad_frequency.dart';
+import 'banner_inventory.dart';
 
 enum RewardPlacement { coins, hint, wheel, crate, boost }
 
@@ -30,6 +31,25 @@ class AdService extends ChangeNotifier {
 
   /// The app's connectivity service. Falls back to a platform check when absent.
   final bool Function()? isConnected;
+  final banners = BannerInventory();
+  bool _adFree = false;
+  Completer<void>? _dismissal;
+
+  void setAdFree(bool value) {
+    if (_adFree == value || _disposed) return;
+    _adFree = value;
+    if (value) {
+      banners.clear();
+      _interstitialRetry?.cancel();
+      _interstitialRetry = null;
+      unawaited(_interstitial?.$1.dispose());
+      _interstitial = null;
+    } else {
+      _preload();
+    }
+    notifyListeners();
+  }
+
   bool _reserving = false;
   final bool _test;
   static const _verifyConsent =
@@ -58,7 +78,7 @@ class AdService extends ChangeNotifier {
   );
   final _watch = Stopwatch()..start();
   bool _checkingReward = false;
-  bool get canLoadBanner => _canRequest && enabled;
+  bool get canLoadBanner => _canRequest && enabled && !_adFree;
   bool get canStartBannerRequest => canLoadBanner && _foreground && !_disposed;
   int get consentRevision => _consentGeneration;
   String get bannerUnit =>
@@ -215,6 +235,8 @@ class AdService extends ChangeNotifier {
       await form.future;
       await _refreshConsent();
     } catch (_) {
+      if (kDebugMode)
+        debugPrint('Pathwise ads: consent or initialization failed');
       _report('Ad services are currently unavailable.');
     } finally {
       _preparing = false;
@@ -261,6 +283,7 @@ class AdService extends ChangeNotifier {
       await MobileAds.instance.initialize();
       if (_disposed) return;
       _canRequest = true;
+      if (kDebugMode) debugPrint('Pathwise ads initialized, test mode: $_test');
       _preload();
     }
     _report(null);
@@ -297,10 +320,8 @@ class AdService extends ChangeNotifier {
   void setForeground(bool active) {
     if (_foreground == active || _disposed) return;
     _foreground = active;
-    if (active) {
-      _preload();
-      notifyListeners();
-    }
+    if (active) _preload();
+    notifyListeners();
   }
 
   /// Restore authorized inventory without showing consent over a puzzle.
@@ -314,7 +335,8 @@ class AdService extends ChangeNotifier {
         isConnected?.call() == false)
       return;
     final generation = _consentGeneration;
-    if (_interstitialRetry == null &&
+    if (!_adFree &&
+        _interstitialRetry == null &&
         !_loadingInterstitial &&
         !ready(_interstitial)) {
       _interstitial?.$1.dispose();
@@ -331,6 +353,7 @@ class AdService extends ChangeNotifier {
               if (generation == _consentGeneration)
                 _loadingInterstitial = false;
               if (_disposed ||
+                  _adFree ||
                   !_canRequest ||
                   generation != _consentGeneration) {
                 ad.dispose();
@@ -338,7 +361,11 @@ class AdService extends ChangeNotifier {
                 _interstitial = (ad, DateTime.now());
               }
             },
-            onAdFailedToLoad: (_) => _interstitialFailed(generation),
+            onAdFailedToLoad: (error) {
+              if (kDebugMode)
+                debugPrint('Pathwise interstitial: ${adFailure(error)}');
+              _interstitialFailed(generation);
+            },
           ),
         ).catchError((Object _) {
           _interstitialFailed(generation);
@@ -373,7 +400,13 @@ class AdService extends ChangeNotifier {
                 _report(null);
               }
             },
-            onAdFailedToLoad: (_) => _rewardLoadFailed(placement, generation),
+            onAdFailedToLoad: (error) {
+              if (kDebugMode)
+                debugPrint(
+                  'Pathwise rewarded ${placement.name}: ${adFailure(error)}',
+                );
+              _rewardLoadFailed(placement, generation);
+            },
           ),
         ).catchError((Object _) => _rewardLoadFailed(placement, generation)),
       );
@@ -384,7 +417,7 @@ class AdService extends ChangeNotifier {
     required bool canPresent,
     bool Function()? stillPresent,
   }) async {
-    if (!enabled || _disposed) {
+    if (!enabled || _disposed || _adFree || _reserving || _fullScreen) {
       if (kDebugMode) {
         debugPrint(
           'Pathwise interstitial skipped: enabled=$enabled disposed=$_disposed',
@@ -395,6 +428,8 @@ class AdService extends ChangeNotifier {
     _frequency.completedExit();
     final now = _watch.elapsed;
     if (!canPresent ||
+        !_foreground ||
+        isConnected?.call() == false ||
         !_canRequest ||
         _fullScreen ||
         !ready(_interstitial) ||
@@ -409,7 +444,7 @@ class AdService extends ChangeNotifier {
       _preload();
       return;
     }
-    if (_reserving) return;
+    final generation = _consentGeneration;
     _reserving = true;
     try {
       if (reserveInterstitial != null && !await reserveInterstitial!()) {
@@ -419,6 +454,10 @@ class AdService extends ChangeNotifier {
         return;
       }
       if (_disposed ||
+          !_foreground ||
+          _adFree ||
+          generation != _consentGeneration ||
+          isConnected?.call() == false ||
           _fullScreen ||
           !_canRequest ||
           !ready(_interstitial) ||
@@ -433,7 +472,8 @@ class AdService extends ChangeNotifier {
     }
     final ad = _interstitial!.$1;
     _interstitial = null;
-    _frequency.attemptedInterstitial(now);
+    _frequency.attemptedInterstitial(_watch.elapsed);
+    final dismissed = _dismissal = Completer<void>();
     _showing = ad;
     onAdPlayingChanged?.call(true);
     if (kDebugMode) {
@@ -443,7 +483,12 @@ class AdService extends ChangeNotifier {
       onAdDismissedFullScreenContent: (_) => _finished(ad),
       onAdFailedToShowFullScreenContent: (_, _) => _finished(ad),
     );
-    unawaited(ad.show().catchError((Object _) => _finished(ad)));
+    try {
+      await ad.show();
+    } catch (_) {
+      _finished(ad);
+    }
+    await dismissed.future;
   }
 
   Future<bool> watchVideo(
@@ -544,6 +589,8 @@ class AdService extends ChangeNotifier {
       onRewardedClosed?.call();
     }
     _showing = null;
+    _dismissal?.complete();
+    _dismissal = null;
     onAdPlayingChanged?.call(false);
     unawaited(ad.dispose());
     _preload();
@@ -557,6 +604,7 @@ class AdService extends ChangeNotifier {
   }
 
   void _clearCache() {
+    banners.clear();
     _interstitialRetry?.cancel();
     _interstitialRetry = null;
     _loadingInterstitial = false;
@@ -582,7 +630,10 @@ class AdService extends ChangeNotifier {
     _activeTimers.clear();
     unawaited(_showing?.dispose());
     _showing = null;
+    _dismissal?.complete();
+    _dismissal = null;
     _clearCache();
+    banners.dispose();
     super.dispose();
   }
 }

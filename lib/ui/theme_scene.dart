@@ -24,14 +24,16 @@ class ThemeScene extends StatefulWidget {
     required this.child,
     this.scenic = true,
     this.preview = false,
+    this.thumbnail = false,
     this.night,
     super.key,
   });
   final PathwiseTheme theme;
   final ThemeStage stage;
   final Widget child;
-  final bool scenic, preview;
+  final bool scenic, preview, thumbnail;
   final bool? night;
+  static Widget withoutInlay(Widget child) => _Inlay(null, child: child);
   static Color? inlayOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Inlay>()?.color;
   @override
@@ -60,6 +62,7 @@ class _SceneState extends State<ThemeScene>
 
   void sync() {
     final moving =
+        !widget.thumbnail &&
         widget.stage != ThemeStage.original &&
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.highContrastOf(context) &&
@@ -67,7 +70,7 @@ class _SceneState extends State<ThemeScene>
     if (moving && !clock.isAnimating) clock.repeat();
     if (!moving) clock.stop();
     timer?.cancel();
-    if (cycle && widget.night == null)
+    if (!widget.thumbnail && cycle && widget.night == null)
       timer = Timer.periodic(
         const Duration(minutes: 5),
         (_) => setState(() {}),
@@ -136,6 +139,7 @@ class _SceneState extends State<ThemeScene>
                   animation: clock,
                   child: Image.asset(
                     themeBackground(t),
+                    cacheWidth: widget.thumbnail ? 384 : null,
                     fit: BoxFit.cover,
                     alignment: Alignment.bottomCenter,
                     opacity: AlwaysStoppedAnimation(strength),

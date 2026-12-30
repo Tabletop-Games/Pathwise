@@ -426,6 +426,8 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
       onAdPlayingChanged: _model.setAdPlaying,
       isConnected: connectivity == null ? null : () => connectivity.online,
     );
+    _syncAdEntitlements();
+    _model.addListener(_syncAdEntitlements);
     connectivity?.addListener(_ads.connectivityChanged);
     unawaited(_model.sound.preload());
     final cloud = context.read<CloudSyncService?>();
@@ -465,6 +467,8 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
     if (_lastDay != null && _lastDay != day) _model.refreshDate();
     _lastDay = day;
   }
+
+  void _syncAdEntitlements() => _ads.setAdFree(_model.adFree);
 
   void _scheduleNotificationSync() {
     _notificationSyncTimer?.cancel();
@@ -640,6 +644,7 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
   void dispose() {
     _dayCheck?.cancel();
     _notificationSyncTimer?.cancel();
+    _model.removeListener(_syncAdEntitlements);
     _model.removeListener(_scheduleNotificationSync);
     WidgetsBinding.instance.removeObserver(this);
     _billing.dispose();
@@ -671,13 +676,28 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
         // A theme change is a single palette swap. Interpolating every color
         // can expose mismatched foregrounds and surfaces as a brief flash.
         themeAnimationDuration: Duration.zero,
-        builder: connectivity == null
-            ? null
-            : (context, child) => CloudChoiceWatcher(
-                navigatorKey: _navigator,
-                cloud: cloud,
-                child: ConnectionGate(connectivity: connectivity, child: child),
+        builder: (context, child) {
+          final page = connectivity == null
+              ? child!
+              : CloudChoiceWatcher(
+                  navigatorKey: _navigator,
+                  cloud: cloud,
+                  child: ConnectionGate(
+                    connectivity: connectivity,
+                    child: child,
+                  ),
+                );
+          // Keep the navigator, dialogs and pointer coordinates in the same
+          // usable pane on devices with a separating hinge.
+          return DisplayFeatureSubScreen(
+            child: LayoutBuilder(
+              builder: (context, bounds) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: bounds.biggest),
+                child: page,
               ),
+            ),
+          );
+        },
         home: MainMenuView(
           offerPendingFortune: widget.clock != null,
           offerLevelOneDemo: widget.offerLevelOneDemo,

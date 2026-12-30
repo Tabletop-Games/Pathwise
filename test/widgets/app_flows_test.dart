@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +88,23 @@ void main() {
       await tester.fling(list, const Offset(0, -450), 4500);
       await tester.pumpAndSettle();
       expect(tester.getBottomLeft(list).dy, tester.getTopLeft(bar).dy);
+      tester.view.physicalSize = const Size(920, 1100);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(list).width, 920);
+      tester.view.displayFeatures = const [
+        ui.DisplayFeature(
+          bounds: Rect.fromLTWH(450, 0, 20, 1100),
+          type: ui.DisplayFeatureType.hinge,
+          state: ui.DisplayFeatureState.postureFlat,
+        ),
+      ];
+      await tester.pumpAndSettle();
+      expect(tester.getRect(list).right, 450);
+      expect(tester.getRect(bar).right, 450);
+      tester.view.resetDisplayFeatures();
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(list).width, 390);
       await tester.tap(find.byKey(const ValueKey('nav-Home')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 130));

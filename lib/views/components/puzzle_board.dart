@@ -5,12 +5,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../logic/game_controller.dart';
 import '../../logic/level_one.dart';
 import '../../logic/puzzle.dart';
 import '../../logic/tip_tracker.dart';
+import '../../model/app_model.dart';
 import '../../model/app_themes.dart';
 import '../../model/path_tips.dart';
+import '../../model/theme_mastery.dart';
 import '../../model/user_preferences.dart';
 import '../../ui/art/game_assets.dart';
 import '../../ui/game_components.dart';
@@ -31,6 +35,40 @@ double boardFrameRadius(double cellSize, double padding) =>
       tileCorner * cellSize,
       padding + (1 - tileExtent) * cellSize / 2,
     );
+
+/// Isolate collectible artwork from the equipped theme's inherited inlay.
+/// Grid tiles are snapshots, never a grid of running animations.
+class ThemeThumbnail extends StatelessWidget {
+  const ThemeThumbnail(this.theme, {this.tip = PathTip.classic, super.key});
+  final PathwiseTheme theme;
+  final PathTip tip;
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = context.select<AppModel?, ThemeStage>(
+      (model) => model?.themeStyle(theme) ?? ThemeStage.original,
+    );
+    final board = LevelOneBoardPreview(
+      palette: BoardPalette.palettes[theme]!,
+      tip: tip,
+    );
+    if (stage == ThemeStage.original) return ThemeScene.withoutInlay(board);
+    return Semantics(
+      label: stage.title,
+      child: ThemeScene(
+        theme: theme,
+        stage: stage,
+        preview: true,
+        thumbnail: true,
+        child: FractionallySizedBox(
+          widthFactor: .88,
+          heightFactor: .88,
+          child: Center(child: board),
+        ),
+      ),
+    );
+  }
+}
 
 class LevelOneBoardPreview extends StatelessWidget {
   const LevelOneBoardPreview({
