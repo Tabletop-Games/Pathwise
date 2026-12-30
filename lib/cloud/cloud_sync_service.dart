@@ -48,7 +48,7 @@ typedef ApplySnapshot = Future<bool> Function(Map<String, dynamic> payload);
 ///   player chooses.
 ///
 /// These guarantees are the best a client-managed save can give. It is not a
-/// transactional ledger. See docs/cloud-saves.md.
+/// transactional ledger. See https://tabletop-games.github.io/Pathwise/engineering/cloud-saves/.
 class CloudSyncService extends ChangeNotifier {
   CloudSyncService({
     required CloudSaveProvider provider,

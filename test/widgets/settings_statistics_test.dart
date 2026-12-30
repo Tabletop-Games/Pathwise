@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/ad_service.dart';
@@ -182,9 +183,21 @@ void main() {
           uri.scheme == 'https' &&
           uri.host.isNotEmpty &&
           uri.userInfo.isEmpty) {
+        const channel = MethodChannel('com.shenmareparas.pathwise/share');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        MethodCall? request;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          request = call;
+          return false;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
         final policy = find.text('Privacy policy');
         await tester.ensureVisible(policy);
+        await tester.pumpAndSettle();
         await tester.tap(policy);
+        await tester.pump();
+        expect(request?.method, 'web');
+        expect(request?.arguments, {'content': configuredPolicy});
         await tester.pumpAndSettle();
         expect(find.text('Couldn’t open the privacy policy.'), findsOneWidget);
       } else {
