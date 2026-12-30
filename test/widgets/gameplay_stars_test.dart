@@ -9,6 +9,7 @@ import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_components.dart';
 import 'package:pathwise/ui/game_ui.dart';
+import 'package:pathwise/views/game_navigation.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:provider/provider.dart';
 
@@ -159,7 +160,7 @@ void main() {
               ],
               child: MaterialApp(
                 theme: ThemeData.light(),
-                home: const PuzzleView(),
+                home: PuzzleView(onReturnToLevels: () {}),
               ),
             ),
           );
@@ -185,17 +186,19 @@ void main() {
           expect(find.textContaining('star bonus'), findsNothing);
           expect(find.text('Next level'), findsOneWidget);
           expect(find.text('Replay'), findsOneWidget);
-          expect(_journeyButton(), findsOneWidget);
+          expect(find.byType(GameNavigation), findsNothing);
           final replay = find.widgetWithText(GameButton, 'Replay');
-          final journey = _journeyButton();
+          final back = find.byType(BackButton);
+          expect(back.hitTestable(), findsOneWidget);
+          expect(tester.getCenter(back).dx, lessThan(56));
           final share = find.byTooltip('Share milestone');
           expect(
             tester.widget<GameButton>(replay).variant,
             GameButtonVariant.tertiary,
           );
           expect(
-            tester.getCenter(journey).dy,
-            greaterThan(tester.getCenter(replay).dy),
+            tester.getCenter(back).dy,
+            lessThan(tester.getCenter(find.text("Level complete!")).dy),
           );
           expect(
             tester.getCenter(share).dx,
@@ -219,5 +222,3 @@ void main() {
     },
   );
 }
-
-Finder _journeyButton() => find.byKey(const ValueKey('nav-Journey'));

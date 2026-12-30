@@ -18,9 +18,9 @@ import 'store_view.dart';
 enum GameTab { home, journey, store, progress }
 
 class GameNavigation extends StatelessWidget {
-  const GameNavigation({super.key, this.tab, this.onHome, this.onJourney});
+  const GameNavigation({super.key, this.tab, this.onHome});
   final GameTab? tab;
-  final VoidCallback? onHome, onJourney;
+  final VoidCallback? onHome;
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +33,6 @@ class GameNavigation extends StatelessWidget {
         } else {
           navigator.popUntil((r) => r.isFirst);
         }
-        return;
-      }
-      if (target == GameTab.journey && onJourney != null) {
-        onJourney!();
         return;
       }
       if (target == tab) {
@@ -114,23 +110,14 @@ class GameNavigation extends StatelessWidget {
       );
     }
 
-    return _TabBar(
-      position: tab?.index.toDouble(),
-      onSelect: select,
-      returnToJourney: onJourney != null && tab == null,
-    );
+    return _TabBar(position: tab?.index.toDouble(), onSelect: select);
   }
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({
-    required this.position,
-    this.onSelect,
-    this.returnToJourney = false,
-  });
+  const _TabBar({required this.position, this.onSelect});
   final double? position;
   final ValueChanged<GameTab>? onSelect;
-  final bool returnToJourney;
 
   @override
   Widget build(BuildContext context) {
@@ -227,9 +214,7 @@ class _TabBar extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                semanticsLabel: item == GameTab.journey && returnToJourney
-                    ? 'Return to Journey'
-                    : item == GameTab.home && position == null
+                semanticsLabel: item == GameTab.home && position == null
                     ? 'Return Home'
                     : null,
                 style: GameText.caption(p)

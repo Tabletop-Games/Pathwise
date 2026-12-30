@@ -543,8 +543,8 @@ void main() {
     complete(model);
     await model.flush();
     await tester.pump();
-    await tester.ensureVisible(_journeyButton());
-    await tester.tap(_journeyButton());
+    await tester.ensureVisible(find.byType(BackButton));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(CampaignJourneyView), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
@@ -1048,7 +1048,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
         expect(find.text('Level complete!'), findsOneWidget);
-        final journey = find.bySemanticsLabel('Return to Journey');
+        final journey = find.byType(BackButton);
+        expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+        expect(find.byType(GameNavigation), findsNothing);
         await tester.ensureVisible(journey);
         await tester.tap(journey);
         await tester.pump();
@@ -1476,5 +1478,3 @@ void main() {
     },
   );
 }
-
-Finder _journeyButton() => find.byKey(const ValueKey('nav-Journey'));

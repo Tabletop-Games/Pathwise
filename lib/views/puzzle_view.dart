@@ -135,21 +135,25 @@ class PuzzleView extends StatelessWidget {
         body: _AttackResults(model: model),
       );
     }
-    final showNavigation =
-        attackFinished ||
-        (!timed && model.complete && model.fallingCrate == null);
+    final results = !timed && model.complete && model.fallingCrate == null;
+    final levelResults = results && id.mode == PlayMode.levels;
+    final showNavigation = attackFinished || (results && !levelResults);
     return Scaffold(
-      // SafeArea still reserves the banner footprint for controls, while
-      // the landscape continues underneath a loading or empty slot.
+      // Let the landscape continue under a loading or empty banner.
       extendBody: !showNavigation,
       bottomNavigationBar: showNavigation
-          ? GameNavigation(
-              onJourney: id.mode == PlayMode.levels ? onReturnToLevels : null,
-            )
-          : timed
+          ? const GameNavigation()
+          : timed || levelResults
           ? null
           : const AdBanner(),
-      appBar: model.complete && !timed && model.fallingCrate == null
+      appBar: levelResults
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              leading: model.completionSaved
+                  ? pageBackButton(context, onPressed: onReturnToLevels)
+                  : null,
+            )
+          : results
           ? null
           : AppBar(
               leading: pageBackButton(context),
