@@ -53,6 +53,7 @@ void main() {
   late bool consentAllowed;
   late bool initFails;
   late List<int> banners;
+  late int interstitial;
 
   Future<void> event(
     int adId,
@@ -95,6 +96,8 @@ void main() {
         if (initFails) throw PlatformException(code: 'unavailable');
         return InitializationStatus({});
       }
+      if (call.method == 'loadInterstitialAd')
+        interstitial = call.arguments['adId'] as int;
       if (call.method == 'loadRewardedAd' ||
           call.method == 'loadInterstitialAd') {
         loadedUnits.add(call.arguments['adUnitId'] as String);
@@ -209,10 +212,127 @@ void main() {
     expect(tester.getRect(grid), original);
     expect(tester.getRect(landscape).bottom, slot.bottom);
     await tester.pumpWidget(const SizedBox());
+    ads.banners.clear();
     model.dispose();
     debugDefaultTargetPlatformOverride = null;
   });
 
+  testWidgets('consent and adaptive sizing never reposition the active board', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1170, 2280);
+    addTearDown(tester.view.reset);
+    final model = create(MemoryStorage(), {'onboardingDone': true});
+    await model.open(const PuzzleId.level(1));
+    final billing = BillingService(persist: (_) async => true);
+    addTearDown(billing.dispose);
+    final page = MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: model),
+        ChangeNotifierProvider.value(value: ads),
+        ChangeNotifierProvider.value(value: billing),
+      ],
+      child: const MaterialApp(home: PuzzleView()),
+    );
+    await tester.pumpWidget(page);
+    final grid = find.byKey(const ValueKey('puzzle-grid'));
+    final initial = tester.getRect(grid);
+    expect(banners, isEmpty);
+    ads.setForeground(false);
+    await ads.prepare(canPresent: () => true);
+    await tester.pump();
+    expect(banners, isEmpty);
+    ads.setForeground(true);
+    for (int i = 0; i < 4; i++) {
+      await tester.pump();
+      expect(tester.getRect(grid), initial);
+    }
+    expect(banners, hasLength(1));
+    ads.setForeground(false);
+    await tester.pump();
+    ads.setForeground(true);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(grid), initial);
+    expect(banners, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(page);
+    await tester.pumpAndSettle();
+    expect(banners, hasLength(1));
+    tester.view.physicalSize = const Size(2160, 2700);
+    await tester.pumpAndSettle();
+    expect(banners, hasLength(2));
+    expect(
+      tester.getRect(grid).bottom,
+      lessThan(tester.getRect(find.byType(AdBanner)).top),
+    );
+    await tester.pumpWidget(const SizedBox());
+    ads.banners.clear();
+    model.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets(
+    'loaded banner survives short transitions, expires when unused and clears for purchases',
+    (tester) async {
+      await ads.prepare(canPresent: () => true);
+      final pool = ads.banners;
+      final slot = (
+        width: 390,
+        height: 120,
+        density: 3.0,
+        consent: ads.consentRevision,
+      );
+      final first = Object(), second = Object();
+      pool.attach(first, slot, ads.bannerUnit);
+      pool.attach(first, slot, ads.bannerUnit);
+      await tester.pump();
+      await event(banners.single, 'onAdLoaded');
+      final loaded = pool.visible(first, slot);
+      expect(loaded, isNotNull);
+      pool.detach(first);
+      await tester.pump(const Duration(seconds: 5));
+      pool.attach(second, slot, ads.bannerUnit);
+      expect(pool.visible(first, slot), isNull);
+      expect(pool.visible(second, slot), same(loaded));
+      await tester.pump(const Duration(seconds: 125));
+      expect(banners, hasLength(1));
+      pool.detach(second);
+      await tester.pump(const Duration(minutes: 2));
+      pool.attach(second, slot, ads.bannerUnit);
+      await tester.pump();
+      expect(banners, hasLength(2));
+      await event(banners.last, 'onAdLoaded');
+      ads.setAdFree(true);
+      expect(pool.visible(second, slot), isNull);
+      expect(ads.canStartBannerRequest, isFalse);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  test('interstitial waits for dismissal and respects the cooldown', () async {
+    await ads.prepare(canPresent: () => true);
+    await event(interstitial, 'onAdLoaded');
+    for (var i = 0; i < 4; i++) {
+      await ads.afterCompletedExit(canPresent: true);
+    }
+    expect(shown, isEmpty);
+    var advanced = false;
+    final exit = ads
+        .afterCompletedExit(canPresent: true)
+        .then((_) => advanced = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(shown, [interstitial]);
+    expect(advanced, isFalse);
+    await event(interstitial, 'onAdDismissedFullScreenContent');
+    await exit;
+    expect(advanced, isTrue);
+    await event(interstitial, 'onAdLoaded');
+    for (var i = 0; i < 6; i++) {
+      await ads.afterCompletedExit(canPresent: true);
+    }
+    expect(shown, hasLength(1));
+  });
   test('Android config has five distinct production units and serving off', () {
     final config = jsonDecode(
       File('config/production.example.json').readAsStringSync(),

@@ -88,11 +88,21 @@ class PathIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Icon(
+    final icon = Icon(
       glyph?.icon,
       size: size,
       color: color,
       semanticLabel: semanticLabel,
     );
+    // The rounded chevrons have a generous built-in font margin. Use it
+    // for more stroke coverage at small sizes without changing hit boxes.
+    final side = size ?? IconTheme.of(context).size ?? 24;
+    if (side <= 20 &&
+        (glyph == PathGlyph.chevron ||
+            glyph == PathGlyph.upChevron ||
+            glyph == PathGlyph.downChevron)) {
+      return Transform.scale(scale: 1.25, child: icon);
+    }
+    return icon;
   }
 }

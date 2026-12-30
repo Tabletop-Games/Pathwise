@@ -152,7 +152,8 @@ void main() {
         );
         final boardRect = tester.getRect(board);
         final barRect = tester.getRect(progress);
-        expect(barRect.width, closeTo((width - 32).clamp(0, 490), .1));
+        expect(barRect.width, closeTo(width == 600 ? 504 : width - 32, .1));
+        expect(barRect.center.dx, closeTo(boardRect.center.dx, .1));
         await drop(44);
         expect(catchCrate, findsNothing);
         await drop(1);

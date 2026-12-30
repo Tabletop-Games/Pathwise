@@ -1,13 +1,11 @@
-import 'dart:async';
-
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../logic/ad_service.dart';
+import '../../logic/banner_inventory.dart';
 import '../../model/app_model.dart';
 
-/// Owns a banner for the lifetime of one route so short navigation keeps it warm.
 class AdBanner extends StatefulWidget {
   const AdBanner({super.key});
   @override
@@ -15,135 +13,88 @@ class AdBanner extends StatefulWidget {
 }
 
 class _AdBannerState extends State<AdBanner> {
-  static const double _fallbackHeight = 50;
-  Timer? _retry;
-  int _failures = 0;
-  BannerAd? _ad;
-  bool _loaded = false;
-  double _reservedHeight = _fallbackHeight;
-  (int, Orientation, int)? _request;
+  BannerInventory? _inventory;
+  BannerSlot? _pending;
 
   @override
   Widget build(BuildContext context) {
     final ads = context.watch<AdService>();
+    final inventory = ads.banners;
+    if (_inventory != inventory) _inventory?.detach(this);
+    _inventory = inventory;
     final adFree = context.select((AppModel model) => model.adFree);
     final active = ModalRoute.isCurrentOf(context) == true;
     final online = context.select((AppModel model) => model.onlineReady);
-    if (adFree || !ads.canLoadBanner || !ads.bannerConfigured) {
-      if (_request != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _discard();
-        });
-      }
+    final window = MediaQuery.sizeOf(context);
+    final density = MediaQuery.devicePixelRatioOf(context);
+    _pending = null;
+    if (adFree ||
+        !ads.enabled ||
+        !ads.bannerConfigured ||
+        window.height < 570) {
+      inventory.detach(this);
       return const SizedBox.shrink();
     }
-    if (MediaQuery.sizeOf(context).height < 570) {
-      return const SizedBox.shrink();
-    }
+    // Reserve the anchored adaptive upper bound before consent, sizing or
+    // network callbacks. Never derive gameplay constraints from the creative.
+    final height = (window.height * .15).ceil();
     return SafeArea(
       top: false,
       child: LayoutBuilder(
         builder: (context, bounds) {
-          final orientation = MediaQuery.orientationOf(context);
-          final request = (
-            bounds.maxWidth.floor(),
-            orientation,
-            ads.consentRevision,
-          );
-          if (active && online && _request != request) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _request != request && _canLoad(ads, request))
-                unawaited(_load(ads, request));
-            });
+          final width = bounds.maxWidth.floor();
+          if (width < 320) {
+            inventory.detach(this);
+            return const SizedBox.shrink();
           }
-          final ad = _ad;
-          final ready = _loaded && ad != null && _request == request;
-          final height = ready ? ad.size.height.toDouble() : _reservedHeight;
-          return SizedBox(
+          final slot = (
+            width: width,
             height: height,
-            child: ready
-                ? Center(
-                    heightFactor: 1,
-                    child: SizedBox(
-                      width: ad.size.width.toDouble(),
-                      height: height,
-                      child: AdWidget(ad: ad),
-                    ),
-                  )
-                : const SizedBox.shrink(),
+            density: density,
+            consent: ads.consentRevision,
+          );
+          final eligible = active && online && ads.canStartBannerRequest;
+          _pending = eligible ? slot : null;
+          if (!eligible) inventory.detach(this);
+          return SizedBox(
+            height: height.toDouble(),
+            child: ListenableBuilder(
+              listenable: inventory,
+              builder: (context, _) {
+                if (!eligible) return const SizedBox.shrink();
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted &&
+                      context.mounted &&
+                      _pending == slot &&
+                      ads.canStartBannerRequest &&
+                      ads.consentRevision == slot.consent &&
+                      !context.read<AppModel>().adFree &&
+                      context.read<AppModel>().onlineReady &&
+                      ModalRoute.isCurrentOf(context) == true) {
+                    inventory.attach(this, slot, ads.bannerUnit);
+                  }
+                });
+                final ad = inventory.visible(this, slot);
+                if (ad == null) return const SizedBox.shrink();
+                return Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    width: ad.size.width.toDouble(),
+                    height: ad.size.height.toDouble(),
+                    child: AdWidget(key: ObjectKey(ad), ad: ad),
+                  ),
+                );
+              },
+            ),
           );
         },
       ),
     );
   }
 
-  bool _canLoad(AdService ads, (int, Orientation, int) request) {
-    final model = context.read<AppModel>();
-    return ads.canStartBannerRequest &&
-        ads.consentRevision == request.$3 &&
-        model.onlineReady &&
-        !model.adFree &&
-        ModalRoute.isCurrentOf(context) == true;
-  }
-
-  void _retryLater() {
-    setState(() => _discard(keepRequest: true));
-    const delays = [15, 30, 60];
-    final seconds = delays[_failures.clamp(0, delays.length - 1)];
-    _failures++;
-    _retry = Timer(Duration(seconds: seconds), () {
-      if (mounted) setState(() => _request = null);
-    });
-  }
-
-  Future<void> _load(AdService ads, (int, Orientation, int) request) async {
-    _discard();
-    _request = request;
-    try {
-      final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
-        request.$1,
-      );
-      if (!mounted || _request != request) return;
-      if (size == null || !_canLoad(ads, request)) {
-        _retryLater();
-        return;
-      }
-      setState(() => _reservedHeight = size.height.toDouble());
-      final ad = BannerAd(
-        size: size,
-        adUnitId: ads.bannerUnit,
-        request: const AdRequest(),
-        listener: BannerAdListener(
-          onAdLoaded: (ad) {
-            if (!mounted || _ad != ad) return;
-            _failures = 0;
-            setState(() => _loaded = true);
-          },
-          onAdFailedToLoad: (ad, error) {
-            if (mounted && _ad == ad) _retryLater();
-            debugPrint('Pathwise banner load failed (${error.code}).');
-          },
-        ),
-      );
-      _ad = ad;
-      await ad.load();
-    } catch (_) {
-      if (mounted && _request == request && _retry == null) _retryLater();
-    }
-  }
-
-  void _discard({bool keepRequest = false}) {
-    _retry?.cancel();
-    _retry = null;
-    unawaited(_ad?.dispose());
-    _ad = null;
-    _loaded = false;
-    if (!keepRequest) _request = null;
-  }
-
   @override
   void dispose() {
-    _discard();
+    _inventory?.detach(this);
     super.dispose();
   }
 }

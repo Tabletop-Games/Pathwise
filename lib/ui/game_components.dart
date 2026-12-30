@@ -790,7 +790,11 @@ class ResultsScaffold extends StatelessWidget {
         ),
         if (subtitle != null) ...[
           const SizedBox(height: GameTokens.space2xs),
-          Text(subtitle!, textAlign: TextAlign.center, style: GameText.body(p)),
+          Text(
+            subtitle!,
+            textAlign: TextAlign.center,
+            style: GameText.body(p).copyWith(color: p.ink),
+          ),
         ],
       ],
     );
@@ -810,69 +814,117 @@ class ResultsScaffold extends StatelessWidget {
               if (rewards != null) rewards!,
             ],
           );
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: GameTokens.contentWidth),
-        child: Column(
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) => SingleChildScrollView(
-                  padding: padding,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: box.maxHeight > padding.vertical
-                          ? box.maxHeight - padding.vertical
-                          : 0,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        celebration,
-                        if (results != null) ...[
-                          SizedBox(
-                            height: compactResults
-                                ? GameTokens.spaceSm
-                                : GameTokens.spaceMd,
-                          ),
-                          results,
+    final actions = compactResults
+        ? GameCard(
+            color: p.surface,
+            padding: const EdgeInsets.all(GameTokens.spaceXs),
+            child: navigation,
+          )
+        : navigation;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final window = constraints.biggest;
+        if (window.width >= 740 && window.width > window.height) {
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: GameTokens.contentWidth * 2,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding: padding,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          celebration,
+                          if (summary != null) ...[
+                            const SizedBox(height: GameTokens.spaceSm),
+                            summary!,
+                          ],
                         ],
-                      ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding: padding,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (rewards != null) ...[
+                            rewards!,
+                            const SizedBox(height: GameTokens.spaceSm),
+                          ],
+                          actions,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: GameTokens.contentWidth,
+            ),
+            child: Column(
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      padding: padding,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: box.maxHeight > padding.vertical
+                              ? box.maxHeight - padding.vertical
+                              : 0,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            celebration,
+                            if (results != null) ...[
+                              SizedBox(
+                                height: compactResults
+                                    ? GameTokens.spaceSm
+                                    : GameTokens.spaceMd,
+                              ),
+                              results,
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            SafeArea(
-              top: false,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .4,
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    GameTokens.margin,
-                    GameTokens.spaceXs,
-                    GameTokens.margin,
-                    GameTokens.spaceSm,
+                SafeArea(
+                  top: false,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: window.height * .4),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        GameTokens.margin,
+                        GameTokens.spaceXs,
+                        GameTokens.margin,
+                        GameTokens.spaceSm,
+                      ),
+                      child: actions,
+                    ),
                   ),
-                  child: compactResults
-                      ? DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: p.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: p.cardEdge),
-                          ),
-                          child: navigation,
-                        )
-                      : navigation,
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

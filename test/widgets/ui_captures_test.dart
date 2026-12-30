@@ -27,7 +27,7 @@ import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/game_art.dart';
 import 'package:pathwise/ui/game_components.dart';
-import 'package:pathwise/ui/game_ui.dart' show AtmosphericBackdrop;
+import 'package:pathwise/ui/game_ui.dart' show AtmosphericBackdrop, GameCard;
 import 'package:pathwise/ui/path_icon.dart';
 import 'package:pathwise/viewmodels/store_viewmodel.dart';
 import 'package:pathwise/views/campaign_journey_view.dart';
@@ -224,6 +224,9 @@ Future<void> _screens(
   double textScale = 1,
   Set<String>? only,
 }) async {
+  tester.view.devicePixelRatio = 2;
+  tester.view.physicalSize = size * 2;
+  addTearDown(tester.view.reset);
   await tester.binding.setSurfaceSize(size);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(() {
@@ -851,6 +854,13 @@ void main() {
     tick += 60000;
     model.refreshAttackClock();
     await capture('time-attack-results', find.text('New personal best!'));
+    final play = find.widgetWithText(GameButton, 'Play again');
+    final card = find.ancestor(of: play, matching: find.byType(GameCard)).first;
+    final inner = tester.getRect(play);
+    final outer = tester.getRect(card);
+    expect(inner.left, greaterThan(outer.left));
+    expect(inner.top, greaterThan(outer.top));
+    expect(outer.right - inner.right, closeTo(inner.left - outer.left, .01));
 
     final store = MemoryKeyValueStore();
     final cloud = CloudSyncService(
@@ -1218,6 +1228,10 @@ void main() {
     ('text', const Size(360, 640), 1.5),
     ('tiny', const Size(320, 568), 1.0),
     ('tablet', const Size(800, 1000), 1.0),
+    ('cover', const Size(320, 840), 1.15),
+    ('fold', const Size(720, 740), 1.0),
+    ('landscape', const Size(844, 390), 1.0),
+    ('large tablet', const Size(1280, 800), 1.25),
   ]) {
     testWidgets('key screens fit the $name viewport', (tester) async {
       await _screens(

@@ -14,6 +14,7 @@ import 'package:pathwise/model/theme_mastery.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
 import 'package:pathwise/ui/theme_scene.dart';
+import 'package:pathwise/views/components/puzzle_board.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:pathwise/views/theme_mastery_view.dart';
 import 'package:provider/provider.dart';
@@ -29,6 +30,49 @@ void main() {
     await loader.load();
     await loadMaterialFont();
   });
+  testWidgets(
+    'collectibles isolate the candidate finish from the equipped scene',
+    (tester) async {
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {'archivedCoins': 300000},
+      );
+      addTearDown(model.dispose);
+      const field = PathwiseTheme.field;
+      for (final stage in [ThemeStage.living, ThemeStage.craft]) {
+        expect(await model.applyThemeStage(field, stage), isTrue);
+      }
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: model,
+          child: const MaterialApp(
+            home: ThemeScene(
+              theme: field,
+              stage: ThemeStage.craft,
+              scenic: false,
+              child: Row(
+                children: [
+                  SizedBox.square(dimension: 96, child: ThemeThumbnail(field)),
+                  SizedBox.square(
+                    dimension: 96,
+                    child: ThemeThumbnail(PathwiseTheme.sakura),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final boards = find.byType(LevelOneBoardPreview);
+      expect(boards, findsNWidgets(2));
+      expect(ThemeScene.inlayOf(tester.element(boards.first)), isNotNull);
+      expect(ThemeScene.inlayOf(tester.element(boards.last)), isNull);
+      expect(await model.applyThemeStage(field, ThemeStage.original), isTrue);
+      await tester.pump();
+      expect(ThemeScene.inlayOf(tester.element(boards.first)), isNull);
+      expect(model.themeRank(field), ThemeStage.craft);
+    },
+  );
   test(
     'Mastery is optional, ordered, discounted once and saved atomically',
     () async {

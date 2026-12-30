@@ -2,6 +2,11 @@ part of 'campaign_journey_view.dart';
 
 JourneyTrail _templateForChapter(int chapter) => journeyLayout(chapter).trail;
 
+// Keep controls and spline on one reachable trail while terrain fills
+// the full display. Beyond a tablet width scenery expands on either side.
+double _trailCenter(double x, double width) =>
+    width / 2 + (x - .5) * math.min(width, 760.0);
+
 /// Deterministic, terrain-driven isometric route geometry. Every chapter starts
 /// and ends at x = 0.50 so adjacent chapters connect without seams.
 double _routeX(int globalSlot) {
@@ -418,7 +423,9 @@ class _JourneyWorldPainter extends CustomPainter {
       pixelRatio,
       math.min(
         4096 / strip.longestSide,
-        math.sqrt(850000 / strip.width / strip.height),
+        math.sqrt(
+          (size.width > 550 ? 1600000 : 850000) / strip.width / strip.height,
+        ),
       ),
     );
     final src = Rect.fromLTWH(
@@ -684,7 +691,10 @@ class _JourneyWorldPainter extends CustomPainter {
   }
 
   Offset _slotPoint(int slot, double width, double viewportH, double offset) =>
-      Offset(_routeX(slot) * width, _slotCenterY(slot, viewportH, offset));
+      Offset(
+        _trailCenter(_routeX(slot), width),
+        _slotCenterY(slot, viewportH, offset),
+      );
 
   Path _buildSmoothSpline(
     int fromSlot,

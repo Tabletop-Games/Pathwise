@@ -319,157 +319,170 @@ class _CampaignJourneyViewState extends State<CampaignJourneyView>
           child: PathIcon(PathGlyph.location, color: palette.ink),
         ),
         backgroundColor: palette.canvas,
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 550),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final oldExtent = _extent;
-                final scaler = MediaQuery.textScalerOf(context);
-                _extent =
-                    _baseExtent + math.max(0.0, scaler.scale(16) - 16) * 3;
-                final refocus =
-                    _lastFocusedLevel != null && _lastFocusedLevel != highest;
-                _lastFocusedLevel = highest;
-                final previous = _scroll;
-                if (previous == null || refocus || oldExtent != _extent) {
-                  final anchor = !refocus && previous?.hasClients == true
-                      ? previous!.offset * _extent / oldExtent
-                      : _focusedOffset(
-                          _slotForLevel(
-                            math.min(highest, _maxLevelForExtent(_extent)),
-                          ),
-                          constraints.maxHeight,
-                        );
-                  _scroll = ScrollController(
-                    initialScrollOffset: anchor,
-                    keepScrollOffset: false,
-                  )..addListener(_prefetchScenery);
-                  _warmScenery(chapterFor(highest));
-                  if (previous != null) {
-                    previous.removeListener(_prefetchScenery);
-                    WidgetsBinding.instance.addPostFrameCallback(
-                      (_) => previous.dispose(),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final oldExtent = _extent;
+            // Give wider turns more vertical separation without
+            // reducing a landscape viewport to just one or two stops.
+            final spacious = math.min(
+              constraints.maxWidth,
+              constraints.maxHeight,
+            );
+            final rowScale = (spacious / 550).clamp(1.0, 1.35);
+            final scaler = MediaQuery.textScalerOf(context);
+            _extent =
+                _baseExtent * rowScale +
+                math.max(0.0, scaler.scale(16) - 16) * 3;
+            final refocus =
+                _lastFocusedLevel != null && _lastFocusedLevel != highest;
+            _lastFocusedLevel = highest;
+            final previous = _scroll;
+            if (previous == null || refocus || oldExtent != _extent) {
+              final anchor = !refocus && previous?.hasClients == true
+                  ? previous!.offset * _extent / oldExtent
+                  : _focusedOffset(
+                      _slotForLevel(
+                        math.min(highest, _maxLevelForExtent(_extent)),
+                      ),
+                      constraints.maxHeight,
                     );
-                  }
-                }
-                return Stack(
-                  children: [
-                    Positioned.fill(
-                      child: RepaintBoundary(
-                        child: CustomPaint(
-                          painter: _JourneyWorldPainter(
-                            cache: _world,
-                            pixelRatio: MediaQuery.devicePixelRatioOf(context),
-                            scroll: _scroll!,
+              _scroll = ScrollController(
+                initialScrollOffset: anchor,
+                keepScrollOffset: false,
+              )..addListener(_prefetchScenery);
+              _warmScenery(chapterFor(highest));
+              if (previous != null) {
+                previous.removeListener(_prefetchScenery);
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => previous.dispose(),
+                );
+              }
+            }
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _JourneyWorldPainter(
+                        cache: _world,
+                        pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                        scroll: _scroll!,
 
-                            extent: _extent,
-                            palette: palette,
-                            highContrast: highContrast,
-                            highestUnlocked: highest,
-                          ),
+                        extent: _extent,
+                        palette: palette,
+                        highContrast: highContrast,
+                        highestUnlocked: highest,
+                      ),
+                    ),
+                  ),
+                ),
+                // Keep the scenery edge to edge, but start the interactive
+                // layer below the system icons. The reverse list retains
+                // its bottom origin, so the trail and stops stay aligned.
+                Padding(
+                  // Scaffold already ends the viewport at the navigation bar.
+                  padding: EdgeInsets.only(top: insets.top + 48),
+                  child: ListView.builder(
+                    key: ObjectKey(_scroll),
+                    padding: EdgeInsets.zero,
+                    reverse: true,
+                    physics: const ClampingScrollPhysics(),
+                    itemCount: limit + 2,
+                    scrollCacheExtent: ScrollCacheExtent.pixels(_extent * 2),
+                    itemExtent: _extent,
+                    controller: _scroll,
+                    itemBuilder: (context, index) {
+                      // Reserve the two rows above the chest. The clouds
+                      // paint outside this clipped viewport, behind the HUD.
+                      if (index >= limit) return const SizedBox.shrink();
+                      return _buildStop(
+                        context,
+                        model,
+                        palette,
+                        highContrast,
+                        index,
+                      );
+                    },
+                  ),
+                ),
+
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: insets.top + 44,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xad0d211e),
+                            Color(0x690d211e),
+                            Colors.transparent,
+                          ],
                         ),
                       ),
                     ),
-                    // Keep the scenery edge to edge, but start the interactive
-                    // layer below the system icons. The reverse list retains
-                    // its bottom origin, so the trail and stops stay aligned.
-                    Padding(
-                      // Scaffold already ends the viewport at the navigation bar.
-                      padding: EdgeInsets.only(top: insets.top + 48),
-                      child: ListView.builder(
-                        key: ObjectKey(_scroll),
-                        padding: EdgeInsets.zero,
-                        reverse: true,
-                        physics: const ClampingScrollPhysics(),
-                        itemCount: limit + 2,
-                        scrollCacheExtent: ScrollCacheExtent.pixels(
-                          _extent * 2,
-                        ),
-                        itemExtent: _extent,
-                        controller: _scroll,
-                        itemBuilder: (context, index) {
-                          // Reserve the two rows above the chest. The clouds
-                          // paint outside this clipped viewport, behind the HUD.
-                          if (index >= limit) return const SizedBox.shrink();
-                          return _buildStop(
-                            context,
-                            model,
-                            palette,
-                            highContrast,
-                            index,
-                          );
-                        },
-                      ),
-                    ),
-
-                    Positioned(
+                  ),
+                ),
+                AnimatedBuilder(
+                  animation: _scroll!,
+                  builder: (context, _) {
+                    final scroll = _scroll!;
+                    final offset = scroll.hasClients
+                        ? scroll.offset
+                        : scroll.initialScrollOffset;
+                    final edge =
+                        constraints.maxHeight - limit * _extent + offset;
+                    if (edge <= 0) return const SizedBox.shrink();
+                    // Bleed the artwork past the screen edge, above the terrain
+                    // scrim. Keep the lock anchored to the playable viewport.
+                    final inset = insets.top + 48 + 12;
+                    final height = inset + 2 * _extent;
+                    return Positioned(
                       left: 0,
                       right: 0,
-                      top: 0,
-                      height: insets.top + 44,
+                      height: height,
+                      top: edge - height,
                       child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Color(0xad0d211e),
-                                Color(0x690d211e),
-                                Colors.transparent,
-                              ],
-                            ),
+                        child: AnnotatedRegion<SystemUiOverlayStyle>(
+                          value:
+                              (palette.dark
+                                      ? SystemUiOverlayStyle.light
+                                      : SystemUiOverlayStyle.dark)
+                                  .copyWith(
+                                    statusBarColor: Colors.transparent,
+                                    systemStatusBarContrastEnforced: false,
+                                  ),
+                          child: _CloudGate(
+                            chapter: chapterFor(highest) + 1,
+                            animation: _reveal,
+                            palette: palette,
+                            inset: inset,
                           ),
                         ),
                       ),
+                    );
+                  },
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: GameTokens.contentWidth,
+                      ),
+                      child: controls,
                     ),
-                    AnimatedBuilder(
-                      animation: _scroll!,
-                      builder: (context, _) {
-                        final scroll = _scroll!;
-                        final offset = scroll.hasClients
-                            ? scroll.offset
-                            : scroll.initialScrollOffset;
-                        final edge =
-                            constraints.maxHeight - limit * _extent + offset;
-                        if (edge <= 0) return const SizedBox.shrink();
-                        // Bleed the artwork past the screen edge, above the terrain
-                        // scrim. Keep the lock anchored to the playable viewport.
-                        final inset = insets.top + 48 + 12;
-                        final height = inset + 2 * _extent;
-                        return Positioned(
-                          left: 0,
-                          right: 0,
-                          height: height,
-                          top: edge - height,
-                          child: IgnorePointer(
-                            child: AnnotatedRegion<SystemUiOverlayStyle>(
-                              value:
-                                  (palette.dark
-                                          ? SystemUiOverlayStyle.light
-                                          : SystemUiOverlayStyle.dark)
-                                      .copyWith(
-                                        statusBarColor: Colors.transparent,
-                                        systemStatusBarContrastEnforced: false,
-                                      ),
-                              child: _CloudGate(
-                                chapter: chapterFor(highest) + 1,
-                                animation: _reveal,
-                                palette: palette,
-                                inset: inset,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Positioned(top: 0, left: 0, right: 0, child: controls),
-                  ],
-                );
-              },
-            ),
-          ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -616,7 +629,7 @@ class _JourneyNode extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final widthAvailable = constraints.maxWidth;
-        final center = widthAvailable * x;
+        final center = _trailCenter(x, widthAvailable);
         final nodeWidth = math.min(
           width,
           2.0 * math.min(center, widthAvailable - center) - 12,

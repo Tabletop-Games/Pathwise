@@ -601,7 +601,7 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
         : theme != null
         ? ClipRRect(
             borderRadius: themePreviewRadius,
-            child: LevelOneBoardPreview(palette: BoardPalette.palettes[theme]!),
+            child: ThemeThumbnail(theme),
           )
         : SemanticAssetImage(SemanticAsset.coinPackSilver, size: size);
     final Widget silhouette = tip != null
@@ -809,9 +809,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
           : theme != null
           ? ClipRRect(
               borderRadius: BorderRadius.circular(widget.reveal ? 18 : 8),
-              child: LevelOneBoardPreview(
-                palette: BoardPalette.palettes[theme]!,
-              ),
+              child: ThemeThumbnail(theme),
             )
           : SemanticAssetImage(
               SemanticAsset.coinPackSilver,

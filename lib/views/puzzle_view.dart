@@ -262,181 +262,207 @@ class PuzzleView extends StatelessWidget {
                         (timed ? 28.0 : 0.0) +
                         (id.mode == PlayMode.daily ? 26.0 : 0.0);
                     final reservedVertical = 176.0 + extraHeader;
-                    final side = math.min(
-                      math.min(constraints.maxWidth - 32, 490.0),
-                      math.max(200.0, constraints.maxHeight - reservedVertical),
-                    );
+                    final width = constraints.maxWidth;
+                    final height = constraints.maxHeight;
+                    // In a short or wide window, keep the complete hit surface
+                    // stationary and scroll only the controls if needed.
+                    final split = width >= 560 && width > height;
+                    final controlsWidth = (width * .32).clamp(200.0, 360.0);
+                    final boardLimit = width >= 600
+                        ? math.min(680.0, width * .84)
+                        : 490.0;
+                    final side = split
+                        ? math.min(
+                            boardLimit,
+                            math.min(
+                              width - controlsWidth - 48,
+                              math.max(0.0, height - 24),
+                            ),
+                          )
+                        : math.max(
+                            0.0,
+                            math.min(
+                              math.min(width - 32, boardLimit),
+                              math.max(200.0, height - reservedVertical),
+                            ),
+                          );
                     const frameInset = 6.0;
-                    final boardSide = side - 2 * frameInset;
-                    final verticalSpace =
-                        constraints.maxHeight - side - reservedVertical;
-                    final topInset = verticalSpace > 0
-                        ? (verticalSpace * .22).clamp(8.0, 36.0)
-                        : 8.0;
+                    final boardSide = math.max(0.0, side - 2 * frameInset);
+                    final controls = <Widget>[
+                      if (timed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: _AttackHud(
+                            score: model.attack!.score,
+                            solved: model.attack!.clears.length,
+                            palette: palette,
+                          ),
+                        ),
+                      if (id.mode == PlayMode.daily)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            _dailyStatusLine(context, id),
+                            textAlign: TextAlign.center,
+                            style: GameText.caption(palette),
+                          ),
+                        ),
+                      if (model.activeStarThresholds
+                          case final thresholds?) ...[
+                        _StarDepletionBar(
+                          model: model,
+                          thresholds: thresholds,
+                          palette: palette,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: GameTokens.spaceXs,
+                        runSpacing: GameTokens.space2xs,
+                        children: [
+                          _ControlButton(
+                            icon: PathGlyph.undo,
+                            label: 'Undo',
+                            onPressed: model.canUndo ? model.undo : null,
+                          ),
+                          _ControlButton(
+                            icon: PathGlyph.clear,
+                            label: 'Clear',
+                            onPressed: model.canClear ? model.clear : null,
+                          ),
+                          _HintAction(model: model),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ];
+                    final grid = DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [palette.surface, palette.quiet],
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          boardFrameRadius(boardSide / board.size, frameInset),
+                        ),
+                        border: Border.all(color: palette.cardEdge),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color.lerp(palette.tile, palette.ink, .24)!,
+                            offset: const Offset(0, 4),
+                          ),
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: palette.dark ? .30 : .10,
+                            ),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(frameInset),
+                        child: SizedBox(
+                          width: boardSide,
+                          height: boardSide,
+                          child: PuzzleBoard(
+                            key: ObjectKey(board),
+                            model: model,
+                            puzzle: board,
+                            palette: palette,
+                            tipStyle: model.equippedTip,
+                          ),
+                        ),
+                      ),
+                    );
+                    final feedback = <Widget>[
+                      // Fixed-height status line: the hint message never
+                      // moves the board or the rules button.
+                      SizedBox(
+                        height: 36,
+                        child: Center(
+                          child: model.hintCell != null
+                              ? Material(
+                                  color: palette.surface,
+                                  borderRadius: BorderRadius.circular(18),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 3,
+                                    ),
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        model.correctedByHint
+                                            ? 'Route corrected'
+                                            : _hintDirection(model),
+                                        style: GameText.label(palette).copyWith(
+                                          color: palette.mutedInk,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : null,
+                        ),
+                      ),
+                      BoardRulesButton(puzzle: board, palette: palette),
+                      if (model.endedEarly)
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          children: [
+                            Text(
+                              '${board.area - model.path.length} ${board.area - model.path.length == 1 ? 'tile' : 'tiles'} left',
+                            ),
+                            FilledButton(
+                              onPressed: model.canClear ? model.clear : null,
+                              child: const Text('Reset board'),
+                            ),
+                          ],
+                        ),
+                      if (model.storageError)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: Text('Progress couldn’t be saved.'),
+                        ),
+                    ];
+                    if (split) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          grid,
+                          const SizedBox(width: 16),
+                          SizedBox(
+                            width: controlsWidth,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [...controls, ...feedback],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    final extra = height - side - reservedVertical;
                     return Align(
                       alignment: Alignment.topCenter,
                       child: SingleChildScrollView(
                         physics: const ClampingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(16, topInset, 16, 18),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          (extra * .22).clamp(8.0, 36.0),
+                          16,
+                          18,
+                        ),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 490),
+                          constraints: BoxConstraints(maxWidth: boardLimit),
                           child: Column(
-                            children: [
-                              if (timed)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: _AttackHud(
-                                    score: model.attack!.score,
-                                    solved: model.attack!.clears.length,
-                                    palette: palette,
-                                  ),
-                                ),
-                              if (id.mode == PlayMode.daily)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Text(
-                                    _dailyStatusLine(context, id),
-                                    textAlign: TextAlign.center,
-                                    style: GameText.caption(palette),
-                                  ),
-                                ),
-                              if (model.activeStarThresholds
-                                  case final thresholds?) ...[
-                                _StarDepletionBar(
-                                  model: model,
-                                  thresholds: thresholds,
-                                  palette: palette,
-                                ),
-                                const SizedBox(height: 14),
-                              ],
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: GameTokens.spaceXs,
-                                runSpacing: GameTokens.space2xs,
-                                children: [
-                                  _ControlButton(
-                                    icon: PathGlyph.undo,
-                                    label: 'Undo',
-                                    onPressed: model.canUndo
-                                        ? model.undo
-                                        : null,
-                                  ),
-                                  _ControlButton(
-                                    icon: PathGlyph.clear,
-                                    label: 'Clear',
-                                    onPressed: model.canClear
-                                        ? model.clear
-                                        : null,
-                                  ),
-                                  _HintAction(model: model),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [palette.surface, palette.quiet],
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    boardFrameRadius(
-                                      boardSide / board.size,
-                                      frameInset,
-                                    ),
-                                  ),
-                                  border: Border.all(color: palette.cardEdge),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Color.lerp(
-                                        palette.tile,
-                                        palette.ink,
-                                        .24,
-                                      )!,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: palette.dark ? .30 : .10,
-                                      ),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ],
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(frameInset),
-                                  child: SizedBox(
-                                    width: boardSide,
-                                    height: boardSide,
-                                    child: PuzzleBoard(
-                                      key: ObjectKey(board),
-                                      model: model,
-                                      puzzle: board,
-                                      palette: palette,
-                                      tipStyle: model.equippedTip,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              // Fixed-height status line: the hint message never
-                              // moves the board or the rules button.
-                              SizedBox(
-                                height: 36,
-                                child: Center(
-                                  child: model.hintCell != null
-                                      ? Material(
-                                          color: palette.surface,
-                                          borderRadius: BorderRadius.circular(
-                                            18,
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 3,
-                                            ),
-                                            child: Semantics(
-                                              liveRegion: true,
-                                              child: Text(
-                                                model.correctedByHint
-                                                    ? 'Route corrected'
-                                                    : _hintDirection(model),
-                                                style: GameText.label(palette)
-                                                    .copyWith(
-                                                      color: palette.mutedInk,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              BoardRulesButton(puzzle: board, palette: palette),
-                              if (model.endedEarly)
-                                Wrap(
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 12,
-                                  children: [
-                                    Text(
-                                      '${board.area - model.path.length} ${board.area - model.path.length == 1 ? 'tile' : 'tiles'} left',
-                                    ),
-                                    FilledButton(
-                                      onPressed: model.canClear
-                                          ? model.clear
-                                          : null,
-                                      child: const Text('Reset board'),
-                                    ),
-                                  ],
-                                ),
-                              if (model.storageError)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 12),
-                                  child: Text('Progress couldn’t be saved.'),
-                                ),
-                            ],
+                            children: [...controls, grid, ...feedback],
                           ),
                         ),
                       ),
@@ -734,33 +760,47 @@ class _CompletionState extends State<_Completion> {
     });
   }
 
-  void _openNextLevel(BuildContext context, AppModel model, PuzzleId next) {
-    final ads = context.read<AdService>();
-    final shouldCheckInterstitial =
-        id.mode == PlayMode.levels && model.completedThisVisit && !model.adFree;
-    unawaited(
-      model.open(
+  bool _advancing = false;
+
+  Future<void> _openNextLevel(
+    BuildContext context,
+    AppModel model,
+    PuzzleId next,
+  ) async {
+    if (_advancing || !model.complete || model.activeId != id) return;
+    _advancing = true;
+    final completed = id;
+    bool onResults() =>
+        context.mounted &&
+        model.activeId == completed &&
+        model.complete &&
+        ModalRoute.isCurrentOf(context) == true;
+    bool canPresent() =>
+        onResults() &&
+        !model.adFree &&
+        model.onlineReady &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    try {
+      // Leave the results mounted until an eligible ad closes. No ad
+      // request or consent form is awaited on the way into a puzzle.
+      if (completed.mode == PlayMode.levels &&
+          model.completedThisVisit &&
+          !model.adFree) {
+        await context.read<AdService>().afterCompletedExit(
+          canPresent: canPresent(),
+          stillPresent: canPresent,
+        );
+      }
+      if (!onResults()) return;
+      await model.open(
         next,
         replay:
             (next.mode == PlayMode.levels ||
                 (next.mode == PlayMode.daily && next.checkpoint == null)) &&
             model.result(next) != null,
-      ),
-    );
-    if (shouldCheckInterstitial && context.mounted) {
-      bool canPresent() =>
-          context.mounted &&
-          !model.adFree &&
-          !model.complete &&
-          ModalRoute.isCurrentOf(context) == true &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      unawaited(
-        ads.afterCompletedExit(
-          canPresent: canPresent(),
-          stillPresent: canPresent,
-        ),
       );
-      if (canPresent()) unawaited(ads.prepare(canPresent: canPresent));
+    } finally {
+      _advancing = false;
     }
   }
 

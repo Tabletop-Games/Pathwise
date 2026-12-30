@@ -251,7 +251,7 @@ class _StoreViewState extends State<StoreView> {
         return CosmeticGridCard(
           key: ValueKey('theme-card-${theme.name}'),
           name: theme.label,
-          preview: _thumb(BoardPalette.palettes[theme]!, model.equippedTip),
+          preview: _thumb(theme, model.equippedTip),
           status: model.theme == theme
               ? CosmeticStatus.equipped
               : owned
@@ -273,15 +273,21 @@ class _StoreViewState extends State<StoreView> {
 
   /// Board-only thumbnail. It shows the candidate theme's real Level 1 board
   /// and no invented controls.
-  Widget _thumb(BoardPalette candidate, PathTip tip) => DecoratedBox(
+  Widget _thumb(PathwiseTheme candidate, PathTip tip) => DecoratedBox(
     decoration: BoxDecoration(
-      color: candidate.canvas,
+      color: BoardPalette.palettes[candidate]!.canvas,
       borderRadius: BorderRadius.circular(GameTokens.smallRadius),
     ),
     child: Padding(
       padding: const EdgeInsets.all(6),
       child: Center(
-        child: LevelOneBoardPreview(palette: candidate, tip: tip),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(GameTokens.smallRadius),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: ThemeThumbnail(candidate, tip: tip),
+          ),
+        ),
       ),
     ),
   );
@@ -647,7 +653,10 @@ class _StoreViewState extends State<StoreView> {
     Widget group(String label, List<String> ids) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionLabel(label),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _SectionLabel(label),
+        ),
         const SizedBox(height: 6),
         GameCard(
           padding: const EdgeInsets.symmetric(horizontal: GameTokens.spaceSm),
