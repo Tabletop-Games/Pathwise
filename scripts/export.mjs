@@ -49,20 +49,6 @@ for (const file of globSync("content/**/*.mdx").sort()) {
     recursive: true,
   });
   write("out/md/" + path + ".md", md);
-  if (path.startsWith("legal/")) {
-    // Serve full static content at the legacy address. Normalize the router path before hydration.
-    const alias = (html) =>
-      html.replace(
-        "<head>",
-        '<head><script>history.replaceState(history.state,"","/Pathwise/' +
-          path +
-          '/"+location.search+location.hash)</script>',
-      );
-    write(
-      "out/" + path.split("/")[1] + ".html",
-      alias(read("out/" + path + "/index.html", "utf8")),
-    );
-  }
 }
 write("out/llms.txt", index.join("\n") + "\n");
 write("out/llms-full.txt", full.join("\n\n"));
