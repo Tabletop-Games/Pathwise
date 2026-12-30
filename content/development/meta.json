@@ -6,5 +6,6 @@
     "play-console-setup",
     "billing-product-handoff",
     "maintenance"
-  ]
+  ],
+  "defaultOpen": false
 }

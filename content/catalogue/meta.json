@@ -1,4 +1,5 @@
 {
   "title": "Catalogue",
-  "pages": ["catalogue-format", "catalogue-production", "catalogue-publishing"]
+  "pages": ["catalogue-format", "catalogue-production", "catalogue-publishing"],
+  "defaultOpen": false
 }

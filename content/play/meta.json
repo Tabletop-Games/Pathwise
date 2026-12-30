@@ -1,4 +1,5 @@
 {
   "title": "Play",
-  "pages": ["start", "gameplay", "collection", "social-sharing"]
+  "pages": ["start", "gameplay", "collection", "social-sharing"],
+  "defaultOpen": true
 }

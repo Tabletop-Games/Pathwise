@@ -7,5 +7,6 @@
     "play-games",
     "google-play-achievements",
     "security"
-  ]
+  ],
+  "defaultOpen": false
 }

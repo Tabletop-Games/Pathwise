@@ -1,3 +1,4 @@
+import { Board } from "../Board";
 import { source, repo, base } from "../source";
 import {
   DocsPage,
@@ -156,13 +157,23 @@ export default async function Page({ params }) {
   if (!slug?.length) return <Home />;
   const page = source.getPage(slug);
   if (!page) notFound();
+  const legal = slug[0] === "legal";
   const { body: Body, toc, title, description } = page.data;
   return (
     <DocsPage toc={toc}>
       <MobileBrand />
-      <DocsTitle>{title}</DocsTitle>
-      <DocsDescription>{description}</DocsDescription>
-      <DocsBody>
+      {legal ? (
+        <div className="policy-heading">
+          <DocsTitle>{title}</DocsTitle>
+          <Board />
+        </div>
+      ) : (
+        <>
+          <DocsTitle className="guide-title">{title}</DocsTitle>
+          <DocsDescription>{description}</DocsDescription>
+        </>
+      )}
+      <DocsBody className={legal ? "policy" : "guide"}>
         <Body components={components} />
       </DocsBody>
       <div className="actions">

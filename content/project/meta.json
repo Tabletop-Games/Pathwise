@@ -1,4 +1,1 @@
-{
-  "title": "Project",
-  "pages": ["changelog", "credits"]
-}
+{ "title": "Project", "pages": ["changelog", "credits"], "defaultOpen": false }

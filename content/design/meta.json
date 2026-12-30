@@ -1,4 +1,1 @@
-{
-  "title": "Design",
-  "pages": ["design-system"]
-}
+{ "title": "Design", "pages": ["design-system"], "defaultOpen": false }
