@@ -15,11 +15,11 @@ export default function Layout({ children }) {
               tree={source.pageTree}
               nav={{
                 title: (
-                  <span className="inline-flex items-center gap-2">
+                  <span className="inline-flex items-center gap-2 leading-[18px]">
                     <img
-                      className="rounded-md"
-                      width="24"
-                      height="24"
+                      className="rounded-sm"
+                      width="18"
+                      height="18"
                       src="/Pathwise/icon.png"
                       alt=""
                     />
