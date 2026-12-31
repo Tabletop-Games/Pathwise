@@ -35,8 +35,8 @@ Chapter numbers in the UI start at 1. Let C be the displayed chapter minus one a
 | Coin video | 25 coins each, up to 150 per local day |
 | Completion video (campaign) | The difference up to the chosen 2×/3×/4× on the clear's earned coins, once per level |
 | Chapter treasure | 25 + 5 × floor(sqrt(3 × C)) coins and 1 hint, free |
-| Mystery reward | Every 10th first campaign clear: coins (35–150), a boost, a tip or a theme; claimed with a video |
-| Supply crate | 30, 45, 65, 90 or 125 coins (35/30/20/10/5 %); see below |
+| Mystery reward | Every tenth first campaign clear. Consumables, boost, tip and theme have weights 40/30/20/10 among eligible categories. Only consumables have a free option. |
+| Supply crate | 10 coins or 1 hint free, or the displayed video reward instead |
 | Fortune Wheel | 10, 15, 25, 40, 60 or 125 coins (30/25/20/15/8/2 %); one free spin per 24 h, plus video spins |
 | Daily streak | Each five completed days through day 30 raises the next reward by 5 coins. After that, every 30 completed days adds 5. Freeze days do not increase the count. Missed challenges completed during recovery pay no coins; only today’s challenge pays its reward once the streak is restored |
 | Daily experience | Add 5 × floor(sqrt(prior qualifying Dailies / 10)) coins. Increases land at 10, 40, 90, 160 and subsequent square milestones. Uses the Daily achievement counter, including its date and 20-hour elapsed-time protections. A streak break leaves this bonus intact. |
@@ -109,7 +109,9 @@ Mystery rewards can also grant Quick Charge, Endurance, Power Surge or Royal Rus
 
 ## Supply crates
 
-Campaign and Daily play offer a falling crate after 45 s of foreground play and then roughly every 150 s (reduced by Research), with at most 8 offers per rolling 24 hours. The prize is fixed when the crate spawns and the crate disappears if missed. Tapping opens a reward dialog; claiming needs one rewarded video, and dismissing forfeits the crate.
+Campaign and Daily play offer a falling crate after 45 s of foreground play and then roughly every 150 s (reduced by Research), with at most 8 new offers per rolling 24 hours. The prize is fixed at spawn. A missed or dismissed crate can return with the same prize.
+
+Crates roll 30, 45, 65, 90 or 125 video coins with probabilities of 35%, 25%, 20%, 10% and 5%. Mystery consumables offer 35, 55, 90 or 150 video coins. Both tables move five percentage points from the second coin tier to a hint offer. Claim 10 coins instead of the video coin amount, or 1 hint instead of 3 video hints. The two options share one claim. Free claims work offline and a failed or cancelled video leaves the choice open. Premium and Remove Ads retain voluntary videos.
 
 ## Fortune Wheel
 
@@ -129,7 +131,7 @@ Optional rewarded videos remain available to ad-free players.
 
 Run `dart run tool/economy_simulation.dart` for 24 seeds per profile over 7,300 days. The default assumes more packs arrive before the player runs out. Offline play stops at the bundled levels. Add `--live` for a stress test capped at the manifest total or `--quick` for three seeds. Reports go to build/economy_reports or build/economy_live. In careers.csv a zero event day means it did not occur. The two preloaded stress profiles already own their specified inventory on entry.
 
-Session budgets reserve 30 seconds per planned video and four seconds between boards. One board makes one Daily. Players claim eligible achievements, spin once per attended day and prefer inexpensive upgrades and cosmetics. Strategic players also buy freezes and use boosts. A missed hint purchase assumes the player solves unaided. The model approximates difficulty, precision, replay improvements, ad availability and daily qualification. It does not predict churn or guarantee that a player stays for twenty years. Track actual clear pace, hint shortages, time between upgrades and pack exhaustion before adjusting prices. The journey_economy.dart tool isolates first-chapter examples.
+Session budgets reserve 30 seconds per planned video and four seconds between boards. Players take free consumables when the video budget runs out and reserve the last video for other rewards when catching crates. One board makes one Daily. Players claim eligible achievements, spin once per attended day and prefer inexpensive upgrades and cosmetics. Strategic players also buy freezes and use boosts. A missed hint purchase assumes the player solves unaided. The model approximates difficulty, precision, replay improvements, ad availability and daily qualification. It does not predict churn or guarantee that a player stays for twenty years. Track actual clear pace, hint shortages, time between upgrades and pack exhaustion before adjusting prices. The journey_economy.dart tool isolates first-chapter examples.
 
 ## Theme mastery
 
@@ -148,7 +150,7 @@ The simulation defaults to collectors, with --favorite for one theme and --skip-
 
 ## Build reference
 
-Android 1.0.2+17 · 500,000 levels in the production manifest · 10,000 levels per pack.
+Android 1.0.3+18 · 500,000 levels in the production manifest · 10,000 levels per pack.
 
 | Rule | Value |
 | --- | ---: |
