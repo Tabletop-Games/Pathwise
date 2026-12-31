@@ -205,7 +205,7 @@ class PuzzleView extends StatelessWidget {
                               formatTime(
                                 timed
                                     ? value + const Duration(milliseconds: 999)
-                                    : model.displayElapsed(value),
+                                    : value,
                               ),
                               style: GameText.numeric(
                                 GameText.heading(palette).copyWith(
@@ -506,13 +506,10 @@ class PuzzleView extends StatelessWidget {
   }
 }
 
-/// "Checkpoint 2 of 3 · Mon, Mar 9" for a Daily puzzle. The final puzzle is the
-/// last checkpoint.
 String _dailyStatusLine(BuildContext context, PuzzleId id) {
   final date = PlayStreak.calendarDate(id.value as String);
   final readable = MaterialLocalizations.of(context).formatMediumDate(date);
-  return 'Checkpoint ${id.checkpoint ?? dailyCheckpointCount} of '
-      '$dailyCheckpointCount · $readable';
+  return '$readable · UTC';
 }
 
 /// Score and solved count above the board during Time Attack.
@@ -771,13 +768,7 @@ class _CompletionState extends State<_Completion> {
         );
       }
       if (!onResults()) return;
-      await model.open(
-        next,
-        replay:
-            (next.mode == PlayMode.levels ||
-                (next.mode == PlayMode.daily && next.checkpoint == null)) &&
-            model.result(next) != null,
-      );
+      await model.open(next, replay: model.result(next) != null);
     } finally {
       _advancing = false;
     }
@@ -794,12 +785,9 @@ class _CompletionState extends State<_Completion> {
               (id.level % chapterSize != 0 ||
                   !model.chapterReady(chapterFor(id.level))) =>
         PuzzleId.level(id.level + 1),
-      PlayMode.daily when id.checkpoint != null => model.dailyCurrent(
-        id.value as String,
-      ),
       PlayMode.daily
           when model.completedThisVisit && model.dailyRecoveryDate != null =>
-        model.dailyCurrent(model.dailyRecoveryDate!),
+        PuzzleId.daily(model.dailyRecoveryDate!),
       _ => null,
     };
     final result = model.result(id);
@@ -818,14 +806,10 @@ class _CompletionState extends State<_Completion> {
         : model.completionBonusCoins;
     final hints = model.dailyRunHints ?? result?.hints ?? model.hintsUsed;
     final isLevel = id.mode == PlayMode.levels;
-    final isFinalDaily = id.mode == PlayMode.daily && id.checkpoint == null;
+    final isDaily = id.mode == PlayMode.daily;
     final isCampaignMilestone =
         isLevel && SharePromptPolicy.levelMilestone(id.level);
-    final title = id.checkpoint != null
-        ? 'Checkpoint complete'
-        : isLevel
-        ? 'Level complete!'
-        : 'Daily Challenge complete!';
+    final title = isLevel ? 'Level complete!' : 'Daily Challenge complete!';
     final returnLabel = isLevel ? 'Return to Journey' : 'Back';
     final returnAction = isLevel && onReturnToLevels != null
         ? onReturnToLevels
@@ -839,11 +823,11 @@ class _CompletionState extends State<_Completion> {
       if (isLevel) ...[
         StatItem(value: '$levelTotal', label: 'Coins'),
         StatItem(
-          value: model.displayElapsed(model.elapsed.value).inSeconds.toString(),
+          value: model.elapsed.value.inSeconds.toString(),
           label: 'Seconds',
         ),
         StatItem(value: '$hints', label: 'Hints'),
-      ] else if (isFinalDaily) ...[
+      ] else if (isDaily) ...[
         if (dailyRun != null)
           StatItem(
             value: formatTime(Duration(milliseconds: dailyRun)),
@@ -853,16 +837,12 @@ class _CompletionState extends State<_Completion> {
         if (dailyBest != null)
           StatItem(
             value: formatTime(Duration(milliseconds: dailyBest)),
-            label: 'Personal best',
+            label: model.legacyDaily(id)
+                ? 'Three-puzzle time'
+                : 'Personal best',
             icon: PathGlyph.medal,
             highlight: model.dailyImprovedBest,
           ),
-      ] else ...[
-        StatItem(
-          value: formatTime(model.displayElapsed(model.elapsed.value)),
-          label: 'Time',
-          icon: PathGlyph.clock,
-        ),
       ],
       if (!isLevel && hints > 0)
         StatItem(
@@ -871,7 +851,7 @@ class _CompletionState extends State<_Completion> {
           icon: PathGlyph.hint,
         ),
     ];
-    final dailyShare = isFinalDaily
+    final dailyShare = isDaily && !model.legacyDaily(id)
         ? ShareResult.daily(
             id.value as String,
             time: Duration(
@@ -884,40 +864,7 @@ class _CompletionState extends State<_Completion> {
         : null;
 
     Widget? hero;
-    if (id.checkpoint case final checkpoint?) {
-      hero = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SemanticAssetImage(SemanticAsset.dailyChallenge, size: 74),
-          const SizedBox(height: 12),
-          Semantics(
-            label: 'Checkpoint $checkpoint of $dailyCheckpointCount complete',
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var step = 1; step <= dailyCheckpointCount; step++) ...[
-                  if (step > 1) const SizedBox(width: 10),
-                  CheckpointIndicator(
-                    number: step,
-                    size: 34,
-                    state: step <= checkpoint
-                        ? CheckpointState.reached
-                        : step == checkpoint + 1
-                        ? CheckpointState.current
-                        : CheckpointState.upcoming,
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '$checkpoint of $dailyCheckpointCount complete',
-            style: GameText.numeric(GameText.label(palette)),
-          ),
-        ],
-      );
-    } else if (isLevel) {
+    if (isLevel) {
       hero = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1019,8 +966,7 @@ class _CompletionState extends State<_Completion> {
               ),
             ),
           ),
-        if (isFinalDaily)
-          _DailyCelebration(model: model, id: id, palette: palette),
+        if (isDaily) _DailyCelebration(model: model, id: id, palette: palette),
         if (showProgress && _detailsOpen)
           MysteryDiscoveryCard(model: model, palette: palette),
         if (recent.isNotEmpty && (!isLevel || _detailsOpen)) ...[
@@ -1037,11 +983,9 @@ class _CompletionState extends State<_Completion> {
       variant: isLevel
           ? GameButtonVariant.tertiary
           : GameButtonVariant.secondary,
-      onPressed: () => id.mode == PlayMode.daily
-          ? model.replayDaily(id.value as String)
-          : model.open(id, replay: true),
+      onPressed: () => model.open(id, replay: true),
     );
-    final leaveLabel = isFinalDaily
+    final leaveLabel = isDaily
         ? 'Done'
         : isLevel
         ? 'Journey'
@@ -1058,16 +1002,12 @@ class _CompletionState extends State<_Completion> {
     );
     final primary = next != null
         ? GameButton(
-            label: isLevel
-                ? 'Next level'
-                : id.checkpoint == null
-                ? 'Next Daily Challenge'
-                : 'Next checkpoint',
+            label: isLevel ? 'Next level' : 'Next Daily Challenge',
             icon: PathGlyph.next,
             onPressed: () => _openNextLevel(context, model, next),
           )
         : GameButton(
-            label: isFinalDaily ? 'Done' : returnLabel,
+            label: isDaily ? 'Done' : returnLabel,
             icon: isLevel ? PathGlyph.map : null,
             onPressed: returnAction,
           );
@@ -1348,11 +1288,6 @@ class _DailyCelebration extends StatelessWidget {
                     label: 'Streak reward',
                     coins: model.dailyStreakCoins,
                     palette: palette,
-                  ),
-                if (model.dailyStreakHints > 0)
-                  Text(
-                    '+${model.dailyStreakHints} ${model.dailyStreakHints == 1 ? 'hint' : 'hints'}',
-                    style: GameText.numeric(GameText.label(palette)),
                   ),
                 if (coinsExtra > 0)
                   _DailyRewardLabel(

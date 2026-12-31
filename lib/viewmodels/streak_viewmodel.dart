@@ -113,9 +113,8 @@ class StreakViewModel {
   }
 
   /// The Daily to open: today's, or the first missed one while recovering.
-  PuzzleId get dailyTarget => model.dailyCurrent(
-    model.dailyRecoveryDate ?? model.daily.value as String,
-  );
+  PuzzleId get dailyTarget =>
+      PuzzleId.daily(model.dailyRecoveryDate ?? model.daily.value as String);
 
   /// True when today's Daily already has a stored result and there is nothing
   /// to recover.

@@ -936,8 +936,9 @@ void main() {
             'schemaVersion': 4,
             'archivedCoins': coins,
             'premiumAllAccess': true,
+            'dailyFormat': 1,
             'attempts': {
-              'daily-checkpoint/2026-11-23/1': {
+              'daily/2026-11-23': {
                 'path': [0],
                 'history': <Object>[],
                 'hints': 3,
@@ -946,7 +947,7 @@ void main() {
               },
             },
           },
-          today: () => DateTime(2026, 11, 23),
+          today: () => DateTime.utc(2026, 11, 23),
           loader: (_) async => fixture(),
         );
         await tester.pumpWidget(
@@ -1407,7 +1408,7 @@ void main() {
             'days': {'2026-11-23': 'played', '2026-11-24': 'played'},
           },
         },
-        today: () => DateTime(2026, 11, 27),
+        today: () => DateTime.utc(2026, 11, 27),
         loader: (_) async => fixture(),
       )..setHaptics(false);
       await tester.pumpWidget(
@@ -1431,21 +1432,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Restore your 2-day streak'));
       await tester.pumpAndSettle();
-      expect(model.activeId?.key, 'daily-checkpoint/2026-11-25/1');
-      for (var stage = 0; stage < 3; stage++) {
-        complete(model);
-        await tester.pumpAndSettle();
-        if (stage < 2) {
-          await tester.tap(find.text('Next checkpoint'));
-          await tester.pumpAndSettle();
-        }
-      }
+      expect(model.activeId?.key, 'daily/2026-11-25');
+      complete(model);
+      await tester.pumpAndSettle();
       expect(model.streak.count, 2);
       expect(find.textContaining('on hold'), findsOneWidget);
       await tester.ensureVisible(find.text('Next Daily Challenge'));
       await tester.tap(find.text('Next Daily Challenge'));
       await tester.pumpAndSettle();
-      expect(model.activeId?.key, 'daily-checkpoint/2026-11-26/1');
+      expect(model.activeId?.key, 'daily/2026-11-26');
       await tester.pumpWidget(const SizedBox.shrink());
       model.dispose();
     },
@@ -1456,7 +1451,7 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      var date = DateTime(2026, 11, 23);
+      var date = DateTime.utc(2026, 11, 23);
       final model = AppModel(
         storage: MemoryStorage(),
         snapshot: {},
@@ -1472,13 +1467,7 @@ void main() {
       await tester.pumpAndSettle();
       model.hint();
       complete(model);
-      for (var i = 0; i < 2; i++) {
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Next checkpoint'));
-        await tester.pumpAndSettle();
-        expect(model.hintsRemaining, 2);
-        complete(model);
-      }
+      expect(model.hintsRemaining, 2);
       await tester.pumpAndSettle();
       Finder calendarDay(String label) => find.byWidgetPredicate(
         (widget) => widget is Semantics && widget.properties.label == label,
@@ -1489,25 +1478,15 @@ void main() {
       expect(find.text('1-day streak'), findsOneWidget);
       expect(find.text('Streak started!'), findsOneWidget);
       expect(find.text('Personal best'), findsOneWidget);
-      expect(find.text('Daily · +10 coins'), findsOneWidget);
+      expect(find.text('Daily · +7 coins'), findsOneWidget);
       await tester.tap(find.text('Replay'));
       await tester.pumpAndSettle();
-      expect(model.activeId?.checkpoint, 1);
-      complete(model);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Next checkpoint'));
-      await tester.pumpAndSettle();
-      expect(model.activeId?.checkpoint, 2);
-      complete(model);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Next checkpoint'));
-      await tester.pumpAndSettle();
-      expect(model.activeId?.checkpoint, isNull);
+      expect(model.activeId?.key, model.daily.key);
       expect(model.complete, isFalse);
       complete(model);
       await tester.pumpAndSettle();
       final balance = model.coinBalance;
-      date = DateTime(2026, 11, 24);
+      date = DateTime.utc(2026, 11, 24);
       model.refreshDate();
       await tester.pumpAndSettle();
       final share = find.text('Share result');

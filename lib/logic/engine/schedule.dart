@@ -302,14 +302,11 @@ int _dayNumber(String day) {
   return date.difference(DateTime.utc(2025)).inDays;
 }
 
-/// The deterministic spec for a Daily Challenge board. [checkpoint] is 1 or 2
-/// for the warm-up boards and null for the daily board itself.
-///
-/// The warm-ups stay open or wall-only so they read at a glance. The daily
-/// board carries the day's theme, which cycles through every mechanic.
-PuzzleSpec dailySpec(String day, int? checkpoint) {
+/// Single-board schedule v1. Rotate evenly through the three Daily bands.
+/// Keep the date seed and rotation stable across compatible releases.
+PuzzleSpec dailySpec(String day) {
   final number = _dayNumber(day);
-  final id = checkpoint == null ? 'daily/$day' : 'daily/$day/$checkpoint';
+  final id = 'daily/$day';
   PuzzleSpec make({
     required int size,
     required DifficultyBand band,
@@ -332,7 +329,7 @@ PuzzleSpec dailySpec(String day, int? checkpoint) {
     style: style,
   );
 
-  if (checkpoint == 1) {
+  if (number % 3 == 0) {
     return make(
       size: 4,
       band: DifficultyBand.easy,
@@ -340,27 +337,10 @@ PuzzleSpec dailySpec(String day, int? checkpoint) {
       style: CheckpointStyle.guided,
     );
   }
-  if (checkpoint != null) {
-    if (number.isEven) {
-      return make(
-        size: 5,
-        band: DifficultyBand.easy,
-        archetype: const [
-          Archetype.corridors,
-          Archetype.bottleneck,
-          Archetype.chambers,
-        ][number ~/ 2 % 3],
-        walls: true,
-        style: CheckpointStyle.guided,
-      );
-    }
-    return make(
-      size: 5,
-      band: DifficultyBand.intermediate,
-      archetype: Archetype.openOrder,
-    );
-  }
-  return switch (number % 7) {
+  // Alternate intermediate layouts and cycle the five advanced mechanics.
+  final cycle = number ~/ 3;
+  final layout = number % 3 == 1 ? cycle % 2 : 2 + cycle % 5;
+  return switch (layout) {
     0 => make(
       size: 6,
       band: DifficultyBand.intermediate,

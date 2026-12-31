@@ -276,11 +276,7 @@ void main() {
         ],
         'modes': [
           for (final day in const ['2026-11-24', '2026-11-27', '2026-11-30'])
-            for (final checkpoint in const [2, null])
-              (
-                'daily $day/${checkpoint ?? 'main'}',
-                boardFor(dailySpec(day, checkpoint)),
-              ),
+            ('daily $day', boardFor(dailySpec(day))),
           for (var i = 2; i < 12; i += 3)
             ('attack $i', boardFor(attackSpec('sheet/$i', i))),
         ],

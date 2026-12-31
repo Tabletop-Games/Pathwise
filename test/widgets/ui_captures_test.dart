@@ -814,21 +814,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await model.open(model.dailyCurrent(model.todayKey));
+    await model.open(model.daily);
     await mount(const PuzzleView());
     if (_captureDir != null) {
       await tester.runAsync(() => _warmBadges(key.currentContext!));
     }
     await capture('daily-gameplay', find.byType(PuzzleBoard));
-    for (var i = 1; i <= 3; i++) {
-      await solve();
-      if (i < 3) {
-        if (i == 1)
-          await capture('daily-checkpoint', find.text('Checkpoint complete'));
-        await tester.tap(find.text('Next checkpoint'));
-        await tester.pumpAndSettle();
-      }
-    }
+    await solve();
     await capture('daily-completion', find.text('Daily Challenge complete!'));
     model.close();
     await mount(const StreakView());
@@ -929,7 +921,7 @@ void main() {
           'days': {'2026-11-23': 'played', '2026-11-24': 'played'},
         },
       },
-      today: () => DateTime(2026, 11, 27),
+      today: () => DateTime.utc(2026, 11, 27),
       bootTime: () => (boot: 7, milliseconds: 100),
     )..setHaptics(false);
 

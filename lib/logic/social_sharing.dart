@@ -52,7 +52,7 @@ final class ShareResult {
       'Dec',
     ];
     return ShareResult._(
-      'Pathwise Daily Challenge — ${date.day} ${months[date.month - 1]} ${date.year}',
+      'Pathwise Daily Challenge — ${date.day} ${months[date.month - 1]} ${date.year} UTC',
       'Solved in ${_duration(time)}. '
           'Used $hints ${hints == 1 ? 'hint' : 'hints'}.'
           '${newBest ? ' New personal best!' : ''}',

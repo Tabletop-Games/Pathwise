@@ -554,7 +554,10 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
       }
     }
     if (!mounted) return;
-    final yesterday = dayKey(DateTime(now.year, now.month, now.day - 1));
+    final yesterday = dayKey(
+      DateTime.parse('${_model.todayKey}T00:00:00Z')
+          .subtract(const Duration(days: 1)),
+    );
     await _notifications.syncSchedule(
       content: content,
       freezeUsed: _model.streak.days[yesterday] == 'protected',
@@ -585,7 +588,9 @@ class _PathwiseAppState extends State<PathwiseApp> with WidgetsBindingObserver {
     if (ctx == null) return;
     switch (category) {
       case NotificationCategory.daily:
-        final todayId = _model.dailyCurrent(_model.todayKey);
+        final todayId = PuzzleId.daily(
+          _model.dailyRecoveryDate ?? _model.todayKey,
+        );
         unawaited(openPuzzle(ctx, todayId));
       case NotificationCategory.streak:
         unawaited(

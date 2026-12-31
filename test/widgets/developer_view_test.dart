@@ -13,7 +13,7 @@ import '../support/fixtures.dart';
 AppModel _model({required bool debugTools}) => AppModel(
   storage: MemoryStorage(),
   snapshot: {},
-  today: () => DateTime(2026, 11, 23),
+  today: () => DateTime.utc(2026, 11, 23),
   debugTools: debugTools,
 );
 
@@ -61,7 +61,7 @@ void main() {
       final day = model.todayKey;
       expect(model.developerMode, isFalse);
       model.setDebugResources(coins: 99999, hints: 99);
-      model.advanceDebugDay(qualify: true);
+      model.advanceDebugDay();
       model.grantDebugProgression();
       expect(model.coinBalance, coins);
       expect(model.todayKey, day);
@@ -84,16 +84,19 @@ void main() {
       model.dispose();
     });
 
-    test('a simulated day advances the clock and can qualify the streak', () {
-      final model = _model(debugTools: true);
-      expect(model.todayKey, '2026-11-23');
-      model.advanceDebugDay(qualify: true);
-      expect(model.todayKey, '2026-11-24');
-      expect(model.streak.count, 1);
-      model.advanceDebugDay();
-      expect(model.todayKey, '2026-11-25');
-      model.dispose();
-    });
+    test(
+      'a simulated day advances the clock without qualifying the streak',
+      () {
+        final model = _model(debugTools: true);
+        expect(model.todayKey, '2026-11-23');
+        model.advanceDebugDay();
+        expect(model.todayKey, '2026-11-24');
+        expect(model.streak.count, 0);
+        model.advanceDebugDay();
+        expect(model.todayKey, '2026-11-25');
+        model.dispose();
+      },
+    );
 
     test(
       'granting progression maxes research and fills boosts and freezes',
@@ -157,8 +160,8 @@ void main() {
   ) async {
     final model = _model(debugTools: true);
     await _open(tester, model);
-    await _tap(tester, 'Simulate qualifying day');
-    expect(model.streak.count, 1);
+    await _tap(tester, 'Skip to next day');
+    expect(model.streak.count, 0);
     await _tap(tester, 'Skip to next day');
     expect(model.todayKey, '2026-11-25');
     await _tap(tester, 'Unlock Research & grant Boosts / Freezes');

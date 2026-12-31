@@ -68,7 +68,7 @@ void main() {
         fortuneBonus: 2,
         goldenBonus: 1,
       ),
-      38,
+      29,
     );
     expect(economy.attackReward(1, chapter: 9), 0);
     expect(economy.attackReward(9, chapter: 9), 32);
@@ -86,18 +86,18 @@ void main() {
           fortuneBonus: 0,
           goldenBonus: 0,
         ),
-        55,
+        43,
       );
     },
   );
 
   test('daily tiers slow after the first month', () {
     expect([30, 31, 60, 61, 91].map(economy.dailyStreakReward), [
-      35,
-      40,
-      40,
-      45,
-      50,
+      32,
+      37,
+      37,
+      42,
+      47,
     ]);
     expect(economy.streakInterval(29), 5);
     expect(economy.streakInterval(30), 30);
@@ -140,7 +140,7 @@ void main() {
   test('Daily streak rewards increase every five completed days', () {
     expect(
       [for (var day = 1; day <= 15; day++) economy.dailyStreakReward(day)],
-      [10, 10, 10, 10, 10, 15, 15, 15, 15, 15, 20, 20, 20, 20, 20],
+      [7, 7, 7, 7, 7, 12, 12, 12, 12, 12, 17, 17, 17, 17, 17],
     );
   });
 
@@ -165,7 +165,7 @@ void main() {
     );
     expect(
       economy.dailyClearCoins(multiplier: 4, fortuneBonus: 16, goldenBonus: 8),
-      64,
+      52,
     );
   });
 

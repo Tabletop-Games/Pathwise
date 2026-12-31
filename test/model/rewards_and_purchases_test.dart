@@ -282,7 +282,7 @@ void main() {
       expect(m.dailyStreak, 0);
       await m.open(m.daily);
       complete(m);
-      expect(m.completionCoins, 15);
+      expect(m.completionCoins, 12);
       await m.flush();
       final restored = create(store, await store.load());
       addTearDown(restored.dispose);
@@ -317,7 +317,7 @@ void main() {
   test(
     'daily streak bonuses and milestones persist once across a seven-day run',
     () async {
-      var now = DateTime(2026, 11, 16);
+      var now = DateTime.utc(2026, 11, 16);
       final store = MemoryStorage();
       final model = AppModel(
         storage: store,
@@ -326,13 +326,13 @@ void main() {
         loader: (_) async => fixture(),
       )..setHaptics(false);
       for (var index = 0; index < 7; index++) {
-        now = DateTime(2026, 11, 16 + index);
+        now = DateTime.utc(2026, 11, 16 + index);
         await model.open(model.daily);
         complete(model);
       }
       expect(model.dailyStreak, 7);
       expect(model.longestStreak, 7);
-      expect(model.lastReward, 15 + 45);
+      expect(model.lastReward, 12 + 45);
       final balance = model.coinBalance;
       await model.open(model.daily, replay: true);
       complete(model);
@@ -356,7 +356,7 @@ void main() {
   test(
     'Daily recovery persists partial progress and pays streak tiers once',
     () async {
-      var now = DateTime(2026, 11, 23);
+      var now = DateTime.utc(2026, 11, 23);
       final store = MemoryStorage();
       var model = AppModel(
         storage: store,
@@ -365,12 +365,12 @@ void main() {
         loader: (_) async => fixture(),
       )..setHaptics(false);
       for (var day = 23; day <= 24; day++) {
-        now = DateTime(2026, 11, day);
+        now = DateTime.utc(2026, 11, day);
         await model.open(model.daily);
         complete(model);
-        expect(model.completionCoins, 10);
+        expect(model.completionCoins, 7);
       }
-      now = DateTime(2026, 11, 27);
+      now = DateTime.utc(2026, 11, 27);
       model.refreshDate();
       expect(model.dailyRecoveryDate, '2026-11-25');
       await model.open(const PuzzleId.daily('2026-11-25'));
@@ -398,10 +398,10 @@ void main() {
       complete(model);
       expect(model.coinBalance, balance);
       expect(model.streak.count, 3);
-      now = DateTime(2026, 11, 28);
+      now = DateTime.utc(2026, 11, 28);
       await model.open(model.daily);
       complete(model);
-      expect(model.completionCoins + model.dailyStreakCoins, 10);
+      expect(model.completionCoins + model.dailyStreakCoins, 7);
       model.dispose();
     },
   );
@@ -409,7 +409,7 @@ void main() {
   test(
     'purchased freeze protects the next day during an active recovery',
     () async {
-      var now = DateTime(2026, 12, 8);
+      var now = DateTime.utc(2026, 12, 8);
       final store = MemoryStorage();
       final model = AppModel(
         storage: store,
@@ -438,7 +438,7 @@ void main() {
       expect(model.coinBalance, 350);
       await model.flush();
       model.dispose();
-      now = DateTime(2026, 12, 9);
+      now = DateTime.utc(2026, 12, 9);
       final restarted = AppModel(
         storage: store,
         snapshot: await store.load(),
@@ -477,7 +477,7 @@ void main() {
           'checkedThrough': '2026-11-24',
         },
       },
-      today: () => DateTime(2026, 11, 26),
+      today: () => DateTime.utc(2026, 11, 26),
       loader: (_) async => fixture(),
     )..setHaptics(false);
     final before = model.coinBalance;
@@ -502,7 +502,7 @@ void main() {
       model.transactions.where((tx) => tx.id == 'clear/daily/2026-11-25'),
       isEmpty,
     );
-    expect(model.completionCoins + model.dailyStreakCoins, 15);
+    expect(model.completionCoins + model.dailyStreakCoins, 12);
     model.dispose();
   });
 

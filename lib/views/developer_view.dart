@@ -523,10 +523,6 @@ class _DeveloperViewState extends State<DeveloperView> {
                       runSpacing: 6,
                       children: [
                         OutlinedButton(
-                          onPressed: () => model.advanceDebugDay(qualify: true),
-                          child: const Text('Simulate qualifying day'),
-                        ),
-                        OutlinedButton(
                           onPressed: model.advanceDebugDay,
                           child: const Text('Skip to next day'),
                         ),

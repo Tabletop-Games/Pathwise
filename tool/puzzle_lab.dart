@@ -29,11 +29,7 @@ void main(List<String> args) {
     case 'modes':
       final specs = <PuzzleSpec>[
         for (var day = 0; day < 14; day++)
-          for (final checkpoint in [1, 2, null])
-            dailySpec(
-              '2026-12-${(1 + day).toString().padLeft(2, '0')}',
-              checkpoint,
-            ),
+          dailySpec('2026-12-${(1 + day).toString().padLeft(2, '0')}'),
         for (var run = 0; run < 4; run++)
           for (var index = 0; index < 12; index++)
             attackSpec('lab$run/$index', index),
