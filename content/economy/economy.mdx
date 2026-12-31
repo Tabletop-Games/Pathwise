@@ -30,7 +30,7 @@ Chapter numbers in the UI start at 1. Let C be the displayed chapter minus one a
 | --- | --- |
 | New profile | 50 coins and 3 hints |
 | First campaign clear | `(5 + J + stars) × boost multiplier`, plus Research bonuses |
-| First Daily Challenge clear | 10 × boost, plus 5 × J, streak, Daily experience and Research |
+| First Daily Challenge clear | 7 × boost, plus 5 × J, streak, Daily experience and Research |
 | Time Attack | Fewer than two solves pay zero. Otherwise the first eight solves each pay 3 + J coins |
 | Coin video | 25 coins each, up to 150 per local day |
 | Completion video (campaign) | The difference up to the chosen 2×/3×/4× on the clear's earned coins, once per level |
@@ -43,7 +43,7 @@ Chapter numbers in the UI start at 1. Let C be the displayed chapter minus one a
 | Achievements | 14 automatic achievements pay 20–750 coins each. Each local achievement offers a separate one-time claim. Rewards start at 10 coins per achievement type and rise by 20, then 30, then 40 and so on for later milestones in the same family. Tip collection counts owned tips other than the starter tip, including discoveries and purchases. |
 | Coin and hint packs | Real-money purchases through Google Play ([monetization](/economy/monetization/)) |
 
-The boost multiplier applies to the 10-coin Daily base and the base and star part of a campaign clear. Streak tier coins are added separately. Research bonuses are added after and are not multiplied. Campaign replays pay only for newly improved stars, one coin per additional star times the active boost.
+The boost multiplier applies to the 7-coin Daily base and the base and star part of a campaign clear. Streak tier coins are added separately. Research bonuses are added after and are not multiplied. Campaign replays pay only for newly improved stars, one coin per additional star times the active boost.
 
 Rewarded video limits are intentionally few. The only per-day cap is 6 coin videos. Hint videos, boost videos and wheel video spins have no local daily cap, so Google's own ad availability and the reward-day anti-rollback check limit them. The 3× Power Surge boost video unlocks once per day after the fourth coin video. Every rewarded payout requires the SDK's earned callback, applies once per reward instance, and is persisted before the player sees it.
 
@@ -129,7 +129,7 @@ Optional rewarded videos remain available to ad-free players.
 
 Run `dart run tool/economy_simulation.dart` for 24 seeds per profile over 7,300 days. The default assumes more packs arrive before the player runs out. Offline play stops at the bundled levels. Add `--live` for a stress test capped at the manifest total or `--quick` for three seeds. Reports go to build/economy_reports or build/economy_live. In careers.csv a zero event day means it did not occur. The two preloaded stress profiles already own their specified inventory on entry.
 
-Session budgets reserve 30 seconds per planned video and four seconds between boards. Three boards make one Daily. Players claim eligible achievements, spin once per attended day and prefer inexpensive upgrades and cosmetics. Strategic players also buy freezes and use boosts. A missed hint purchase assumes the player solves unaided. The model approximates difficulty, precision, replay improvements, ad availability and daily qualification. It does not predict churn or guarantee that a player stays for twenty years. Track actual clear pace, hint shortages, time between upgrades and pack exhaustion before adjusting prices. The journey_economy.dart tool isolates first-chapter examples.
+Session budgets reserve 30 seconds per planned video and four seconds between boards. One board makes one Daily. Players claim eligible achievements, spin once per attended day and prefer inexpensive upgrades and cosmetics. Strategic players also buy freezes and use boosts. A missed hint purchase assumes the player solves unaided. The model approximates difficulty, precision, replay improvements, ad availability and daily qualification. It does not predict churn or guarantee that a player stays for twenty years. Track actual clear pace, hint shortages, time between upgrades and pack exhaustion before adjusting prices. The journey_economy.dart tool isolates first-chapter examples.
 
 ## Theme mastery
 
@@ -148,7 +148,7 @@ The simulation defaults to collectors, with --favorite for one theme and --skip-
 
 ## Build reference
 
-Android 1.0.1+16 · 500,000 levels in the production manifest · 10,000 levels per pack.
+Android 1.0.2+17 · 500,000 levels in the production manifest · 10,000 levels per pack.
 
 | Rule | Value |
 | --- | ---: |
