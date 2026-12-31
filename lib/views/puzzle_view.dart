@@ -808,7 +808,9 @@ class _CompletionState extends State<_Completion> {
         : () => Navigator.pop(context);
     final recent = model.recentAchievements;
     final dailyBest = result?.milliseconds;
-    final dailyRun = model.dailyRunMilliseconds;
+    final viewingSaved = model.dailyResultKind == DailyResultKind.viewingSaved;
+    final dailyRun = viewingSaved ? dailyBest : model.dailyRunMilliseconds;
+    final savedDailyCoins = viewingSaved ? model.persistedDailyCoins(id) : null;
     final levelTotal = levelCoins + milestoneCoins + bonusCoins;
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
     final summaryItems = <StatItem>[
@@ -837,7 +839,10 @@ class _CompletionState extends State<_Completion> {
             icon: PathGlyph.medal,
             highlight: model.dailyImprovedBest,
           ),
-        _coinsEarned(model.dailyRewardsSaved ? model.lastReward : 0),
+        if (!viewingSaved)
+          _coinsEarned(model.dailyRewardsSaved ? model.lastReward : 0)
+        else if (savedDailyCoins != null)
+          _coinsEarned(savedDailyCoins),
       ],
       if (!isLevel && hints > 0)
         StatItem(

@@ -2193,6 +2193,7 @@ class AppModel extends ChangeNotifier
 
   late final PlayStreak streak;
   int _freezeSerial = 0;
+  DateTime get utcNow => _today().toUtc();
   String get todayKey => dayKey(_today().toUtc());
   String get _localDay => dayKey(_today());
 
@@ -2203,9 +2204,29 @@ class AppModel extends ChangeNotifier
 
   int? dailyRunMilliseconds;
   int? dailyRunHints;
+  DailyResultKind? dailyResultKind;
   bool dailyImprovedBest = false;
   bool dailyRewardsSaved = false;
   int dailyStreakCoins = 0;
+
+  /// Coins earned from the original completion of Daily Challenge [id],
+  /// read from the persisted coin ledger, or null when no ledger record
+  /// exists for that day.
+  int? persistedDailyCoins(PuzzleId id) {
+    if (id.mode != PlayMode.daily) return null;
+    final day = id.value as String;
+    final clearId = 'clear/${id.key}';
+    final specialistId = 'daily-specialist/$day';
+    final streakId = 'daily-streak-reward/$day';
+    final hasRecord =
+        _wallet.contains(clearId) ||
+        _wallet.contains(specialistId) ||
+        _wallet.contains(streakId);
+    if (!hasRecord) return null;
+    return _wallet.amountOf(clearId) +
+        _wallet.amountOf(specialistId) +
+        _wallet.amountOf(streakId);
+  }
 
   String? get dailyRecoveryDate => streak.recoveryNext(todayKey);
 
@@ -2314,6 +2335,7 @@ class AppModel extends ChangeNotifier
     recentStreakDay = null;
     dailyRunMilliseconds = null;
     dailyRunHints = null;
+    dailyResultKind = null;
     dailyImprovedBest = false;
     dailyRewardsSaved = false;
     dailyStreakCoins = 0;
@@ -2382,6 +2404,9 @@ class AppModel extends ChangeNotifier
         } else if (recorded != null) {
           game.restore(board.solution, [], recorded.hints, null);
           _baseTime = Duration(milliseconds: recorded.milliseconds);
+          if (id.mode == PlayMode.daily) {
+            dailyResultKind = DailyResultKind.viewingSaved;
+          }
         }
       } on TypeError {
         _attempts.remove(id.key);
@@ -2593,6 +2618,9 @@ class AppModel extends ChangeNotifier
         }
         dailyRunMilliseconds = time;
         dailyRunHints = totalHints;
+        dailyResultKind = previous == null
+            ? DailyResultKind.firstCompletion
+            : DailyResultKind.replayCompletion;
         dailyImprovedBest = !legacy && previous != null && improved;
       }
       completedThisVisit = true;

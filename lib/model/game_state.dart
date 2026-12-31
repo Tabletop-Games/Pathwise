@@ -3,6 +3,18 @@ import '../logic/engine/spec.dart';
 
 enum PlayMode { levels, daily, attack }
 
+/// Distinguishes the three Daily Challenge result presentation states.
+enum DailyResultKind {
+  /// Opening an already-completed Daily Challenge to view its saved result.
+  viewingSaved,
+
+  /// Just completed a Daily Challenge for the first time.
+  firstCompletion,
+
+  /// Just completed a replay of an already-completed Daily Challenge.
+  replayCompletion,
+}
+
 String dayKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'

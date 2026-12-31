@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -248,6 +249,7 @@ class _MainMenuViewState extends State<MainMenuView>
         model.attackBest,
         model.storageError,
         model.result(model.daily),
+        model.hasAttempt(StreakViewModel(model).dailyTarget),
         model.activeId == null,
         model.achievementRevision,
       ),
@@ -368,27 +370,16 @@ class _MainMenuViewState extends State<MainMenuView>
       _ShortcutRow(
         key: const ValueKey('home-challenges'),
         children: [
-          _ModeCard(
+          _DailyChallengeCard(
+            key: const ValueKey('daily-challenge-card'),
             palette: palette,
-            art: recoveryDay == null
-                ? SemanticAsset.dailyChallenge
-                : SemanticAsset.streakRekindling,
-            title: recoveryDay == null
-                ? 'Daily Challenge'
-                : 'Restore your ${model.streak.count}-day streak',
-            detail: recoveryDay != null
-                ? 'Missed challenge'
-                : model.legacyDaily(daily)
-                ? 'Completed · Three puzzles'
-                : result != null
-                ? 'Solved in ${formatTime(Duration(milliseconds: result.milliseconds))}'
-                : 'One puzzle · Resets at 00:00 UTC',
-            action: result != null && recoveryDay == null
-                ? 'View result'
-                : model.hasAttempt(currentDaily)
-                ? 'Resume'
-                : 'Play daily',
-            onTap: () => openPuzzle(context, currentDaily),
+            recoveryDay: recoveryDay,
+            streakCount: model.streak.count,
+            completed: recoveryDay == null && result != null,
+            inProgress:
+                (recoveryDay != null || result == null) &&
+                model.hasAttempt(currentDaily),
+            onOpen: () => openPuzzle(context, currentDaily),
           ),
           _ModeCard(
             palette: palette,
@@ -884,33 +875,84 @@ class _ModeCard extends StatelessWidget {
     required this.detail,
     required this.action,
     required this.onTap,
+    this.numericDetail = false,
+    this.semanticLabel,
   });
+
   final BoardPalette palette;
   final SemanticAsset art;
-  final String title, detail, action;
+  final String title;
+  final String? detail;
+  final String action;
   final VoidCallback onTap;
+  final bool numericDetail;
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) => GameCard(
     onTap: onTap,
-    semanticLabel: '$title. $detail. $action',
+    semanticLabel:
+        semanticLabel ??
+        (detail == null ? '$title. $action' : '$title. $detail. $action'),
     padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-    child: Column(
-      children: [
-        SemanticAssetImage(art, size: 60),
-        const SizedBox(height: 10),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: GameText.heading(palette).copyWith(fontSize: 17),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          detail,
-          textAlign: TextAlign.center,
-          style: GameText.caption(palette),
-        ),
-        const SizedBox(height: 12),
-        Row(
+    child: _ModeCardBody(
+      palette: palette,
+      art: art,
+      title: title,
+      detail: detail,
+      action: action,
+      numericDetail: numericDetail,
+    ),
+  );
+}
+
+class _ModeCardBody extends StatelessWidget {
+  const _ModeCardBody({
+    required this.palette,
+    required this.art,
+    required this.title,
+    required this.detail,
+    required this.action,
+    this.numericDetail = false,
+  });
+
+  final BoardPalette palette;
+  final SemanticAsset art;
+  final String title;
+  final String? detail;
+  final String action;
+  final bool numericDetail;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SemanticAssetImage(art, size: 60),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: GameText.heading(palette).copyWith(fontSize: 17),
+          ),
+          if (detail != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              detail!,
+              textAlign: TextAlign.center,
+              style: numericDetail
+                  ? GameText.numeric(GameText.caption(palette))
+                  : GameText.caption(palette),
+            ),
+          ],
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
@@ -922,9 +964,342 @@ class _ModeCard extends StatelessWidget {
             PathIcon(PathGlyph.chevron, size: 18, color: palette.route),
           ],
         ),
-      ],
-    ),
+      ),
+    ],
   );
+}
+
+class _DailyChallengeCard extends StatefulWidget {
+  const _DailyChallengeCard({
+    required this.palette,
+    required this.recoveryDay,
+    required this.streakCount,
+    required this.completed,
+    required this.inProgress,
+    required this.onOpen,
+    super.key,
+  });
+
+  final BoardPalette palette;
+  final String? recoveryDay;
+  final int streakCount;
+  final bool completed;
+  final bool inProgress;
+  final VoidCallback onOpen;
+
+  bool get available => recoveryDay == null && !completed;
+
+  @override
+  State<_DailyChallengeCard> createState() => _DailyChallengeCardState();
+}
+
+class _DailyChallengeCardState extends State<_DailyChallengeCard>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  Timer? _timer;
+  late final AnimationController _sheen = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+  bool _sheenInitialized = false;
+  late String _lastDayKey;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lastDayKey = context.read<AppModel>().todayKey;
+    _syncTimer();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_sheenInitialized) {
+      _sheenInitialized = true;
+      if (widget.available) {
+        _triggerEntranceSheen();
+      } else {
+        _sheen.value = 1;
+      }
+    } else if (_reducedMotion && _sheen.isAnimating) {
+      _sheen.value = 1;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _DailyChallengeCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _lastDayKey = context.read<AppModel>().todayKey;
+    if (widget.available && !oldWidget.available) {
+      _triggerEntranceSheen();
+    } else if (!widget.available) {
+      _sheen.stop();
+    }
+    _syncTimer();
+  }
+
+  bool get _reducedMotion =>
+      MediaQuery.disableAnimationsOf(context) ||
+      MediaQuery.highContrastOf(context);
+
+  void _triggerEntranceSheen() {
+    if (_reducedMotion) {
+      _sheen.value = 1;
+    } else {
+      _sheen.forward(from: 0);
+    }
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    if (!widget.completed) return;
+    final model = context.read<AppModel>();
+    final delay = delayUntilNextDailyCountdownTick(model.utcNow);
+    _timer = Timer(delay, _onCountdownTick);
+  }
+
+  void _onCountdownTick() {
+    if (!mounted) return;
+    final model = context.read<AppModel>();
+    if (model.todayKey != _lastDayKey) {
+      _lastDayKey = model.todayKey;
+      model.refreshDate();
+      return;
+    }
+    setState(() {});
+    _syncTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    final model = context.read<AppModel>();
+    if (model.todayKey != _lastDayKey) {
+      _lastDayKey = model.todayKey;
+      model.refreshDate();
+    } else {
+      setState(() {});
+    }
+    _syncTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _sheen.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    if (widget.recoveryDay != null) {
+      return _ModeCard(
+        palette: p,
+        art: SemanticAsset.streakRekindling,
+        title: 'Restore your ${widget.streakCount}-day streak',
+        detail: 'Missed challenge',
+        action: widget.inProgress ? 'Resume' : 'Play daily',
+        onTap: widget.onOpen,
+      );
+    }
+    if (widget.completed) {
+      final countdown = formatDailyCountdown(
+        durationUntilNextUtcMidnight(context.read<AppModel>().utcNow),
+      );
+      return _ModeCard(
+        palette: p,
+        art: SemanticAsset.dailyChallenge,
+        title: 'Daily Challenge',
+        detail: countdown,
+        numericDetail: true,
+        action: 'View result',
+        semanticLabel:
+            'Daily Challenge. Completed. Next challenge $countdown. View result',
+        onTap: widget.onOpen,
+      );
+    }
+    final action = widget.inProgress ? 'Resume' : 'Play daily';
+    final semanticLabel = widget.inProgress
+        ? 'Daily Challenge. In progress. Resume'
+        : 'Daily Challenge. Available today. Play daily';
+    final highContrast =
+        MediaQuery.highContrastOf(context) ||
+        p == BoardPalette.palettes[PathwiseTheme.signal];
+    final edgeColor = highContrast
+        ? p.accent
+        : Color.lerp(p.accent, p.route, p.dark ? 0.12 : 0.18)!;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      child: _ModeCardBody(
+        palette: p,
+        art: SemanticAsset.dailyChallenge,
+        title: 'Daily Challenge',
+        detail: null,
+        action: action,
+      ),
+    );
+    final card = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(GameTokens.cardRadius),
+        boxShadow: highContrast
+            ? null
+            : [
+                BoxShadow(
+                  color: p.accent.withValues(alpha: p.dark ? 0.24 : 0.28),
+                  blurRadius: 12,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+      ),
+      child: Material(
+        elevation: highContrast ? 0 : 2,
+        shadowColor: p.ink.withValues(alpha: p.dark ? .12 : .22),
+        surfaceTintColor: Colors.transparent,
+        color: p.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(GameTokens.cardRadius),
+          side: BorderSide(color: edgeColor, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: highContrast ? p.card : null,
+            gradient: highContrast
+                ? null
+                : RadialGradient(
+                    center: const Alignment(0, -0.45),
+                    radius: 1.05,
+                    colors: [
+                      Color.lerp(p.cardTop, p.accent, p.dark ? 0.20 : 0.26)!,
+                      Color.lerp(p.card, p.accent, p.dark ? 0.06 : 0.08)!,
+                      p.cardBottom,
+                    ],
+                    stops: const [0.0, 0.58, 1.0],
+                  ),
+          ),
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              if (!highContrast)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _sheen,
+                      builder: (context, _) => CustomPaint(
+                        painter: _DailyRadiancePainter(
+                          palette: p,
+                          progress: _sheen.value,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              InkWell(onTap: widget.onOpen, child: content),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      label: semanticLabel,
+      child: ExcludeSemantics(child: card),
+    );
+  }
+}
+
+class _DailyRadiancePainter extends CustomPainter {
+  const _DailyRadiancePainter({required this.palette, required this.progress});
+
+  final BoardPalette palette;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fade = progress.clamp(0.0, 1.0);
+    if (fade <= 0) return;
+
+    const centerY = 46.0;
+    final center = Offset(size.width / 2, centerY);
+    const radius = 66.0;
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    final rayPaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          palette.accent.withValues(alpha: (palette.dark ? 0.18 : 0.24) * fade),
+          palette.accent.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: radius));
+    const rayCount = 14;
+    final beam = Path()
+      ..lineTo(-5.5, -radius)
+      ..lineTo(5.5, -radius)
+      ..close();
+    const step = (2 * math.pi) / rayCount;
+    for (var i = 0; i < rayCount; i++) {
+      canvas.drawPath(beam, rayPaint);
+      canvas.rotate(step);
+    }
+    canvas.restore();
+
+    final sparkleColor =
+        (palette.dark
+                ? Color.lerp(palette.accent, Colors.white, 0.35)!
+                : Color.lerp(palette.accent, palette.route, 0.22)!)
+            .withValues(alpha: 0.78 * fade);
+    final sparklePaint = Paint()..color = sparkleColor;
+    for (final (x, y, r) in const [
+      (-.30, 34.0, 4.5),
+      (.29, 52.0, 4.0),
+      (.23, 22.0, 2.8),
+      (-.24, 64.0, 2.8),
+    ]) {
+      canvas.save();
+      canvas.translate(size.width * (0.5 + x), y);
+      final spark = Path()
+        ..moveTo(0, -r * 1.4)
+        ..quadraticBezierTo(0, 0, r, 0)
+        ..quadraticBezierTo(0, 0, 0, r * 1.4)
+        ..quadraticBezierTo(0, 0, -r, 0)
+        ..quadraticBezierTo(0, 0, 0, -r * 1.4);
+      canvas.drawPath(spark, sparklePaint);
+      canvas.restore();
+    }
+
+    if (progress > 0 && progress < 1) {
+      final envelope = math.sin(progress * math.pi);
+      final sweepX = size.width * (-0.4 + 1.8 * progress);
+      final bandRect = Offset.zero & size;
+      final sweepPaint = Paint()
+        ..shader =
+            LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.transparent,
+                palette.accent.withValues(alpha: 0.14 * envelope),
+                Colors.transparent,
+              ],
+              stops: const [0.35, 0.5, 0.65],
+            ).createShader(
+              Rect.fromCenter(
+                center: Offset(sweepX, size.height / 2),
+                width: size.width * 1.2,
+                height: size.height * 1.2,
+              ),
+            );
+      canvas.drawRect(bandRect, sweepPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DailyRadiancePainter oldDelegate) =>
+      oldDelegate.palette != palette || oldDelegate.progress != progress;
 }
 
 class _WheelCard extends StatefulWidget {
