@@ -264,6 +264,12 @@ bool isFreshSave(Map<String, dynamic> payload) {
   final results = payload['results'];
   final attempts = payload['attempts'];
   final ledger = payload['ledger'];
+  if (payload['pendingCrate'] != null ||
+      (payload['hintEvents'] is List &&
+          (payload['hintEvents'] as List).whereType<String>().any(
+            (id) => id.startsWith('crate/'),
+          )))
+    return false;
   final onlyWelcome =
       ledger is! List ||
       ledger.every((row) => row is Map && row['id'] == 'starter');

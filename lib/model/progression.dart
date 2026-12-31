@@ -134,17 +134,18 @@ enum Boost {
   final int minutes, price, multiplier;
 }
 
-typedef Crate = ({String id, int coins});
+typedef Crate = ({String id, RewardChoice reward});
 
 const crateTopPrize = 125;
 
-int crateCoins(int roll) =>
+RewardChoice crateReward(int roll) =>
     switch (RangeError.checkValueInInterval(roll, 0, 99)) {
-      < 35 => 30,
-      < 65 => 45,
-      < 85 => 65,
-      < 95 => 90,
-      _ => crateTopPrize,
+      < 35 => coinChoice(30),
+      < 60 => coinChoice(45),
+      < 65 => hintChoice,
+      < 85 => coinChoice(65),
+      < 95 => coinChoice(90),
+      _ => coinChoice(crateTopPrize),
     };
 
 final class Progression {
@@ -222,6 +223,10 @@ final class Progression {
     active[boost.name] = now + boostDurationMs(boost);
   }
 
+  void resetCrateWait() {
+    crateWait = (150 - effect(Research.hunter) - effect(Research.scout)) * 1000;
+  }
+
   Crate? considerCrate(BootTime now, int Function() roll) {
     if (crateWait > 0) return null;
     crateDrops.removeWhere((stamp) {
@@ -232,8 +237,8 @@ final class Progression {
       return elapsed >= const Duration(hours: 24).inMilliseconds;
     });
     if (crateDrops.length >= economy.cratesPerWindow) return null;
-    final crate = (id: 'crate/${serial++}', coins: crateCoins(roll()));
-    crateWait = (150 - effect(Research.hunter) - effect(Research.scout)) * 1000;
+    final crate = (id: 'crate/${serial++}', reward: crateReward(roll()));
+    resetCrateWait();
     crateDrops.add(now);
     return crate;
   }

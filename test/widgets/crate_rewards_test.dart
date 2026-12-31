@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pathwise/logic/ad_service.dart';
 import 'package:pathwise/logic/billing_service.dart';
 import 'package:pathwise/model/app_model.dart';
+import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/game_state.dart';
 import 'package:pathwise/model/progression.dart';
+import 'package:pathwise/views/components/reward_actions.dart';
 import 'package:pathwise/views/falling_crate.dart';
 import 'package:pathwise/views/puzzle_view.dart';
 import 'package:provider/provider.dart';
@@ -34,13 +38,76 @@ class CrateAds extends AdService {
   }
 }
 
+class _StalledAds extends AdService {
+  final pending = Completer<bool>();
+  int loads = 0;
+  @override
+  Future<bool> prepareRewardVideo(
+    RewardPlacement placement, {
+    required bool Function() canPresent,
+  }) {
+    loads++;
+    return pending.future;
+  }
+}
+
 void main() {
+  testWidgets(
+    'a stalled load releases both choices and a rapid double tap pays once',
+    (tester) async {
+      final model = AppModel(storage: MemoryStorage(), snapshot: {});
+      final ads = _StalledAds();
+      var claims = 0;
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: model),
+            ChangeNotifierProvider<AdService>.value(value: ads),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: RewardActions(
+                placement: RewardPlacement.coins,
+                choice: hintChoice,
+                onFree: () async {
+                  claims++;
+                  return true;
+                },
+                onEarned: (_) async => fail('no earned callback expected'),
+                onClaimed: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final video = find.text('Watch ad for 3 hints');
+      await tester.tap(video);
+      await tester.tap(video);
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pump();
+      expect(ads.loads, 1);
+      expect(find.text('Video not completed. Try again.'), findsOneWidget);
+      final free = find.text('Claim 1 hint free');
+      await tester.tap(free);
+      await tester.tap(free);
+      ads.pending.complete(true);
+      await tester.pump();
+      expect(claims, 1);
+      await tester.pumpWidget(const SizedBox());
+      model.dispose();
+      ads.dispose();
+    },
+  );
+
   testWidgets(
     'banner resizing preserves the crate position throughout flight',
     (tester) async {
       final model = AppModel(storage: MemoryStorage(), snapshot: {});
       final height = ValueNotifier(600.0);
-      const crate = (id: 'fixture/crate', coins: 20);
+      const crate = (
+        id: 'fixture/crate',
+        reward: (hints: false, free: 10, enhanced: 20),
+      );
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
           value: model,
@@ -74,23 +141,27 @@ void main() {
 
   test('crate odds, cooldown and rolling cap', () {
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 30).length,
+      List.generate(100, crateReward).where((r) => r == hintChoice),
+      hasLength(5),
+    );
+    expect(
+      List.generate(100, crateReward).where((r) => r.enhanced == 30).length,
       35,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 45).length,
-      30,
+      List.generate(100, crateReward).where((r) => r.enhanced == 45).length,
+      25,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 65).length,
+      List.generate(100, crateReward).where((r) => r.enhanced == 65).length,
       20,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 90).length,
+      List.generate(100, crateReward).where((r) => r.enhanced == 90).length,
       10,
     );
     expect(
-      List.generate(100, crateCoins).where((coins) => coins == 125).length,
+      List.generate(100, crateReward).where((r) => r.enhanced == 125).length,
       5,
     );
     final progress = Progression({});
@@ -98,7 +169,7 @@ void main() {
     progress.accrueCrateTime(45000);
     for (var i = 0; i < 8; i++) {
       final now = (boot: 1, milliseconds: 45000 + i * 150000);
-      expect(progress.considerCrate(now, () => 0)?.coins, 30);
+      expect(progress.considerCrate(now, () => 0)?.reward.enhanced, 30);
       expect(progress.considerCrate(now, () => 0), isNull);
       progress.accrueCrateTime(150000);
     }
@@ -192,7 +263,9 @@ void main() {
         expect(model.coinBalance, 50);
         await drop(150);
         final crate = model.fallingCrate!;
-        final amount = crate.coins;
+        final amount = crate.reward.enhanced;
+        final label =
+            'Watch ad for $amount ${crate.reward.hints ? 'hints' : 'coins'}';
         await tester.pump(const Duration(seconds: 2));
         final positionBeforeCompletion = tester.getCenter(catchCrate);
         complete(model);
@@ -210,23 +283,23 @@ void main() {
 
         await tester.tap(catchCrate);
         await finishDialogAnimation();
-        expect(find.text('+$amount'), findsOneWidget);
+        expect(find.text(label), findsOneWidget);
         expect(catchCrate, findsNothing);
         for (final feedback in [
-          'No video is available right now. Try again shortly.',
-          'The video ended before the reward was ready. No coins were added. Try again.',
+          'Video not completed. Try again.',
+          'Video not completed. Try again.',
         ]) {
-          await tester.tap(find.text('Watch ad to open'));
+          await tester.tap(find.text(label));
           await finishDialogAnimation();
           expect(find.text(feedback), findsOneWidget);
           expect(model.coinBalance, beforeClaim);
         }
-        await tester.tap(find.text('Watch ad to open'));
+        await tester.tap(find.text(label));
         await finishDialogAnimation();
-        expect(find.text('Watch ad to open'), findsNothing);
+        expect(find.text(label), findsNothing);
         expect(
           model.transactions
-              .singleWhere((entry) => entry.id == 'crate-ad/verified-crate')
+              .singleWhere((entry) => entry.id == crate.id)
               .amount,
           amount,
         );

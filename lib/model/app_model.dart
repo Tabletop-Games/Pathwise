@@ -15,6 +15,7 @@ import '../logic/haptic_service.dart';
 import '../logic/level_one.dart';
 import '../logic/mechanic_tutorials.dart';
 import '../logic/puzzle.dart';
+import '../logic/puzzle_random.dart';
 import '../logic/puzzle_service.dart';
 import '../logic/sound_service.dart';
 import '../logic/star_rating.dart';
@@ -219,6 +220,37 @@ class AppModel extends ChangeNotifier
     );
     if (snapshot['schemaVersion'] == pagedSchema) {
       _wallet.archive.load(pagesOf(snapshot), _map(snapshot['activePages']));
+    }
+    // Offers and their claim markers travel in the same economy snapshot.
+    final crateData = _map(snapshot['pendingCrate']);
+    if (crateData case {
+      'id': final String id,
+      'hints': final bool hints,
+      'free': final int free,
+      'enhanced': final int enhanced,
+    }) {
+      if (id.startsWith('crate/') &&
+          !_alreadyPaid(id) &&
+          free > 0 &&
+          enhanced > free) {
+        _pendingCrate = (
+          id: id,
+          reward: (hints: hints, free: free, enhanced: enhanced),
+        );
+      }
+    }
+    for (final entry in _map(journey['pending']).entries) {
+      final cycle = int.tryParse(entry.key);
+      final item = entry.value;
+      if (cycle != null &&
+          cycle > 0 &&
+          cycle <= _journeyClears ~/ discoveryInterval &&
+          !_claimedMysteries.contains(cycle) &&
+          !_alreadyPaid('journey/mystery/$cycle') &&
+          item is String &&
+          _isValidMysteryItem(item)) {
+        _pendingDiscoveries[cycle] = item;
+      }
     }
     for (final event in _map(snapshot['coinAdDays']).entries) {
       if (event.value is String) _coinAdDays[event.key] = event.value as String;
@@ -459,7 +491,9 @@ class AppModel extends ChangeNotifier
   Timer? _crateTimer;
   BootTime? _crateAnchor;
   int _unsavedCrateTime = 0;
+  Crate? _pendingCrate;
   Crate? _fallingCrate;
+  bool _retryCrate = false;
   bool _crateRevealed = false;
   Crate? get fallingCrate => _fallingCrate;
   int get hintsRemaining => _hintBalance;
@@ -639,7 +673,11 @@ class AppModel extends ChangeNotifier
         _fallingCrate != null) {
       return;
     }
-    _fallingCrate = (id: 'crate/debug/${progression.serial++}', coins: 25);
+    _fallingCrate = _pendingCrate ??= (
+      id: 'crate/debug/${progression.serial++}',
+      reward: coinChoice(45),
+    );
+    unawaited(flush());
     notifyListeners();
   }
 
@@ -651,11 +689,14 @@ class AppModel extends ChangeNotifier
         storageError)
       return false;
     _crateRevealed = true;
+    _processCrates();
     return true;
   }
 
   void dismissCrate(Crate crate) {
     if (_fallingCrate != crate) return;
+    // Retry this same prize after its cooldown or on the next board.
+    _retryCrate = true;
     _fallingCrate = null;
     _crateRevealed = false;
     if (!_disposed) {
@@ -664,44 +705,76 @@ class AppModel extends ChangeNotifier
     }
   }
 
-  Future<bool> claimVerifiedCrate(Crate crate, String receipt) async {
-    if (_campaignWrite case final pending?) await pending;
-    if (!onlineReady) return false;
-    final walletSnap = _wallet.snapshot();
+  bool _alreadyPaid(String id) =>
+      _wallet.contains(id) || _hintEvents.contains(id);
+
+  bool _validReceipt(String id) =>
+      id.trim().isNotEmpty &&
+      !_hintEvents.contains(id) &&
+      !_wallet.contains('crate-ad/$id');
+
+  Future<bool> claimFreeCrate(Crate crate) => _claimCrate(crate, null);
+
+  Future<bool> Function(String)? crateRewardCallback(Crate crate) {
+    if (!_crateRevealed || _pendingCrate != crate || storageError) return null;
+    return (receipt) => _claimCrate(crate, receipt);
+  }
+
+  Future<bool> _claimCrate(Crate crate, String? receipt) async {
+    while (_transactionWrite != null) {
+      await _transactionWrite;
+    }
     if (_disposed ||
-        !_crateRevealed ||
-        _fallingCrate != crate ||
         storageError ||
-        receipt.isEmpty ||
-        !_wallet.add(
-          'crate-ad/$receipt',
-          'Supply crate',
-          crate.coins,
-          _today(),
-        )) {
+        _pendingCrate != crate ||
+        (receipt == null && !_crateRevealed) ||
+        _alreadyPaid(crate.id) ||
+        (receipt != null && !_validReceipt(receipt)))
+      return false;
+
+    final wallet = _wallet.snapshot();
+    final hints = _hintBalance;
+    final previousCounts = Map.of(activity.counts);
+    final previousBalances = Map.of(activity.balances);
+    final legendary = progression.legendary;
+    final revision = achievementRevision;
+    final amount = receipt == null ? crate.reward.free : crate.reward.enhanced;
+    if (crate.reward.hints) {
+      _hintEvents.add(crate.id);
+      _hintBalance += amount;
+    } else if (!_wallet.add(crate.id, 'Supply crate', amount, _today())) {
       return false;
     }
-    final prevLegendary = progression.legendary;
-    final prevAchRev = achievementRevision;
-    _fallingCrate = null;
-    _crateRevealed = false;
+    if (receipt != null) _hintEvents.add(receipt);
+    _pendingCrate = null;
     activity.event(EconomyEvent.crateCollected, coinBalance);
-    if (crate.coins == crateTopPrize) {
+    if (!crate.reward.hints && crate.reward.enhanced == crateTopPrize) {
       progression.legendary++;
       achievementRevision++;
     }
     _awardAchievements();
-    _processCrates();
-    final saved = await flush();
-    if (!saved) {
-      _wallet.restore(walletSnap);
-      progression.legendary = prevLegendary;
-      achievementRevision = prevAchRev;
-      _fallingCrate = crate;
-      _crateRevealed = true;
-      return false;
+    final saved = await _persistTransaction(() {
+      _wallet.restore(wallet);
+      _hintBalance = hints;
+      _hintEvents.remove(crate.id);
+      if (receipt != null) _hintEvents.remove(receipt);
+      progression.legendary = legendary;
+      achievementRevision = revision;
+      activity.counts
+        ..clear()
+        ..addAll(previousCounts);
+      activity.balances
+        ..clear()
+        ..addAll(previousBalances);
+      _pendingCrate = crate;
+    });
+    if (!saved) return false;
+    if (_fallingCrate == crate) {
+      _fallingCrate = null;
+      _crateRevealed = false;
     }
     if (!_disposed) {
+      _processCrates();
       feedback(HapticEvent.treasure, SoundEvent.treasure);
       notifyListeners();
     }
@@ -719,7 +792,6 @@ class AppModel extends ChangeNotifier
     final previous = _crateAnchor;
     final eligible =
         now != null &&
-        onlineReady &&
         _foreground &&
         _inPlay &&
         _started &&
@@ -745,14 +817,29 @@ class AppModel extends ChangeNotifier
       _unsavedCrateTime += before - progression.crateWait;
     }
     if (ending) {
+      _retryCrate = false;
       _fallingCrate = null;
       _crateRevealed = false;
     }
-    final crate = eligible && _fallingCrate == null && !isDrawing
-        ? progression.considerCrate(now, () => Random.secure().nextInt(100))
+    final ready =
+        eligible &&
+        _fallingCrate == null &&
+        !isDrawing &&
+        (!_retryCrate || progression.crateWait == 0) &&
+        _transactionWrite == null;
+    final crate = ready
+        ? _pendingCrate ??
+              progression.considerCrate(
+                now,
+                () =>
+                    PuzzleRandom(puzzleSeed('crate/${progression.serial}'))
+                        .nextInt(100),
+              )
         : null;
     if (crate != null) {
-      _fallingCrate = crate;
+      if (_retryCrate) progression.resetCrateWait();
+      _retryCrate = false;
+      _pendingCrate = _fallingCrate = crate;
       haptic.selection();
       unawaited(flush());
       notifyListeners();
@@ -1121,6 +1208,7 @@ class AppModel extends ChangeNotifier
 
   int _journeyClears = 0;
   final _claimedMysteries = JourneyIds();
+  final _pendingDiscoveries = <int, String>{};
   String? _upcomingDiscoveryItem;
   Discovery? latestDiscovery;
   bool latestDiscoveryClaimed = false;
@@ -1142,7 +1230,9 @@ class AppModel extends ChangeNotifier
   int get _currentMysteryCycle => (_journeyClears ~/ discoveryInterval) + 1;
 
   bool _isValidMysteryItem(String item) {
-    if (item == Discovery.fallback || item.startsWith('coins/')) return true;
+    if (item == Discovery.fallback || item == 'hints/3') return true;
+    if (item.startsWith('coins/'))
+      return (int.tryParse(item.substring(6)) ?? 0) > 10;
     if (item.startsWith('boost/')) {
       return Boost.values.any((b) => 'boost/${b.name}' == item);
     }
@@ -1224,6 +1314,7 @@ class AppModel extends ChangeNotifier
         _isValidMysteryItem(selectedItem) && !_ownsDiscoveryItem(selectedItem)
         ? selectedItem
         : _nextEligibleDiscoveryItem(cycle: cycle);
+    _pendingDiscoveries[cycle] = item;
     latestDiscovery = Discovery(cycle, item);
     latestDiscoveryClaimed = false;
     _upcomingDiscoveryItem = _nextEligibleDiscoveryItem(
@@ -1269,27 +1360,45 @@ class AppModel extends ChangeNotifier
     };
   }
 
-  /// Captures the current completed mystery reward before launching a rewarded
-  /// ad so a legitimate SDK reward callback is never lost on interruption.
-  Future<bool> Function(String)? mysteryRewardCallback() {
-    final offer = latestDiscovery;
-    if (offer == null || latestDiscoveryClaimed || storageError) return null;
-    return (event) => claimMysteryReward(offer, eventId: event);
+  Future<bool> Function(String)? mysteryRewardCallback(Discovery offer) {
+    if (_pendingDiscoveries[offer.number] != offer.item || storageError)
+      return null;
+    final resolved = displayedDiscovery(offer);
+    return (receipt) => _claimMystery(offer, resolved, receipt);
   }
 
-  Future<bool> claimMysteryReward(Discovery offer, {String? eventId}) async {
-    if (_disposed || storageError) return false;
-    if (_claimedMysteries.contains(offer.number)) return false;
-    final resolved = displayedDiscovery(offer);
+  Future<bool> claimFreeMystery(Discovery offer) =>
+      _claimMystery(offer, displayedDiscovery(offer), null);
+
+  Future<bool> _claimMystery(
+    Discovery offer,
+    Discovery resolved,
+    String? eventId,
+  ) async {
+    while (_transactionWrite != null) {
+      await _transactionWrite;
+    }
+    final txId = 'journey/mystery/${offer.number}';
+    if (_disposed ||
+        storageError ||
+        _claimedMysteries.contains(offer.number) ||
+        _pendingDiscoveries[offer.number] != offer.item ||
+        _alreadyPaid(txId) ||
+        (eventId == null && resolved.choice == null) ||
+        (eventId != null && !_validReceipt(eventId)) ||
+        _ownsDiscoveryItem(resolved.item))
+      return false;
+    final previousHints = _hintBalance;
     final walletSnap = _wallet.snapshot();
     final prevBoostCount = resolved.boost != null
         ? progression.inventory[resolved.boost!.name]
         : null;
-    final prevLatest = latestDiscovery;
-    final prevClaimed = latestDiscoveryClaimed;
-    if (resolved.isCoins) {
-      final txId = 'journey/mystery/${resolved.number}';
-      if (!_wallet.add(txId, 'Mystery reward', resolved.coinAmount, _today())) {
+    if (resolved.choice case final choice?) {
+      final amount = eventId == null ? choice.free : choice.enhanced;
+      if (choice.hints) {
+        _hintBalance += amount;
+        _hintEvents.add(txId);
+      } else if (!_wallet.add(txId, 'Mystery reward', amount, _today())) {
         return false;
       }
     } else if (resolved.boost case final boost?) {
@@ -1306,14 +1415,14 @@ class AppModel extends ChangeNotifier
     } else {
       return false;
     }
+    _pendingDiscoveries.remove(offer.number);
     _claimedMysteries.add(offer.number);
     final addedEvent = eventId != null && _hintEvents.add(eventId);
-    if (latestDiscovery?.number == offer.number) {
-      latestDiscovery = resolved;
-      latestDiscoveryClaimed = true;
-    }
-    if (!await flush()) {
+    final saved = await _persistTransaction(() {
       _wallet.restore(walletSnap);
+      _hintBalance = previousHints;
+      _hintEvents.remove(txId);
+      _pendingDiscoveries[offer.number] = offer.item;
       if (resolved.boost case final boost?) {
         if (prevBoostCount == null) {
           progression.inventory.remove(boost.name);
@@ -1327,9 +1436,16 @@ class AppModel extends ChangeNotifier
       }
       _claimedMysteries.remove(offer.number);
       if (addedEvent) _hintEvents.remove(eventId);
-      latestDiscovery = prevLatest;
-      latestDiscoveryClaimed = prevClaimed;
-      return false;
+    });
+    if (!saved) return false;
+    if (latestDiscovery?.number == offer.number) {
+      latestDiscovery = eventId == null
+          ? Discovery(
+              offer.number,
+              resolved.isHints ? 'hints/1' : 'coins/${resolved.choice!.free}',
+            )
+          : resolved;
+      latestDiscoveryClaimed = true;
     }
     if (!_disposed) notifyListeners();
     return true;
@@ -1398,15 +1514,15 @@ class AppModel extends ChangeNotifier
   bool get completionSaving => _completionSaving;
 
   Future<bool>? _completionWrite;
-  Future<bool>? _campaignWrite;
+  Future<bool>? _transactionWrite;
 
-  Future<bool> _persistCampaign(void Function() rollback) {
+  Future<bool> _persistTransaction(void Function() rollback) {
     final write = _writeSnapshot().then((saved) {
       if (!saved) rollback();
-      _campaignWrite = null;
+      _transactionWrite = null;
       return saved;
     });
-    _campaignWrite = write;
+    _transactionWrite = write;
     return write;
   }
 
@@ -1425,7 +1541,7 @@ class AppModel extends ChangeNotifier
     final request = _request;
     _completionSaved = false;
     _completionSaving = true;
-    final pending = rollback == null ? flush() : _persistCampaign(rollback);
+    final pending = rollback == null ? flush() : _persistTransaction(rollback);
     notifyListeners();
     final saved = await pending;
     if (_disposed || request != _request) return saved;
@@ -1485,6 +1601,10 @@ class AppModel extends ChangeNotifier
       _oneStarClears = beforeOneStarClears;
       _twoStarClears = beforeTwoStarClears;
       _threeStarClears = beforeThreeStarClears;
+      if (_journeyClears > beforeJourneyClears &&
+          _journeyClears % discoveryInterval == 0) {
+        _pendingDiscoveries.remove(_journeyClears ~/ discoveryInterval);
+      }
       _journeyClears = beforeJourneyClears;
       _achievements.precision = beforePrecision;
       _upcomingDiscoveryItem = beforeUpcomingDiscoveryItem;
@@ -1984,7 +2104,7 @@ class AppModel extends ChangeNotifier
     bool pathTips = false,
     bool cosmetics = false,
   }) async {
-    if (_campaignWrite case final pending?) await pending;
+    if (_transactionWrite case final pending?) await pending;
     if (_disposed ||
         storageError ||
         (coins <= 0 &&
@@ -2158,7 +2278,7 @@ class AppModel extends ChangeNotifier
   Future<void> open(PuzzleId id, {bool replay = false}) async {
     // Finish the previous transaction before a new attempt can be edited
     // and closed. Otherwise its deferred flush may observe a detached board.
-    if (_campaignWrite case final pending?) {
+    if (_transactionWrite case final pending?) {
       final request = _request;
       await pending;
       if (_disposed || request != _request) return;
@@ -2181,7 +2301,15 @@ class AppModel extends ChangeNotifier
     attemptStars = 0;
     previousAttemptBestStars = 0;
     earnedStarCoins = 0;
-    latestDiscovery = null;
+    // Revisit unclaimed consumables before optional ad-only unlocks.
+    final pending =
+        _pendingDiscoveries.entries
+            .where((entry) => Discovery(entry.key, entry.value).choice != null)
+            .firstOrNull ??
+        _pendingDiscoveries.entries.firstOrNull;
+    latestDiscovery = id.mode == PlayMode.levels && pending != null
+        ? Discovery(pending.key, pending.value)
+        : null;
     latestDiscoveryClaimed = false;
     discoveryStartPercent = null;
     chapterCompletedThisVisit = false;
@@ -2679,7 +2807,7 @@ class AppModel extends ChangeNotifier
 
   Future<bool> completeLevelOneFromDemo() async {
     final id = const PuzzleId.level(1);
-    if (_campaignWrite case final pending?) {
+    if (_transactionWrite case final pending?) {
       if (!await pending) return false;
     }
     if (result(id) != null) return true;
@@ -2714,7 +2842,7 @@ class AppModel extends ChangeNotifier
     lastReward = coinBalance - coinsBefore;
     _celebrateAchievements(previousAchievements);
     _attempts.remove(id.key);
-    final saved = await _persistCampaign(rollback);
+    final saved = await _persistTransaction(rollback);
     if (!_disposed) {
       notifyListeners();
     }
@@ -2844,8 +2972,8 @@ class AppModel extends ChangeNotifier
 
   Future<bool> flush() {
     // Lifecycle or cloud checkpoints must take their snapshot after any
-    // failed campaign transaction has rolled back.
-    if (_campaignWrite case final pending?) {
+    // failed completion or reward transaction has rolled back.
+    if (_transactionWrite case final pending?) {
       return pending.then((_) => flush());
     }
     return _writeSnapshot();
@@ -2929,6 +3057,11 @@ class AppModel extends ChangeNotifier
         _claimedMysteries.isNotEmpty)
       'journey': {
         'clears': _journeyClears,
+        if (_pendingDiscoveries.isNotEmpty)
+          'pending': {
+            for (final entry in _pendingDiscoveries.entries)
+              '${entry.key}': entry.value,
+          },
         if (_upcomingDiscoveryItem case final upcoming?) 'upcoming': upcoming,
         if (_chapterChests.isNotEmpty)
           if (_usePages)
@@ -2944,6 +3077,13 @@ class AppModel extends ChangeNotifier
     'levelOneDemoSeen': _levelOneDemoSeen,
     'mechanicTutorials': _tutorialStatus,
     'nativeAchievements': _achievements.toJson(),
+    if (_pendingCrate case final crate?)
+      'pendingCrate': {
+        'id': crate.id,
+        'free': crate.reward.free,
+        'enhanced': crate.reward.enhanced,
+        'hints': crate.reward.hints,
+      },
     'progression': progression.toJson(),
     'economyActivity': activity.toJson(),
     'progressionBoot': _bootTime()?.boot,

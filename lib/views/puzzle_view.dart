@@ -887,10 +887,9 @@ class _CompletionState extends State<_Completion> {
       if (milestoneCoins > 0) 'Includes $milestoneCoins milestone coins',
       if (bonusCoins > 0) 'Includes $bonusCoins wheel bonus coins',
     ];
-    final showMystery =
-        model.firstCampaignClear && isLevel && model.latestDiscovery != null;
+    final showMystery = isLevel && model.latestDiscovery != null;
     final showProgress =
-        model.firstCampaignClear && isLevel && model.latestDiscovery == null;
+        model.firstCampaignClear && isLevel && model.discoveryPercent != 0;
     final hasDetails =
         isLevel &&
         (showProgress || earnedBreakdown.isNotEmpty || recent.isNotEmpty);

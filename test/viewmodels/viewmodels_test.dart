@@ -4,7 +4,6 @@ import 'package:pathwise/logic/game_state_storage.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/economy.dart';
 import 'package:pathwise/model/game_state.dart';
-import 'package:pathwise/viewmodels/crate_viewmodel.dart';
 import 'package:pathwise/viewmodels/home_viewmodel.dart';
 import 'package:pathwise/viewmodels/streak_viewmodel.dart';
 
@@ -55,12 +54,11 @@ void main() {
     ads.dispose();
   });
 
-  test('CrateViewModel refuses to reveal a crate that was never offered', () {
+  test('AppModel refuses to reveal a crate that was never offered', () {
     final model = AppModel(storage: _MemStorage(), snapshot: {});
     final ads = AdService();
-    final crate = CrateViewModel(model: model, ads: ads);
 
-    expect(crate.reveal((id: 'x', coins: 25)), isFalse);
+    expect(model.revealCrate((id: 'x', reward: coinChoice(25))), isFalse);
 
     model.dispose();
     ads.dispose();
