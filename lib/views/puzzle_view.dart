@@ -29,7 +29,6 @@ import 'components/ad_banner.dart';
 import 'components/economy_navigation.dart';
 import 'components/puzzle_board.dart';
 import 'falling_crate.dart';
-import 'game_navigation.dart';
 import 'journey_rewards.dart';
 import 'mechanic_tutorial_view.dart';
 import 'play_games_view.dart';
@@ -127,7 +126,6 @@ class PuzzleView extends StatelessWidget {
     final attackFinished = timed && model.attack?.finished == true;
     if (attackFinished && puzzle == null) {
       return Scaffold(
-        bottomNavigationBar: const GameNavigation(),
         appBar: AppBar(
           leading: pageBackButton(context),
           title: const Text('Time Attack'),
@@ -137,15 +135,10 @@ class PuzzleView extends StatelessWidget {
     }
     final results = !timed && model.complete && model.fallingCrate == null;
     final levelResults = results && id.mode == PlayMode.levels;
-    final showNavigation = attackFinished || (results && !levelResults);
     return Scaffold(
       // Let the landscape continue under a loading or empty banner.
-      extendBody: !showNavigation,
-      bottomNavigationBar: showNavigation
-          ? const GameNavigation()
-          : timed || levelResults
-          ? null
-          : const AdBanner(),
+      extendBody: true,
+      bottomNavigationBar: timed || results ? null : const AdBanner(),
       appBar: levelResults
           ? AppBar(
               automaticallyImplyLeading: false,
@@ -809,7 +802,6 @@ class _CompletionState extends State<_Completion> {
     final isDaily = id.mode == PlayMode.daily;
     final isCampaignMilestone =
         isLevel && SharePromptPolicy.levelMilestone(id.level);
-    final title = isLevel ? 'Level complete!' : 'Daily Challenge complete!';
     final returnLabel = isLevel ? 'Return to Journey' : 'Back';
     final returnAction = isLevel && onReturnToLevels != null
         ? onReturnToLevels
@@ -828,9 +820,11 @@ class _CompletionState extends State<_Completion> {
         ),
         StatItem(value: '$hints', label: 'Hints'),
       ] else if (isDaily) ...[
-        if (dailyRun != null)
+        if (!model.legacyDaily(id))
           StatItem(
-            value: formatTime(Duration(milliseconds: dailyRun)),
+            value: dailyRun == null
+                ? '—'
+                : formatTime(Duration(milliseconds: dailyRun)),
             label: 'Completion time',
             icon: PathGlyph.clock,
           ),
@@ -843,6 +837,7 @@ class _CompletionState extends State<_Completion> {
             icon: PathGlyph.medal,
             highlight: model.dailyImprovedBest,
           ),
+        _coinsEarned(model.dailyRewardsSaved ? model.lastReward : 0),
       ],
       if (!isLevel && hints > 0)
         StatItem(
@@ -965,7 +960,7 @@ class _CompletionState extends State<_Completion> {
               ),
             ),
           ),
-        if (isDaily) _DailyCelebration(model: model, id: id, palette: palette),
+
         if (showProgress && _detailsOpen)
           MysteryDiscoveryCard(model: model, palette: palette),
         if (recent.isNotEmpty && (!isLevel || _detailsOpen)) ...[
@@ -979,9 +974,7 @@ class _CompletionState extends State<_Completion> {
       label: 'Replay',
       icon: PathGlyph.replay,
       compact: true,
-      variant: isLevel
-          ? GameButtonVariant.tertiary
-          : GameButtonVariant.secondary,
+      variant: GameButtonVariant.tertiary,
       onPressed: () => model.open(id, replay: true),
     );
     final leaveLabel = isDaily
@@ -993,9 +986,7 @@ class _CompletionState extends State<_Completion> {
       label: leaveLabel,
       icon: isLevel ? PathGlyph.map : null,
       compact: true,
-      variant: isLevel
-          ? GameButtonVariant.tertiary
-          : GameButtonVariant.secondary,
+      variant: GameButtonVariant.tertiary,
       semanticLabel: isLevel ? 'Return to Journey' : null,
       onPressed: returnAction,
     );
@@ -1012,20 +1003,27 @@ class _CompletionState extends State<_Completion> {
           );
 
     return ResultsScaffold(
-      title: title,
+      title: isLevel ? 'Level complete!' : null,
       subtitle: isLevel
           ? '${chapterName(chapterFor(id.level))} · Level ${id.level}${isCampaignMilestone ? ' · Campaign milestone' : ''}'
           : null,
-      hero: hero,
+      hero: isDaily ? _DailyCelebration(model: model, palette: palette) : hero,
       summary: isLevel
           ? _AnimatedStatCard(
               items: summaryItems,
               coinTotal: levelTotal,
               animate: !MediaQuery.disableAnimationsOf(context),
             )
-          : StatGroupCard(items: summaryItems),
-      rewards: rewards,
-      compactResults: isLevel,
+          : _ResultRows(summaryItems),
+      // Keep the streak and rows in place when the unlock banner is gone.
+      rewards: isDaily && recent.isEmpty
+          ? (height >= 740 && !largeText
+                ? const SizedBox(
+                    height: AchievementBanner.minHeight + GameTokens.spaceXs,
+                  )
+                : null)
+          : rewards,
+      compactResults: true,
       navigation: ResultNavigation(
         primary: primary,
         secondary: [
@@ -1034,7 +1032,7 @@ class _CompletionState extends State<_Completion> {
               label: 'Share result',
               icon: PathGlyph.share,
               compact: true,
-              variant: GameButtonVariant.secondary,
+              variant: GameButtonVariant.tertiary,
               onPressed: () => const ShareDestinationService().open(
                 dailyShare,
                 ShareDestination.android,
@@ -1127,14 +1125,10 @@ class _AnimatedStatCardState extends State<_AnimatedStatCard> {
 }
 
 class _DailyCelebration extends StatelessWidget {
-  const _DailyCelebration({
-    required this.model,
-    required this.id,
-    required this.palette,
-  });
+  const _DailyCelebration({required this.model, required this.palette});
 
   final AppModel model;
-  final PuzzleId id;
+
   final BoardPalette palette;
 
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -1163,187 +1157,111 @@ class _DailyCelebration extends StatelessWidget {
         ? 'Today’s streak is secured'
         : 'Daily streak';
     final week = StreakViewModel(model).week;
-    final coinsExtra =
-        model.lastReward - model.completionCoins - model.dailyStreakCoins;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: GameTokens.spaceSm),
-      child: Column(
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: animate ? 0 : 1, end: 1),
-            duration: animate
-                ? const Duration(milliseconds: 620)
-                : Duration.zero,
-            curve: Curves.easeOutCubic,
-            builder: (context, progress, child) => Column(
-              children: [
-                Transform.scale(scale: .64 + progress * .36, child: child),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    '${animate && progress < .5 ? count - 1 : count}-day streak${recoveryNext == null ? '' : ' on hold'}',
-                    style: GameText.numeric(GameText.title(palette)),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: animate ? 0 : 1, end: 1),
+          duration: animate ? const Duration(milliseconds: 620) : Duration.zero,
+          curve: Curves.easeOutCubic,
+          builder: (context, progress, child) => Column(
+            children: [
+              Transform.scale(scale: .64 + progress * .36, child: child),
+              Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text(
+                  '${animate && progress < .5 ? count - 1 : count}-day streak${recoveryNext == null ? '' : ' on hold'}',
+                  style: GameText.numeric(GameText.display(palette)),
+                ),
+              ),
+            ],
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  (saved ? palette.route : palette.accent).withValues(
+                    alpha: .35,
+                  ),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(GameTokens.spaceXs),
+              child: SemanticAssetImage(
+                saved ? SemanticAsset.freeze : SemanticAsset.streakFlame,
+                size: 80,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: GameTokens.space2xs),
+        Text(
+          headline,
+          textAlign: TextAlign.center,
+          style: GameText.body(palette),
+        ),
+        const SizedBox(height: GameTokens.spaceSm),
+        GameCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GameTokens.space2xs,
+            vertical: GameTokens.spaceSm,
+          ),
+          child: Row(
+            children: [
+              for (final day in week)
+                Expanded(
+                  child: WeeklyCalendarCell(
+                    showCheck: false,
+                    weekday: _weekdays[day.date.weekday - 1],
+                    date: day.date,
+                    isToday: day.date == week.last.date,
+                    state: switch (day.kind) {
+                      StreakDayKind.played => WeeklyCellState.done,
+                      StreakDayKind.protected => WeeklyCellState.frozen,
+                      StreakDayKind.recovered => WeeklyCellState.recovered,
+                      StreakDayKind.today => WeeklyCellState.today,
+                      StreakDayKind.missed => WeeklyCellState.missed,
+                    },
                   ),
                 ),
-              ],
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    (saved ? palette.route : palette.accent).withValues(
-                      alpha: .35,
-                    ),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: SemanticAssetImage(
-                  saved ? SemanticAsset.freeze : SemanticAsset.streakFlame,
-                  size: 80,
-                ),
-              ),
-            ),
+            ],
           ),
-          const SizedBox(height: GameTokens.space2xs),
-          Text(
-            headline,
-            textAlign: TextAlign.center,
-            style: GameText.body(palette),
-          ),
+        ),
+        if (model.dailyImprovedBest) ...[
           const SizedBox(height: GameTokens.spaceSm),
-          GameCard(
-            padding: const EdgeInsets.symmetric(
-              horizontal: GameTokens.space2xs,
-              vertical: GameTokens.spaceSm,
-            ),
-            child: Row(
-              children: [
-                for (final day in week)
-                  Expanded(
-                    child: WeeklyCalendarCell(
-                      weekday: _weekdays[day.date.weekday - 1],
-                      date: day.date,
-                      isToday: day.date == week.last.date,
-                      state: switch (day.kind) {
-                        StreakDayKind.played => WeeklyCellState.done,
-                        StreakDayKind.protected => WeeklyCellState.frozen,
-                        StreakDayKind.recovered => WeeklyCellState.recovered,
-                        StreakDayKind.today => WeeklyCellState.today,
-                        StreakDayKind.missed => WeeklyCellState.missed,
-                      },
+          Semantics(
+            liveRegion: true,
+            child: GameCard(
+              selected: true,
+              padding: const EdgeInsets.symmetric(
+                horizontal: GameTokens.spaceMd,
+                vertical: GameTokens.spaceXs,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  PathIcon(PathGlyph.medal, color: palette.route),
+                  const SizedBox(width: GameTokens.spaceXs),
+                  Flexible(
+                    child: Text(
+                      'New personal best!',
+                      textAlign: TextAlign.center,
+                      style: GameText.heading(palette)
+                          .copyWith(color: palette.route),
                     ),
                   ),
-              ],
-            ),
-          ),
-          if (model.dailyImprovedBest) ...[
-            const SizedBox(height: GameTokens.spaceSm),
-            Semantics(
-              liveRegion: true,
-              child: GameCard(
-                selected: true,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: GameTokens.spaceMd,
-                  vertical: GameTokens.spaceXs,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    PathIcon(PathGlyph.medal, color: palette.route),
-                    const SizedBox(width: GameTokens.spaceXs),
-                    Flexible(
-                      child: Text(
-                        'New personal best!',
-                        textAlign: TextAlign.center,
-                        style: GameText.heading(palette)
-                            .copyWith(color: palette.route),
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
-          ],
-          if (model.dailyRewardsSaved && model.lastReward > 0) ...[
-            const SizedBox(height: GameTokens.spaceSm),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: GameTokens.spaceSm,
-              runSpacing: GameTokens.space2xs,
-              children: [
-                if (model.completionCoins > 0)
-                  _DailyRewardLabel(
-                    label: 'Daily',
-                    coins: model.completionCoins,
-                    palette: palette,
-                  ),
-                if (model.dailyStreakCoins > 0)
-                  _DailyRewardLabel(
-                    label: 'Streak reward',
-                    coins: model.dailyStreakCoins,
-                    palette: palette,
-                  ),
-                if (coinsExtra > 0)
-                  _DailyRewardLabel(
-                    label: 'Achievements',
-                    coins: coinsExtra,
-                    palette: palette,
-                  ),
-              ],
-            ),
-          ] else if (!model.completedThisVisit &&
-              id.value == model.todayKey) ...[
-            const SizedBox(height: GameTokens.spaceSm),
-            Text(
-              'Today’s reward already collected',
-              textAlign: TextAlign.center,
-              style: GameText.caption(palette),
-            ),
-          ] else if (model.lastReward > 0 && model.storageError) ...[
-            const SizedBox(height: GameTokens.spaceSm),
-            Text(
-              'Could not save your reward',
-              textAlign: TextAlign.center,
-              style: GameText.caption(palette),
-            ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
-}
-
-class _DailyRewardLabel extends StatelessWidget {
-  const _DailyRewardLabel({
-    required this.label,
-    required this.coins,
-    required this.palette,
-  });
-
-  final String label;
-  final int coins;
-  final BoardPalette palette;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const SemanticAssetImage(SemanticAsset.coin, size: 20),
-      const SizedBox(width: GameTokens.space2xs),
-      Flexible(
-        child: Text(
-          '$label · +$coins coins',
-          style: GameText.numeric(GameText.label(palette)),
-          textAlign: TextAlign.center,
-        ),
-      ),
-    ],
-  );
 }
 
 Future<void> showHintShop(BuildContext context, AppModel model) async {
@@ -2089,47 +2007,32 @@ class _AttackResults extends StatelessWidget {
               Text('points', style: GameText.caption(p)),
             ],
           ),
-          summary: GameCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              children: [
-                for (final (index, (art, label, value)) in [
-                  (PathGlyph.solved, 'Puzzles solved', '${results.solved}'),
-                  if (results.coins > 0)
-                    (PathGlyph.coin, 'Coins earned', '+${results.coins}'),
-                  if (average != null)
-                    (PathGlyph.average, 'Average puzzle', formatTime(average)),
-                  if (fastest != null)
-                    (PathGlyph.fastest, 'Fastest puzzle', formatTime(fastest)),
-                  if (results.previousBest > 0)
-                    (
-                      PathGlyph.medal,
-                      'Previous best',
-                      '${results.previousBest}',
-                    ),
-                ].indexed) ...[
-                  if (index > 0) Divider(height: 1, color: p.cardEdge),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: MergeSemantics(
-                      child: Row(
-                        children: [
-                          PathIcon(art, size: 32, color: p.ink),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(label, style: GameText.body(p))),
-                          const SizedBox(width: 8),
-                          Text(
-                            value,
-                            style: GameText.numeric(GameText.heading(p)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+          summary: _ResultRows([
+            StatItem(
+              icon: PathGlyph.solved,
+              label: 'Puzzles solved',
+              value: '${results.solved}',
             ),
-          ),
+            _coinsEarned(results.coins),
+            if (average != null)
+              StatItem(
+                icon: PathGlyph.average,
+                label: 'Average puzzle',
+                value: formatTime(average),
+              ),
+            if (fastest != null)
+              StatItem(
+                icon: PathGlyph.fastest,
+                label: 'Fastest puzzle',
+                value: formatTime(fastest),
+              ),
+            if (results.previousBest > 0)
+              StatItem(
+                icon: PathGlyph.medal,
+                label: 'Previous best',
+                value: '${results.previousBest}',
+              ),
+          ]),
           rewards: recent.isEmpty ? null : _NewAchievements(model: model),
           navigation: ResultNavigation(
             primary: GameButton(
@@ -2155,6 +2058,53 @@ class _AttackResults extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+StatItem _coinsEarned(int coins) => StatItem(
+  icon: PathGlyph.coin,
+  label: 'Coins earned',
+  value: coins > 0 ? '+$coins' : '0',
+);
+
+class _ResultRows extends StatelessWidget {
+  const _ResultRows(this.rows);
+
+  final List<StatItem> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return GameCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        children: [
+          for (final (index, item) in rows.indexed) ...[
+            if (index > 0) Divider(height: 1, color: p.cardEdge),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: MergeSemantics(
+                child: Row(
+                  children: [
+                    PathIcon(item.icon!, size: 32, color: p.ink),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(item.label, style: GameText.body(p))),
+                    const SizedBox(width: 8),
+                    Text(
+                      item.value,
+                      style: GameText.numeric(
+                        GameText.heading(p)
+                            .copyWith(color: item.highlight ? p.route : p.ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

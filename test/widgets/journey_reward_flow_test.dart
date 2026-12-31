@@ -85,6 +85,7 @@ void main() {
     await tester.ensureVisible(find.text('Stop'));
     await tester.tap(find.text('Stop'));
     await tester.pump();
+    final statsBefore = tester.getRect(stats);
     final watch = find.text('Watch ad');
     await tester.ensureVisible(watch);
     await tester.tap(watch);
@@ -124,6 +125,22 @@ void main() {
       of: find.byType(StatGroupCard).first,
       matching: find.text('+$bonusCoins'),
     );
+    void checkAlignment() {
+      expect(tester.getRect(stats), statsBefore);
+      expect(
+        tester.getCenter(animatedCoinValue).dx,
+        closeTo(
+          tester
+              .getCenter(
+                find.descendant(of: stats, matching: find.text('Coins')),
+              )
+              .dx,
+          .01,
+        ),
+      );
+    }
+
+    checkAlignment();
     expect(bonusLabel, findsOneWidget);
     expect(
       tester
@@ -135,6 +152,7 @@ void main() {
     );
     expect(tester.getRect(bonusLabel).overlaps(tester.getRect(stats)), isTrue);
     await tester.pump(const Duration(milliseconds: 1200));
+    checkAlignment();
     expect(
       find.descendant(
         of: find.byType(StatGroupCard).first,

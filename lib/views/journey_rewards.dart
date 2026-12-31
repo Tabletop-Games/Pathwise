@@ -141,31 +141,47 @@ class _CompletionBonusState extends State<CompletionBonus>
     final model = widget.model;
     final palette = context.palette;
     final collected = model.completionBonusCoins;
-    if (collected > 0) {
-      // Collected: no track, heading or ad button, and no leftover space.
+    if (collected > 0 && !_busy) {
       final multiplier = model.completionCoins > 0
           ? collected ~/ model.completionCoins + 1
           : model.selectedMultiplier ?? accessibleMultiplier;
       return _BonusCard(
-        child: Semantics(
-          liveRegion: true,
-          child: Row(
-            children: [
-              const CoinMark(size: 20),
-              const SizedBox(width: GameTokens.spaceXs),
-              Expanded(
-                child: Text(
-                  '$multiplier× bonus collected! '
-                  '$collected extra ${collected == 1 ? 'coin' : 'coins'} added.',
-                  style: GameText.numeric(GameText.label(palette)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: GameTokens.minTouch),
+              child: Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    const CoinMark(size: 20),
+                    const SizedBox(width: GameTokens.spaceXs),
+                    Expanded(
+                      child: Text(
+                        '$multiplier× bonus collected! '
+                        '$collected extra ${collected == 1 ? 'coin' : 'coins'} added.',
+                        style: GameText.numeric(GameText.label(palette)),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ),
+            if (!_reduced && model.selectedMultiplier != null) ...[
+              const SizedBox(height: GameTokens.space2xs),
+              _MultiplierTrack(
+                _visiblePosition,
+                stopped: true,
+                palette: palette,
+              ),
             ],
-          ),
+            const SizedBox(height: GameTokens.space2xs),
+          ],
         ),
       );
     }
-    if (!model.canMultiplyCompletion) return const SizedBox.shrink();
+    if (!model.canMultiplyCompletion && !_busy) return const SizedBox.shrink();
     final ads = context.read<AdService>();
     final selected = model.selectedMultiplier;
     final mult = selected ?? accessibleMultiplier;
