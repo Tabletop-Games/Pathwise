@@ -963,7 +963,7 @@ class _CompletionState extends State<_Completion> {
 
         if (showProgress && _detailsOpen)
           MysteryDiscoveryCard(model: model, palette: palette),
-        if (recent.isNotEmpty && (!isLevel || _detailsOpen)) ...[
+        if (recent.isNotEmpty && !isDaily && (!isLevel || _detailsOpen)) ...[
           const SizedBox(height: GameTokens.spaceXs),
           _NewAchievements(model: model),
         ],
@@ -1015,13 +1015,13 @@ class _CompletionState extends State<_Completion> {
               animate: !MediaQuery.disableAnimationsOf(context),
             )
           : _ResultRows(summaryItems),
-      // Keep the streak and rows in place when the unlock banner is gone.
-      rewards: isDaily && recent.isEmpty
-          ? (height >= 740 && !largeText
-                ? const SizedBox(
-                    height: AchievementBanner.minHeight + GameTokens.spaceXs,
-                  )
-                : null)
+      rewards: isDaily
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AchievementBanner.minHeight,
+              ),
+              child: recent.isEmpty ? null : _NewAchievements(model: model),
+            )
           : rewards,
       compactResults: true,
       navigation: ResultNavigation(

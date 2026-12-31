@@ -576,14 +576,14 @@ class CloudSyncService extends ChangeNotifier {
     final bytes = fetch.conflictRemote ?? const [];
     if (displaced.isNotEmpty && bytes.isNotEmpty) {
       final remote = CloudEnvelope.decode(bytes);
-      final merged = preserveMastery(
-        remote.payload,
-        CloudEnvelope.decode(displaced).payload,
-      );
+      final local = CloudEnvelope.decode(displaced);
+      final merged = preserveMastery(remote.payload, local.payload);
       if (!identical(merged, remote.payload)) {
         final updated = CloudEnvelope.wrap(
           merged,
-          revision: _nextRevision(remote),
+          revision: _nextRevision(
+            local.revision > remote.revision ? local : remote,
+          ),
           savedAt: _now().millisecondsSinceEpoch,
         ).encode();
         if (updated.length > cloudSaveMaxBytes) throw const CloudUnavailable();

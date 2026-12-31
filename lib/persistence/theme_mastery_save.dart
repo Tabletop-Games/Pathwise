@@ -23,7 +23,8 @@ Map<String, dynamic> preserveMastery(
   final source = other['progression'] as Map? ?? const {};
   final ranks = readMastery(data, 'themeRanks');
   final styles = readMastery(data, 'themeStyles');
-  var changed = ranks.isNotEmpty && data['themeMasteryVersion'] != masteryVersion;
+  var changed =
+      ranks.isNotEmpty && data['themeMasteryVersion'] != masteryVersion;
   for (final entry in readMastery(source, 'themeRanks').entries) {
     final old = ranks[entry.key] ?? 0;
     if (entry.value <= old) continue;
