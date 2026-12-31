@@ -161,7 +161,7 @@ Redundant parts are deleted, and a board that keeps one is rejected. Walls are j
 - Walls alone reach advanced. Harder boards add a second mechanic. Gate boards start at intermediate because a gate shows only in lookahead. Walls, ice and portals start at easy: the easiest board that still depends on one of them is not a beginner board, so a breather level keeps its mechanic and asks for an easy board instead.
 - Tutorials are content-triggered by the board, not by level.
 
-`dailySpec(day, checkpoint)`: two warm-ups (4×4 open, then 5×5 open or walls) and a 6×6 daily board whose theme cycles through every mechanic with the day number.
+`dailySpec(day)` uses the UTC date in `daily/YYYY-MM-DD` with engine seed version 2. Days since 2025-01-01 UTC rotate evenly through easy (4×4), intermediate and advanced (6×6). Each three-day cycle advances the intermediate wall layout and advanced mechanic independently. This schedule is fixed across compatible releases.
 
 `attackSpec(key, index)`: boards grow from 4×4 to 7×7 with open boards and simple walls only, short logic, and guided, standard or sparse checkpoints. `PuzzleService` builds the next board while the current one is played.
 

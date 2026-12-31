@@ -9,6 +9,10 @@ This document describes the design, the rules a sync pass follows, and what the 
 
 [View `lib/cloud/cloud_sync_service.dart` on GitHub](https://github.com/Tabletop-Games/Pathwise/blob/main/lib/cloud/cloud_sync_service.dart)
 
+## Daily records
+
+Version 1.0.2 adds `dailyFormat: 1` to the existing payload. A save without this marker retains its Daily completions and marks their times as legacy. Incompatible unfinished Daily paths, warm-ups and the previous ranked time are retired. Replaying a legacy date moves the original time and hints to `legacyDaily` and establishes a separate single-puzzle best. The completion key and reward ledger remain date-based. Local and cloud loads follow the same rules.
+
 ## What is stored
 
 Each player has one root saved game named `pathwise-progress-v1` (debug builds use a local test store, see below). Its payload is the same snapshot map the app writes to the device, so there is one schema.
