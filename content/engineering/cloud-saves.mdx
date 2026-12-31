@@ -164,3 +164,10 @@ Pathwise is Android-only (see [development](/development/development/#android-on
 | `lib/cloud/key_value_store.dart` | Small string store for bookkeeping |
 | `android/.../CloudSaveChannel.java` | Saved Games calls through Play Games Services v2 |
 | `lib/views/cloud_save_section.dart` | Settings section, restore confirmations, conflict dialog |
+
+
+## Theme upgrades
+
+The progression record marks saved ranks and selected styles with `themeMasteryVersion` 2. Earlier saves have no marker. Original stays Original. Old scenery and tile purchases both unlock Living Scenery, including Inlaid Tiles. Weather and day/night purchases both unlock Weather. This conversion applies once to each saved map and never credits or debits the wallet.
+
+When resolving a conflict, keep the chosen economy and selected looks. Preserve the highest converted unlock for each theme across the two copies. Base theme ownership and pass checks still apply.
