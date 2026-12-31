@@ -53,9 +53,10 @@ class EconomyRules {
   int streakInterval(int completed) => completed < 30 ? 5 : 30;
   int dailyStreakReward(int day) {
     final completed = day < 1 ? 0 : day - 1;
-    return completed < 30
-        ? 10 + 5 * (completed ~/ 5)
-        : 40 + 5 * ((completed - 30) ~/ 30);
+    return clearReward(PlayMode.daily) +
+        (completed < 30
+            ? 5 * (completed ~/ 5)
+            : 30 + 5 * ((completed - 30) ~/ 30));
   }
 
   /// Chapter 1 starts at five. The first increase lands at chapter 10.
@@ -107,7 +108,7 @@ class EconomyRules {
   int get maxFreezes => 2;
   int clearReward(PlayMode mode) => switch (mode) {
     PlayMode.levels => 5,
-    PlayMode.daily => 10,
+    PlayMode.daily => 7,
     PlayMode.attack => 0,
   };
 

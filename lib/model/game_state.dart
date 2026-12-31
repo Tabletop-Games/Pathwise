@@ -3,43 +3,33 @@ import '../logic/engine/spec.dart';
 
 enum PlayMode { levels, daily, attack }
 
-const dailyCheckpointCount = 3;
-
 String dayKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
 
 final class PuzzleId {
-  const PuzzleId._(this.mode, this.value, [this.checkpoint]);
+  const PuzzleId._(this.mode, this.value);
 
   const PuzzleId.level(int number) : this._(PlayMode.levels, number);
   const PuzzleId.daily(String day) : this._(PlayMode.daily, day);
-  const PuzzleId.dailyCheckpoint(String day, int number)
-    : this._(PlayMode.daily, day, number);
   const PuzzleId.attack(String key) : this._(PlayMode.attack, key);
 
   final PlayMode mode;
   final Object value;
-  final int? checkpoint;
-  String get key => checkpoint == null
-      ? '${mode.name}/$value'
-      : 'daily-checkpoint/$value/$checkpoint';
+  String get key => '${mode.name}/$value';
 
   String get title => switch (mode) {
     PlayMode.attack => 'Time Attack',
     PlayMode.levels => 'Level $value',
-    PlayMode.daily =>
-      checkpoint == null
-          ? 'Daily Challenge'
-          : 'Daily · $checkpoint/$dailyCheckpointCount',
+    PlayMode.daily => 'Daily Challenge',
   };
 
   /// The generation spec: board size, difficulty band, structure and
   /// mechanics. It depends only on the identity, never on the player.
   PuzzleSpec get spec => switch (mode) {
     PlayMode.levels => campaignSpec(level),
-    PlayMode.daily => dailySpec(value as String, checkpoint),
+    PlayMode.daily => dailySpec(value as String),
     PlayMode.attack => attackSpec(value as String, attackIndex),
   };
 
@@ -53,12 +43,7 @@ final class PuzzleId {
       '${(value as String).substring(0, (value as String).lastIndexOf('/'))}'
       '/${attackIndex + 1}',
     ),
-    PlayMode.daily =>
-      checkpoint == null
-          ? null
-          : checkpoint! + 1 < dailyCheckpointCount
-          ? PuzzleId.dailyCheckpoint(value as String, checkpoint! + 1)
-          : PuzzleId.daily(value as String),
+    PlayMode.daily => null,
   };
 
   int get attackIndex => int.parse((value as String).split('/').last);

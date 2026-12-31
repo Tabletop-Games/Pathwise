@@ -30,7 +30,7 @@ void main() {
     expect(model.developerMode, isFalse);
     final coinsBefore = model.coinBalance;
     model.setDebugResources(coins: 999999, hints: 99);
-    model.advanceDebugDay(qualify: true);
+    model.advanceDebugDay();
     expect(model.coinBalance, coinsBefore);
     model.dispose();
   });

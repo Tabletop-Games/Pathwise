@@ -295,10 +295,25 @@ void main() {
     expect(relaxed, lessThanOrEqualTo(2));
   });
 
+  test('compatible releases keep the UTC Daily boards and seeds', () {
+    const fixtures = {
+      '2026-11-24': (183227339, '6|1,35,25,24,16||3,6,34||'),
+      '2026-11-25': (166449720, '4|1,4,3,9,13||||'),
+      '2026-11-26': (
+        216782577,
+        '6|1,9,10,28|851,916,981,1046,1171,1561,1631,1696,1761,1821,1826|||',
+      ),
+    };
+    for (final entry in fixtures.entries) {
+      final spec = dailySpec(entry.key);
+      expect(spec.seed, entry.value.$1);
+      expect(canonicalBoard(generatePuzzle(spec).puzzle), entry.value.$2);
+    }
+  });
   test('daily and timed boards are certified and repeatable', () {
     final specs = [
       for (final day in ['2026-11-24', '2026-11-25', '2026-11-28'])
-        for (final checkpoint in [1, 2, null]) dailySpec(day, checkpoint),
+        dailySpec(day),
       for (var index = 0; index < 8; index++)
         attackSpec('test-run/$index', index),
     ];
@@ -350,7 +365,6 @@ void main() {
     for (final id in [
       const PuzzleId.level(7),
       const PuzzleId.daily('2026-11-24'),
-      const PuzzleId.dailyCheckpoint('2026-11-24', 1),
       const PuzzleId.attack('run/4'),
     ]) {
       expect(id.spec.size, id.size);
@@ -362,14 +376,6 @@ void main() {
     expect(const PuzzleId.attack('run/4').spec.style, CheckpointStyle.sparse);
     expect(const PuzzleId.attack('run/5').spec.style, CheckpointStyle.standard);
     expect(const PuzzleId.level(5).following!.key, const PuzzleId.level(6).key);
-    expect(
-      const PuzzleId.dailyCheckpoint('2026-11-24', 1).following!.checkpoint,
-      2,
-    );
-    expect(
-      const PuzzleId.dailyCheckpoint('2026-11-24', 2).following!.checkpoint,
-      isNull,
-    );
     expect(const PuzzleId.daily('2026-11-24').following, isNull);
     expect(const PuzzleId.attack('run/4').following!.key, 'attack/run/5');
   });

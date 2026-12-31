@@ -508,7 +508,7 @@ class SimPlayer {
         (profile.secondsPerBoard * difficultyFactor).round() +
             navOverheadSeconds,
       );
-      final duration = stepSec * (playingDaily ? dailyCheckpointCount : 1);
+      final duration = stepSec;
       if (elapsed + duration > sessionSeconds) {
         if (playingDaily) streak = 0;
         break;
@@ -548,7 +548,11 @@ class SimPlayer {
             goldenBonus: goldenBonus,
           ),
         );
-        credit('streak', economy.dailyStreakReward(streak) - 10);
+        credit(
+          'streak',
+          economy.dailyStreakReward(streak) -
+              economy.clearReward(PlayMode.daily),
+        );
         if (streak > 0 && streak % 7 == 0) {
           credit('streak', progression.effect(Research.specialist));
         }

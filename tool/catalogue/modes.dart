@@ -18,15 +18,13 @@ List<String> validateModes({required int days, required int runs}) {
   }
 
   for (var day = 0; day < days; day++) {
-    final date = DateTime.utc(2026, 1, 1).add(Duration(days: day * 3));
+    final date = DateTime.utc(2026, 1, 1).add(Duration(days: day));
     final key =
         '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
         '${date.day.toString().padLeft(2, '0')}';
-    for (final checkpoint in [1, 2, null]) {
-      final spec = dailySpec(key, checkpoint);
-      check(spec.id, key, checkSpec(spec, index++, worker: 0));
-    }
+    final spec = dailySpec(key);
+    check(spec.id, key, checkSpec(spec, index++, worker: 0));
   }
   for (var run = 0; run < runs; run++) {
     for (var board = 0; board < 12; board++) {

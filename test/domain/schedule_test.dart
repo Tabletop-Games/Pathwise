@@ -136,30 +136,22 @@ void main() {
     );
   });
 
-  test('daily boards follow the calendar and use the day\'s theme', () {
+  test('Daily rotates evenly across supported bands', () {
     final themes = <String>{};
-    for (var day = 1; day <= 14; day++) {
-      final key = dayKey(DateTime(2026, 12, day));
-      final warmUp1 = dailySpec(key, 1);
-      final warmUp2 = dailySpec(key, 2);
-      final main = dailySpec(key, null);
-      expect([warmUp1.size, warmUp2.size, main.size], [4, 5, 6]);
-      expect(warmUp1.kind, GenerationKind.daily);
-      expect(
-        {
-          warmUp1.ice,
-          warmUp1.gate,
-          warmUp1.portal,
-          warmUp2.ice,
-          warmUp2.gate,
-          warmUp2.portal,
-        },
-        {false},
-        reason: 'warm-up boards stay readable',
-      );
+    final counts = <DifficultyBand, int>{};
+    for (var day = 1; day <= 30; day++) {
+      final key = dayKey(DateTime.utc(2026, 12, day));
+      final main = dailySpec(key);
+      expect(main.kind, GenerationKind.daily);
+      counts.update(main.band, (n) => n + 1, ifAbsent: () => 1);
       themes.add(shape(main));
-      expect(dailySpec(key, null), main);
+      expect(dailySpec(key), main);
     }
+    expect(counts, {
+      DifficultyBand.easy: 10,
+      DifficultyBand.intermediate: 10,
+      DifficultyBand.advanced: 10,
+    });
     expect(themes.length, greaterThanOrEqualTo(6));
   });
 

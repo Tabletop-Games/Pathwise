@@ -80,7 +80,16 @@ class AppModel extends ChangeNotifier
     streak = PlayStreak(_map(snapshot['playStreak']));
     _achievements = AchievementLedger(_map(snapshot['nativeAchievements']));
     activity = EconomyActivity(_map(snapshot['economyActivity']));
+    final singleDaily = snapshot['dailyFormat'] == 1;
     _attempts.addAll(_map(snapshot['attempts']));
+    // Legacy paths refer to different boards. Keep all earned state.
+    if (!singleDaily) {
+      _attempts.removeWhere(
+        (key, _) =>
+            key.startsWith('daily/') || key.startsWith('daily-checkpoint/'),
+      );
+    }
+    _legacyDaily.addAll(_map(snapshot['legacyDaily']));
     _paged = snapshot['schemaVersion'] == pagedSchema;
     if (_paged) _campaign.load(snapshot);
     for (final entry in _map(snapshot['results']).entries) {
@@ -107,26 +116,20 @@ class AppModel extends ChangeNotifier
           );
         } else {
           _results[entry.key] = run;
+          if (entry.key.startsWith('daily/') &&
+              (!singleDaily || data['legacy'] == true)) {
+            _legacyOnly.add(entry.key);
+          }
         }
       }
     }
-    if (snapshot['rankedDay'] == todayKey && snapshot['rankedTime'] is int) {
+    if (singleDaily &&
+        snapshot['rankedDay'] == todayKey &&
+        snapshot['rankedTime'] is int) {
       _rankedDay = todayKey;
       _rankedTime = snapshot['rankedTime'] as int;
     }
     streak.reconcile(todayKey);
-    for (final entry in _map(snapshot['dailyCheckpoints']).entries) {
-      final data = _map(entry.value);
-      final time = data['milliseconds'];
-      final hints = data['hints'];
-      if (time is int && time >= 0 && hints is int && hints >= 0) {
-        _dailyCheckpoints[entry.key] = (
-          milliseconds: time,
-          hints: hints,
-          unassisted: hints == 0 && data['unassisted'] == true,
-        );
-      }
-    }
     final attackMinutes = snapshot['attackMinutes'];
     if (attackMinutes == 1 || attackMinutes == 3 || attackMinutes == 5) {
       _attackMinutes = attackMinutes as int;
@@ -535,7 +538,7 @@ class AppModel extends ChangeNotifier
   int boostAdsToday(Boost item) => _boostAdDays.entries
       .where(
         (entry) =>
-            entry.key.startsWith('${item.name}/') && entry.value == todayKey,
+            entry.key.startsWith('${item.name}/') && entry.value == _localDay,
       )
       .length;
 
@@ -555,8 +558,8 @@ class AppModel extends ChangeNotifier
     final prevDay = _boostAdDays[key];
     final prevLastDay = _lastRewardedDay;
     final prevCount = progression.inventory[item.name];
-    _boostAdDays[key] = todayKey;
-    _markRewardDay(todayKey);
+    _boostAdDays[key] = _localDay;
+    _markRewardDay(_localDay);
     progression.inventory.update(
       item.name,
       (count) => count + 1,
@@ -792,8 +795,8 @@ class AppModel extends ChangeNotifier
     if (!canEarnHintAd || !_hintEvents.add(event)) return false;
     final prevDay = _hintAdDays[event];
     final prevLastDay = _lastRewardedDay;
-    _hintAdDays[event] = todayKey;
-    _markRewardDay(todayKey);
+    _hintAdDays[event] = _localDay;
+    _markRewardDay(_localDay);
     _hintBalance++;
     if (!await flush()) {
       _hintEvents.remove(event);
@@ -858,19 +861,12 @@ class AppModel extends ChangeNotifier
   DateTime _today() {
     final now = _wallClock();
     if (!developerMode || _debugDays == 0) return now;
-    return DateTime(
-      now.year,
-      now.month,
-      now.day + _debugDays,
-      now.hour,
-      now.minute,
-    );
+    return now.add(Duration(days: _debugDays));
   }
 
-  void advanceDebugDay({bool qualify = false}) {
+  void advanceDebugDay() {
     if (!developerMode || storageError) return;
     _debugDays++;
-    if (qualify) _qualifyStreak();
     streak.reconcile(todayKey);
     _progressionChanged();
   }
@@ -1435,7 +1431,7 @@ class AppModel extends ChangeNotifier
     if (_disposed || request != _request) return saved;
     _completionSaving = false;
     _completionSaved = saved;
-    if (activeId?.mode == PlayMode.daily && activeId?.checkpoint == null) {
+    if (activeId?.mode == PlayMode.daily) {
       dailyRewardsSaved = saved;
     }
     if (saved) feedback(HapticEvent.puzzleComplete, SoundEvent.puzzleComplete);
@@ -1515,49 +1511,10 @@ class AppModel extends ChangeNotifier
   static Map<String, dynamic> _map(Object? value) =>
       value is Map<String, dynamic> ? value : {};
 
-  final _dailyCheckpoints = <String, RunResult>{};
-
-  PuzzleId get daily => PuzzleId.daily(dayKey(_today()));
-
-  PuzzleId dailyCurrent(String day) {
-    final last = PuzzleId.daily(day);
-    if (hasAttempt(last)) return last;
-    for (var index = 1; index < dailyCheckpointCount; index++) {
-      final id = PuzzleId.dailyCheckpoint(day, index);
-      if (!_dailyCheckpoints.containsKey(id.key)) return id;
-    }
-    return last;
-  }
-
-  /// Displays a running Daily total while preserving per-stage saved times.
-  Duration displayElapsed(Duration stageTime) {
-    final id = activeId;
-    if (id == null || id.mode != PlayMode.daily) return stageTime;
-    if (id.checkpoint == null && complete && !completedThisVisit) {
-      return stageTime;
-    }
-    final previousStages = id.checkpoint ?? dailyCheckpointCount;
-    var milliseconds = stageTime.inMilliseconds;
-    for (var index = 1; index < previousStages; index++) {
-      milliseconds +=
-          _dailyCheckpoints[PuzzleId.dailyCheckpoint(
-                id.value as String,
-                index,
-              ).key]
-              ?.milliseconds ??
-          0;
-    }
-    return Duration(milliseconds: milliseconds);
-  }
-
-  RunResult? dailyCheckpointResult(PuzzleId id) => _dailyCheckpoints[id.key];
-
-  List<RunResult> _completedDailyCheckpoints(String day) => [
-    for (var index = 1; index < dailyCheckpointCount; index++)
-      if (_dailyCheckpoints[PuzzleId.dailyCheckpoint(day, index).key]
-          case final result?)
-        result,
-  ];
+  final _legacyOnly = <String>{};
+  final _legacyDaily = <String, dynamic>{};
+  bool legacyDaily(PuzzleId id) => _legacyOnly.contains(id.key);
+  PuzzleId get daily => PuzzleId.daily(todayKey);
   PathwiseTheme get theme =>
       ownsTheme(_prefs.theme) ? _prefs.theme : PathwiseTheme.field;
   bool get haptics => _prefs.haptics;
@@ -1958,7 +1915,7 @@ class AppModel extends ChangeNotifier
   final _coinAdDays = <String, String>{};
   String? _lastRewardedDay;
   bool get _rewardDayAvailable =>
-      _lastRewardedDay == null || todayKey.compareTo(_lastRewardedDay!) >= 0;
+      _lastRewardedDay == null || _localDay.compareTo(_lastRewardedDay!) >= 0;
 
   void _markRewardDay(String day) {
     if (_lastRewardedDay == null || day.compareTo(_lastRewardedDay!) > 0) {
@@ -1966,7 +1923,8 @@ class AppModel extends ChangeNotifier
     }
   }
 
-  int get adsToday => _coinAdDays.values.where((day) => day == todayKey).length;
+  int get adsToday =>
+      _coinAdDays.values.where((day) => day == _localDay).length;
 
   bool get canEarnAdBonus =>
       !storageError &&
@@ -2109,6 +2067,7 @@ class AppModel extends ChangeNotifier
   Duration? best(PlayMode mode) {
     int? bestTime = mode == PlayMode.levels ? _campaign.best : null;
     for (final record in _results.entries) {
+      if (_legacyOnly.contains(record.key)) continue;
       if (!record.key.startsWith('${mode.name}/')) continue;
       final time = record.value.milliseconds;
       if (bestTime == null || time < bestTime) bestTime = time;
@@ -2118,7 +2077,8 @@ class AppModel extends ChangeNotifier
 
   late final PlayStreak streak;
   int _freezeSerial = 0;
-  String get todayKey => dayKey(_today());
+  String get todayKey => dayKey(_today().toUtc());
+  String get _localDay => dayKey(_today());
 
   int? recentStreakDay;
   String? _rankedDay;
@@ -2130,11 +2090,6 @@ class AppModel extends ChangeNotifier
   bool dailyImprovedBest = false;
   bool dailyRewardsSaved = false;
   int dailyStreakCoins = 0;
-  int dailyStreakHints = 0;
-
-  void _qualifyStreak() {
-    if (streak.qualify(todayKey)) recentStreakDay = streak.count;
-  }
 
   String? get dailyRecoveryDate => streak.recoveryNext(todayKey);
 
@@ -2167,8 +2122,7 @@ class AppModel extends ChangeNotifier
   }
 
   int get dailyStreak {
-    final now = _today();
-    var day = DateTime.utc(now.year, now.month, now.day);
+    var day = PlayStreak.calendarDate(todayKey);
     if (result(PuzzleId.daily(dayKey(day))) == null) {
       day = day.subtract(const Duration(days: 1));
     }
@@ -2199,16 +2153,6 @@ class AppModel extends ChangeNotifier
       _longestStreak = max(_longestStreak, streak);
       previous = day;
     }
-  }
-
-  Future<void> replayDaily(String day) async {
-    for (var index = 1; index < dailyCheckpointCount; index++) {
-      final key = PuzzleId.dailyCheckpoint(day, index).key;
-      _dailyCheckpoints.remove(key);
-      _attempts.remove(key);
-    }
-    _attempts.remove(PuzzleId.daily(day).key);
-    await open(PuzzleId.dailyCheckpoint(day, 1), replay: true);
   }
 
   Future<void> open(PuzzleId id, {bool replay = false}) async {
@@ -2249,7 +2193,6 @@ class AppModel extends ChangeNotifier
     dailyImprovedBest = false;
     dailyRewardsSaved = false;
     dailyStreakCoins = 0;
-    dailyStreakHints = 0;
     recentAchievements = const [];
     newBest = false;
     completedThisVisit = false;
@@ -2297,9 +2240,7 @@ class AppModel extends ChangeNotifier
         );
       }
       final stored = _map(replay ? null : _attempts[id.key]);
-      final recorded = replay
-          ? null
-          : (result(id) ?? dailyCheckpointResult(id));
+      final recorded = replay ? null : result(id);
       try {
         if (stored.isNotEmpty) {
           game.restore(
@@ -2495,19 +2436,6 @@ class AppModel extends ChangeNotifier
         }
         return;
       }
-      if (id.checkpoint != null) {
-        _dailyCheckpoints.putIfAbsent(
-          id.key,
-          () => (
-            milliseconds: elapsed.value.inMilliseconds,
-            hints: hintsUsed,
-            unassisted: hintsUsed == 0 && !_usedClear,
-          ),
-        );
-        _attempts.remove(id.key);
-        unawaited(_saveCompletion());
-        return;
-      }
       final rollback = id.mode == PlayMode.levels
           ? _campaignRollback(id)
           : null;
@@ -2517,34 +2445,31 @@ class AppModel extends ChangeNotifier
           id.value != todayKey &&
           streak.recoveryStart != null;
       final previous = result(id);
-      final stages = id.mode == PlayMode.daily
-          ? _completedDailyCheckpoints(id.value as String)
-          : const <RunResult>[];
-      final time = stages.fold(
-        elapsed.value.inMilliseconds,
-        (total, stage) => total + stage.milliseconds,
-      );
-      final totalHints = stages.fold(
-        hintsUsed,
-        (total, stage) => total + stage.hints,
-      );
-      final improved = previous == null || time < previous.milliseconds;
+      final time = elapsed.value.inMilliseconds;
+      final totalHints = hintsUsed;
+      final legacy = _legacyOnly.remove(id.key);
+      if (legacy && previous != null) {
+        _legacyDaily[id.key] = {
+          'milliseconds': previous.milliseconds,
+          'hints': previous.hints,
+          'unassisted': previous.unassisted,
+        };
+      }
+      final improved =
+          previous == null || legacy || time < previous.milliseconds;
       newBest = improved;
       if (id.mode == PlayMode.daily) {
-        // The regular best may include hints or Clear on an earlier stage.
         if (id.value == todayKey &&
             time > 0 &&
             totalHints == 0 &&
             !_usedClear &&
-            stages.length == dailyCheckpointCount - 1 &&
-            stages.every((stage) => stage.unassisted) &&
             (rankedDailyTime <= 0 || time < rankedDailyTime)) {
           _rankedDay = id.value as String;
           _rankedTime = time;
         }
         dailyRunMilliseconds = time;
         dailyRunHints = totalHints;
-        dailyImprovedBest = previous != null && improved;
+        dailyImprovedBest = !legacy && previous != null && improved;
       }
       completedThisVisit = true;
       final coinsBefore = coinBalance;
@@ -2580,11 +2505,7 @@ class AppModel extends ChangeNotifier
         }
       }
       if (previous == null) {
-        final precisionEligible =
-            id.mode != PlayMode.daily ||
-            (stages.length == dailyCheckpointCount - 1 &&
-                stages.every((stage) => stage.unassisted));
-        if (totalHints == 0 && !_usedClear && precisionEligible) {
+        if (totalHints == 0 && !_usedClear) {
           _achievements.precision++;
         }
         if (id.mode == PlayMode.levels) {
@@ -2630,59 +2551,39 @@ class AppModel extends ChangeNotifier
       }
       if (id.mode == PlayMode.daily) {
         final day = id.value as String;
-        final recoveryDay = streak.recoveryNext(todayKey);
-        if (recoveryDay == day) {
-          final recovered = streak.completeRecovery(day, todayKey);
-          if (recovered.isNotEmpty && previous == null) {
-            recentStreakDay = streak.count;
-            if (streak.count % 7 == 0) {
-              final specialist = progression.effect(Research.specialist);
-              if (specialist > 0 &&
-                  _wallet.add(
-                    'daily-specialist/$day',
-                    'Daily Specialist',
-                    specialist,
-                    _today(),
-                  )) {
-                dailyStreakCoins += specialist;
-              }
-            }
-            final extra = economy.dailyStreakReward(streak.count) - 10;
-            if (extra > 0 &&
+        final today = todayKey;
+        final recoveryDay = streak.recoveryNext(today);
+        final advanced = recoveryDay == day
+            ? streak.completeRecovery(day, today).isNotEmpty
+            : previous == null &&
+                  day == today &&
+                  recoveryDay == null &&
+                  streak.qualify(today);
+        if (advanced && previous == null) {
+          recentStreakDay = streak.count;
+          if (streak.count % 7 == 0) {
+            final specialist = progression.effect(Research.specialist);
+            if (specialist > 0 &&
                 _wallet.add(
-                  'daily-streak-reward/$day',
-                  'Daily streak reward',
-                  extra,
+                  'daily-specialist/$day',
+                  'Daily Specialist',
+                  specialist,
                   _today(),
                 )) {
-              dailyStreakCoins += extra;
+              dailyStreakCoins += specialist;
             }
           }
-        } else if (previous == null && day == todayKey && recoveryDay == null) {
-          _qualifyStreak();
-          if (recentStreakDay != null) {
-            if (streak.count % 7 == 0) {
-              final specialist = progression.effect(Research.specialist);
-              if (specialist > 0 &&
-                  _wallet.add(
-                    'daily-specialist/$day',
-                    'Daily Specialist',
-                    specialist,
-                    _today(),
-                  )) {
-                dailyStreakCoins += specialist;
-              }
-            }
-            final extra = economy.dailyStreakReward(streak.count) - 10;
-            if (extra > 0 &&
-                _wallet.add(
-                  'daily-streak-reward/$day',
-                  'Daily streak reward',
-                  extra,
-                  _today(),
-                )) {
-              dailyStreakCoins += extra;
-            }
+          final extra =
+              economy.dailyStreakReward(streak.count) -
+              economy.clearReward(PlayMode.daily);
+          if (extra > 0 &&
+              _wallet.add(
+                'daily-streak-reward/$day',
+                'Daily streak reward',
+                extra,
+                _today(),
+              )) {
+            dailyStreakCoins += extra;
           }
         }
       }
@@ -3058,14 +2959,8 @@ class AppModel extends ChangeNotifier
     'attackMinutes': _attackMinutes,
     'rankedDay': _rankedDay,
     'rankedTime': _rankedTime,
-    'dailyCheckpoints': {
-      for (final entry in _dailyCheckpoints.entries)
-        entry.key: {
-          'milliseconds': entry.value.milliseconds,
-          'hints': entry.value.hints,
-          'unassisted': entry.value.unassisted,
-        },
-    },
+    'dailyFormat': 1,
+    'legacyDaily': _legacyDaily,
     'fortune': {
       if (_lastFreeFortune case final stamp?) ...{
         'boot': stamp.boot,
@@ -3101,6 +2996,7 @@ class AppModel extends ChangeNotifier
           'levels/$level': _legacyResult(level),
       for (final entry in _results.entries)
         entry.key: {
+          if (_legacyOnly.contains(entry.key)) 'legacy': true,
           'milliseconds': entry.value.milliseconds,
           'hints': entry.value.hints,
           'unassisted': entry.value.unassisted,

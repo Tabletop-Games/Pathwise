@@ -243,7 +243,7 @@ class SettingsView extends StatelessWidget {
                         ),
                         SizedBox(height: 12),
                         Text(
-                          'Play an endless campaign, a three-puzzle Daily Challenge, '
+                          'Play an endless campaign, one Daily Challenge puzzle, '
                           'or race the clock in Time Attack.',
                         ),
                       ],
@@ -340,9 +340,9 @@ class StatisticsView extends StatelessWidget {
                       ('Current streak', days(summary.dayStreak)),
                       ('Best streak', days(summary.longestPlayStreak)),
                       (
-                        'Best completion time',
+                        'Best single puzzle',
                         summary.bestDailyTime == null
-                            ? 'Not played'
+                            ? 'No time yet'
                             : formatTime(summary.bestDailyTime!),
                       ),
                     ],

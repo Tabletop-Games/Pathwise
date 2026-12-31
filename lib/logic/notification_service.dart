@@ -439,7 +439,7 @@ final class AdaptiveNotificationScheduler {
             category: NotificationCategory.daily,
             channel: NotificationService.channelDaily,
             title: 'Your daily adventure awaits',
-            body: 'Three new puzzles are ready in Daily Challenge.',
+            body: 'A new puzzle is ready in Daily Challenge.',
             scheduledAt: morning,
           ),
         );

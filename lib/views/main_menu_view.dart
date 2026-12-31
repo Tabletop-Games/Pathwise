@@ -236,7 +236,7 @@ class _MainMenuViewState extends State<MainMenuView>
         model.equippedTip,
         model.streak.count,
         model.hintsRemaining,
-        model.dailyCurrent(model.daily.value as String).key,
+        model.daily.key,
         model.dailyRecoveryDate,
         model.highestUnlocked,
         model.levelsSolved,
@@ -280,14 +280,7 @@ class _MainMenuViewState extends State<MainMenuView>
     final result = model.result(daily);
     final recoveryDay = model.dailyRecoveryDate;
     final streakPresentation = StreakViewModel(model);
-    final currentDaily = model.dailyCurrent(
-      recoveryDay ?? daily.value as String,
-    );
-    final dailyDone = recoveryDay == null && result != null
-        ? dailyCheckpointCount
-        : currentDaily.checkpoint == null
-        ? dailyCheckpointCount - 1
-        : currentDaily.checkpoint! - 1;
+    final currentDaily = streakPresentation.dailyTarget;
     final attackRunning = model.attack != null && !model.attack!.finished;
 
     void push(Widget page) =>
@@ -385,9 +378,11 @@ class _MainMenuViewState extends State<MainMenuView>
                 : 'Restore your ${model.streak.count}-day streak',
             detail: recoveryDay != null
                 ? 'Missed challenge'
+                : model.legacyDaily(daily)
+                ? 'Completed · Three puzzles'
                 : result != null
                 ? 'Solved in ${formatTime(Duration(milliseconds: result.milliseconds))}'
-                : '$dailyDone of $dailyCheckpointCount solved',
+                : 'One puzzle · Resets at 00:00 UTC',
             action: result != null && recoveryDay == null
                 ? 'View result'
                 : model.hasAttempt(currentDaily)
