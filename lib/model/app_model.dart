@@ -1825,10 +1825,6 @@ class AppModel extends ChangeNotifier
           ),
         );
 
-  int themeStagePrice(ThemeStage stage) => stage.cost(
-    first: !progression.themeRanks.values.any((rank) => rank >= stage.index),
-  );
-
   Future<bool> applyThemeStage(PathwiseTheme t, ThemeStage stage) =>
       _saveProgressionMutation(() {
         if (!ownsTheme(t) || _cosmeticMutation) return false;
@@ -1838,7 +1834,7 @@ class AppModel extends ChangeNotifier
               !_wallet.add(
                 'themeMastery/${t.name}/${stage.name}',
                 '${t.label} · ${stage.title}',
-                -themeStagePrice(stage),
+                -stage.price,
                 _today(),
               ))
             return false;

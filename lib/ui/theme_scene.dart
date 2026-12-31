@@ -47,7 +47,7 @@ class _SceneState extends State<ThemeScene>
     duration: const Duration(seconds: 24),
   );
   Timer? timer;
-  bool get cycle => widget.stage.index >= ThemeStage.dusk.index;
+  bool get cycle => widget.stage.hasWeather;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -63,7 +63,7 @@ class _SceneState extends State<ThemeScene>
   void sync() {
     final moving =
         !widget.thumbnail &&
-        widget.stage != ThemeStage.original &&
+        widget.stage.hasScenery &&
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.highContrastOf(context) &&
         (widget.scenic || widget.preview);
@@ -127,7 +127,7 @@ class _SceneState extends State<ThemeScene>
         ? (p.dark ? .55 : .82)
         : .23;
     return _Inlay(
-      stage.index >= 2 ? metal : null,
+      stage.hasTiles ? metal : null,
       child: ColoredBox(
         color: p.canvas,
         child: Stack(
@@ -161,13 +161,13 @@ class _SceneState extends State<ThemeScene>
                       : const Color(0x26ffbe52),
                 ),
               ),
-            if (stage != ThemeStage.original)
+            if (stage.hasScenery)
               Positioned.fill(
                 child: RepaintBoundary(
                   child: CustomPaint(
                     painter: _Air(
                       clock,
-                      stage.index >= 3 ? weather : null,
+                      stage.hasWeather ? weather : null,
                       metal,
                       night,
                     ),

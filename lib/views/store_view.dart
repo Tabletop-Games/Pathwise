@@ -248,9 +248,15 @@ class _StoreViewState extends State<StoreView> {
         final theme = themes[index];
         final owned = model.ownsTheme(theme);
         final price = economy.themePrice(theme);
+        final rank = model.themeRank(theme);
         return CosmeticGridCard(
           key: ValueKey('theme-card-${theme.name}'),
           name: theme.label,
+          meta: owned
+              ? (rank.hasWeather
+                    ? "Fully mastered"
+                    : model.themeStyle(theme).title)
+              : null,
           preview: _thumb(theme, model.equippedTip),
           status: model.theme == theme
               ? CosmeticStatus.equipped

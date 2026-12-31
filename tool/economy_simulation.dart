@@ -700,8 +700,8 @@ class SimPlayer {
     final previousRanks = ranks;
     if (themeTarget > 0 &&
         themeBuys == 0 &&
-        coins >= ThemeStage.living.cost(first: true) + 2 * economy.hintPrice) {
-      final cost = ThemeStage.living.cost(first: true);
+        coins >= ThemeStage.craft.price + 2 * economy.hintPrice) {
+      final cost = ThemeStage.craft.price;
       if (debit(cost)) {
         themeBuys++;
         themeSpend += cost;
@@ -712,9 +712,7 @@ class SimPlayer {
     // Collect one favourite at a time after ordinary purchases.
     final stages = ThemeStage.values.last.index;
     while (themeBuys < min(ownedThemes.length, themeTarget) * stages) {
-      final cost = ThemeStage.values[1 + themeBuys % stages].cost(
-        first: themeBuys < stages,
-      );
+      final cost = ThemeStage.values[1 + themeBuys % stages].price;
       if (coins < cost + economy.freezePrice + 2 * economy.hintPrice ||
           !debit(cost))
         break;
@@ -925,7 +923,7 @@ void main(List<String> args) {
   final seeds = args.contains('--quick') ? 3 : 24;
   final careers = StringBuffer()
     ..writeln(
-      'profile,seed,first_rank_day,rank_30_day,cosmetics_day,all_purchases_day,campaign_day,levels,ranks,gross,spend,balance,missed_hints,hint_requests,longest_rank_gap_days,core_day,rank_200_day,theme_buys,theme_spend,theme_end,living,craft,weather,dusk',
+      'profile,seed,first_rank_day,rank_30_day,cosmetics_day,all_purchases_day,campaign_day,levels,ranks,gross,spend,balance,missed_hints,hint_requests,longest_rank_gap_days,core_day,rank_200_day,theme_buys,theme_spend,theme_end,tiles,scenery,weather',
     );
   final reportDir = Directory(
     args.contains('--live')

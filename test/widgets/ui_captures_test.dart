@@ -760,7 +760,9 @@ void main() {
     testWidgets(
       'round results, streak protection and cloud recovery render $theme',
       (tester) async {
-        await tester.binding.setSurfaceSize(const Size(390, 844));
+        await tester.binding.setSurfaceSize(
+          Size(390, theme == PathwiseTheme.field ? 844 : 720),
+        );
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final ads = AdService();
         final billing = BillingService(persist: (_) async => true);
