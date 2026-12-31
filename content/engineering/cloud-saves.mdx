@@ -54,6 +54,8 @@ The payload splits in two:
 
 Crate timers are excluded from the economy digest because they change every few seconds during play.
 
+Pending offers travel with the economy snapshot in optional `pendingCrate` and `journey.pending` fields. Free and video claims consume the same offer and save the credit and claim marker together. Keep historical credits intact. Never reconstruct missing offers from past clears. Conflict resolution selects a whole save, so two disconnected devices cannot coordinate claims until sync.
+
 ## When sync runs
 
 | Event | Behaviour |
