@@ -33,6 +33,11 @@ void main() {
     await tester.tap(find.text('Play level 1'));
     await tester.pump();
     expect(model.activeId?.level, 1);
+    expect(model.loading, isFalse);
+    // The play timer keeps animating the star bar. Inspect the first board
+    // frame while it is live instead of waiting for the whole route to settle.
+    await tester.pump();
+    expect(find.byType(PuzzleBoard), findsOneWidget);
     for (final art in const [
       SemanticAsset.boardStone,
       SemanticAsset.boardGold,
@@ -47,8 +52,6 @@ void main() {
       expect(cache.imageFor(art.path), isNotNull, reason: art.name);
     }
     expect(cache.imageFor(tipAssetPath(model.equippedTip)), isNotNull);
-    await tester.pumpAndSettle();
-    expect(find.byType(PuzzleBoard), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     model.dispose();
   });
