@@ -10,6 +10,7 @@ import 'package:pathwise/logic/billing_service.dart';
 import 'package:pathwise/model/app_model.dart';
 import 'package:pathwise/model/app_themes.dart';
 import 'package:pathwise/model/game_state.dart';
+import 'package:pathwise/model/progression.dart';
 import 'package:pathwise/model/theme_mastery.dart';
 import 'package:pathwise/model/user_preferences.dart';
 import 'package:pathwise/ui/art/game_assets.dart';
@@ -30,6 +31,42 @@ void main() {
     await loader.load();
     await loadMaterialFont();
   });
+  test('legacy looks migrate once, including freely selected lower styles', () {
+    for (var rank = 0; rank <= 4; rank++) {
+      for (var style = 0; style <= rank; style++) {
+        const expected = [0, 2, 2, 3, 3];
+        final migrated = Progression({
+          'themeRanks': {'field': rank},
+          'themeStyles': {'field': style},
+          'ranks': {'magnet': 3},
+        });
+        expect(migrated.themeRanks['field'], expected[rank]);
+        expect(migrated.themeStyles['field'], expected[style]);
+        expect(migrated.ranks, {'magnet': 3});
+        expect(Progression(migrated.toJson()).toJson(), migrated.toJson());
+      }
+    }
+  });
+  test('each upgrade rejects a balance one coin short', () async {
+    for (final stage in ThemeStage.values.skip(1)) {
+      final model = AppModel(
+        storage: MemoryStorage(),
+        snapshot: {
+          'archivedCoins': stage.price - 1,
+          'progression': {
+            'themeMasteryVersion': 2,
+            'themeRanks': {'field': stage.index - 1},
+          },
+        },
+      );
+      addTearDown(model.dispose);
+      final before = model.coinBalance;
+      expect(before, stage.price - 1);
+      expect(await model.applyThemeStage(PathwiseTheme.field, stage), false);
+      expect(model.coinBalance, before);
+      expect(model.themeRank(PathwiseTheme.field).next, stage);
+    }
+  });
   testWidgets(
     'collectibles isolate the candidate finish from the equipped scene',
     (tester) async {
@@ -39,9 +76,7 @@ void main() {
       );
       addTearDown(model.dispose);
       const field = PathwiseTheme.field;
-      for (final stage in [ThemeStage.living, ThemeStage.craft]) {
-        expect(await model.applyThemeStage(field, stage), isTrue);
-      }
+      expect(await model.applyThemeStage(field, ThemeStage.craft), isTrue);
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
           value: model,
@@ -74,7 +109,7 @@ void main() {
     },
   );
   test(
-    'Mastery is optional, ordered, discounted once and saved atomically',
+    'Mastery is optional, ordered, uniformly priced and saved atomically',
     () async {
       final storage = MemoryStorage();
       final model = AppModel(
@@ -85,40 +120,40 @@ void main() {
       const theme = PathwiseTheme.field;
       final start = model.coinBalance;
       expect(
-        await model.applyThemeStage(PathwiseTheme.sakura, ThemeStage.living),
+        await model.applyThemeStage(PathwiseTheme.sakura, ThemeStage.craft),
         false,
       );
-      expect(await model.applyThemeStage(theme, ThemeStage.dusk), false);
+      expect(await model.applyThemeStage(theme, ThemeStage.weather), false);
       storage.fail = true;
-      expect(await model.applyThemeStage(theme, ThemeStage.living), false);
+      expect(await model.applyThemeStage(theme, ThemeStage.craft), false);
       expect(model.coinBalance, start);
       expect(model.themeRank(theme), ThemeStage.original);
       storage.fail = false;
       await model.flush();
       for (final stage in ThemeStage.values.skip(1)) {
-        expect(model.themeStagePrice(stage), stage.price ~/ 10);
+        expect(stage.price, [0, 250, 500, 1000][stage.index]);
         expect(await model.applyThemeStage(theme, stage), true);
-        expect(model.themeStagePrice(stage), stage.price);
+        expect(model.themeStyle(theme), stage);
       }
       expect(await model.applyThemeStage(theme, ThemeStage.original), true);
-      expect(model.coinBalance, start - 2350);
+      expect(model.coinBalance, start - 1750);
       final restored = AppModel(
         storage: storage,
         snapshot: await storage.load(),
       );
       addTearDown(restored.dispose);
       expect(restored.themeStyle(theme), ThemeStage.original);
-      expect(restored.themeRank(theme), ThemeStage.dusk);
-      expect(await restored.applyThemeStage(theme, ThemeStage.dusk), true);
-      expect(restored.coinBalance, start - 2350);
+      expect(restored.themeRank(theme), ThemeStage.weather);
+      expect(await restored.applyThemeStage(theme, ThemeStage.weather), true);
+      expect(restored.coinBalance, start - 1750);
       expect(
         await restored.applyThemeStage(
           PathwiseTheme.blackwater,
-          ThemeStage.living,
+          ThemeStage.craft,
         ),
         true,
       );
-      expect(restored.coinBalance, start - 2850);
+      expect(restored.coinBalance, start - 2000);
     },
   );
   testWidgets(
@@ -227,11 +262,43 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final target = find.byTooltip('Day and night');
+        if (t == PathwiseTheme.field && out == null) {
+          const labels = ['Base', 'Tiles', 'Scenery', 'Weather'];
+          for (final stage in ThemeStage.values) {
+            final tab = find.byTooltip(stage.title);
+            expect(
+              find.descendant(
+                of: tab,
+                matching: find.text(labels[stage.index]),
+              ),
+              findsOneWidget,
+            );
+            await tester.ensureVisible(tab);
+            await tester.tap(tab);
+            await tester.pumpAndSettle();
+            expect(
+              tester.widget<ThemeScene>(find.byType(ThemeScene)).stage,
+              stage,
+            );
+            expect(
+              ThemeScene.inlayOf(
+                tester.element(find.byType(LevelOneBoardPreview)),
+              ),
+              stage.hasTiles ? isNotNull : isNull,
+            );
+            expect(
+              find.byTooltip('Preview night'),
+              stage.hasWeather ? findsOneWidget : findsNothing,
+            );
+            expect(stage.hasScenery, stage.index >= 2);
+            expect(model.themeRank(t), ThemeStage.original);
+          }
+        }
+        final target = find.byTooltip('Weather');
         if (out == null) await tester.ensureVisible(target);
         await tester.tap(target);
         await tester.pumpAndSettle();
-        expect(find.text('Day and night'), findsOneWidget);
+        expect(find.text('Weather'), findsNWidgets(2));
         if (out == null && t == PathwiseTheme.field) {
           final before = model.coinBalance;
           for (final label in [
@@ -249,7 +316,7 @@ void main() {
           await tester.ensureVisible(next);
           await tester.tap(next);
           await tester.pumpAndSettle();
-          expect(find.text('Living scenery'), findsOneWidget);
+          expect(find.text('Inlaid Tiles'), findsOneWidget);
           expect(model.coinBalance, before);
           expect(model.themeRank(t), ThemeStage.original);
         }

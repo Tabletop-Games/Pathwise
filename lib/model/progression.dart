@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../persistence/theme_mastery_save.dart';
 import 'economy.dart';
 import 'time_attack.dart';
 
@@ -150,8 +151,8 @@ RewardChoice crateReward(int roll) =>
 
 final class Progression {
   Progression(Map<String, dynamic> data)
-    : themeRanks = Map<String, int>.from(data['themeRanks'] as Map? ?? {}),
-      themeStyles = Map<String, int>.from(data['themeStyles'] as Map? ?? {}),
+    : themeRanks = readMastery(data, 'themeRanks'),
+      themeStyles = readMastery(data, 'themeStyles'),
       ranks = Map<String, int>.from(data['ranks'] as Map? ?? {}),
       inventory = Map<String, int>.from(data['inventory'] as Map? ?? {}),
       active = Map<String, int>.from(data['active'] as Map? ?? {}),
@@ -244,6 +245,8 @@ final class Progression {
   }
 
   Map<String, Object?> toJson() => {
+    if (themeRanks.isNotEmpty || themeStyles.isNotEmpty)
+      'themeMasteryVersion': masteryVersion,
     if (themeRanks.isNotEmpty) 'themeRanks': themeRanks,
     if (themeStyles.isNotEmpty) 'themeStyles': themeStyles,
     'ranks': ranks,

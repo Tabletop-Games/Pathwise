@@ -121,6 +121,42 @@ void main() {
     devices.clear();
   });
 
+  for (final keep in [true, false]) {
+    test(
+      'mixed mastery versions retain both unlocks with keepDevice=$keep',
+      () async {
+        final a = device(() => Device(cloud));
+        a.local = save(coins: 80, levels: ['levels/1'])
+          ..['progression'] = {
+            'themeRanks': {'field': 1, 'blackwater': 4},
+          };
+        await a.service.start();
+        await a.service.syncNow();
+        final b = device(() => Device(cloud));
+        b.local = save(coins: 60, levels: ['levels/1'])
+          ..['progression'] = {
+            'themeMasteryVersion': 2,
+            'themeRanks': {'field': 1, 'terracotta': 1},
+          };
+        await b.service.start();
+        await b.service.syncNow();
+        expect(b.service.status, CloudSyncStatus.conflict);
+        await b.service.resolveChoice(keepDevice: keep);
+        final result = b.local['progression'];
+        expect(result['themeRanks'], {
+          'field': 2,
+          'blackwater': 3,
+          'terracotta': 1,
+        });
+        expect(result['themeMasteryVersion'], 2);
+        expect(result['themeStyles']['field'], keep ? 1 : null);
+        expect(b.local['ledger'], save(coins: keep ? 60 : 80)['ledger']);
+        expect(await b.service.syncNow(), isTrue);
+        expect(await a.service.syncNow(), isTrue);
+        expect(a.local['progression'], result);
+      },
+    );
+  }
   test(
     'an unreadable device save can only adopt an explicit restore',
     () async {

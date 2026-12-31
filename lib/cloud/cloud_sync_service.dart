@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../persistence/page_files.dart';
 import '../persistence/save_pages.dart';
+import '../persistence/theme_mastery_save.dart';
 import 'cloud_save_format.dart';
 import 'cloud_save_provider.dart';
 import 'key_value_store.dart';
@@ -245,6 +246,13 @@ class CloudSyncService extends ChangeNotifier {
         if (keepDevice) {
           // The cloud copy is about to be overwritten. Keep it on the device.
           await _backup(choice.remote.encode(), choice.remote.payload);
+          final before = _snapshot();
+          final merged = preserveMastery(before, choice.remote.payload);
+          if (!identical(before, merged) && !await _apply(merged)) {
+            _message = 'Could not save upgrades on this device.';
+            _set(CloudSyncStatus.error);
+            return;
+          }
           final local = _snapshot();
           final rev = _nextRevision(choice.remote);
           final committed = await _writeCloud(local, rev);
@@ -287,11 +295,7 @@ class CloudSyncService extends ChangeNotifier {
     try {
       CloudFetch fetch = await _provider.fetch(saveName);
       for (var attempt = 0; attempt < 3 && fetch.conflict; attempt++) {
-        await _backup(fetch.conflictLocal ?? const []);
-        await _provider.resolve(
-          fetch.conflictId!,
-          fetch.conflictRemote ?? const [],
-        );
+        await _resolveFetch(fetch);
         fetch = await _provider.fetch(saveName);
       }
       if (fetch.conflict) {
@@ -409,11 +413,7 @@ class CloudSyncService extends ChangeNotifier {
         if (fetch.conflict) {
           // Another device wrote while this one was reading. Keep the device's
           // view as a backup, then let the cloud's copy win and re-plan.
-          await _backup(fetch.conflictLocal ?? const []);
-          await _provider.resolve(
-            fetch.conflictId!,
-            fetch.conflictRemote ?? const [],
-          );
+          await _resolveFetch(fetch);
           continue;
         }
         final CloudEnvelope? remote;
@@ -432,13 +432,26 @@ class CloudSyncService extends ChangeNotifier {
           case PlanNone():
             await _markSynced(_base!.revision, local, accountKey);
             return _finish();
-          case PlanUpload(:final payload):
+          case PlanUpload(payload: final outgoing):
+            final payload = preserveMastery(
+              outgoing,
+              remote?.payload ?? const {},
+            );
+            if (!identical(payload, outgoing) && !await _apply(payload)) {
+              _message = 'Could not save upgrades on this device.';
+              _set(CloudSyncStatus.error);
+              return false;
+            }
             final rev = _nextRevision(remote);
             if (await _writeCloud(payload, rev)) {
               await _markSynced(rev, payload, accountKey);
               return _finish();
             }
-          case PlanApply(:final payload, :final upload):
+          case PlanApply(payload: final incoming, :final upload):
+            final payload = preserveMastery(
+              preserveMastery(incoming, local),
+              remote?.payload ?? const {},
+            );
             if (!_sameSave(local, payload)) {
               await _backupIfReplacing(local, payload);
               if (!await _apply(payload)) {
@@ -448,7 +461,7 @@ class CloudSyncService extends ChangeNotifier {
               }
             }
             final after = _snapshot();
-            if (upload) {
+            if (upload || !identical(incoming, payload)) {
               final rev = _nextRevision(remote);
               if (await _writeCloud(after, rev)) {
                 await _markSynced(rev, after, accountKey);
@@ -555,15 +568,48 @@ class CloudSyncService extends ChangeNotifier {
     return false;
   }
 
+  // Play may report two snapshots before the ordinary device/cloud plan.
+  // Back up the displaced snapshot and keep its permanent cosmetic unlocks.
+  Future<void> _resolveFetch(CloudFetch fetch) async {
+    final displaced = fetch.conflictLocal ?? const [];
+    await _backup(displaced);
+    final bytes = fetch.conflictRemote ?? const [];
+    if (displaced.isNotEmpty && bytes.isNotEmpty) {
+      final remote = CloudEnvelope.decode(bytes);
+      final merged = preserveMastery(
+        remote.payload,
+        CloudEnvelope.decode(displaced).payload,
+      );
+      if (!identical(merged, remote.payload)) {
+        final updated = CloudEnvelope.wrap(
+          merged,
+          revision: _nextRevision(remote),
+          savedAt: _now().millisecondsSinceEpoch,
+        ).encode();
+        if (updated.length > cloudSaveMaxBytes) throw const CloudUnavailable();
+        return _provider.resolve(fetch.conflictId!, updated);
+      }
+    }
+    return _provider.resolve(fetch.conflictId!, bytes);
+  }
+
   Future<bool> _adoptRemote(CloudEnvelope remote) async {
     final local = _snapshot();
-    if (!deviceSaveReadable) {
-      if (!await _apply(remote.payload)) return false;
-    } else if (!_sameSave(local, remote.payload)) {
-      await _backupIfReplacing(local, remote.payload);
-      if (!await _apply(remote.payload)) return false;
+    final payload = preserveMastery(
+      remote.payload,
+      deviceSaveReadable ? local : const {},
+    );
+    if (!deviceSaveReadable || !_sameSave(local, payload)) {
+      if (deviceSaveReadable) await _backupIfReplacing(local, payload);
+      if (!await _apply(payload)) return false;
     }
-    await _markSynced(remote.revision, _snapshot(), await _accountKey());
+    final after = _snapshot();
+    var revision = remote.revision;
+    if (!identical(payload, remote.payload)) {
+      revision = _nextRevision(remote);
+      if (!await _writeCloud(after, revision)) return false;
+    }
+    await _markSynced(revision, after, await _accountKey());
     return true;
   }
 

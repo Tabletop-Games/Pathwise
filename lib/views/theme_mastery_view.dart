@@ -56,7 +56,7 @@ class _MasteryState extends State<ThemeMasteryView> {
         selection ??
         (widget.preview || !m.ownsTheme(t) ? active : rank.next ?? active);
     final owned = stage.index <= rank.index;
-    final cost = m.themeStagePrice(stage);
+    final cost = stage.price;
     final missing = cost - m.coinBalance;
     final description = switch (stage) {
       ThemeStage.original => 'This landscape comes with the theme. Switch back without losing upgrades.',
@@ -64,10 +64,7 @@ class _MasteryState extends State<ThemeMasteryView> {
         'Soft light and a gently moving landscape behind your puzzle.',
       ThemeStage.craft =>
         'Polished tile faces with metal inlays around each edge.',
-      ThemeStage.weather =>
-        'Drifting weather behind the board, clear of your path.',
-      ThemeStage.dusk =>
-        'Warm daylight from 6 am and moonlight from 6 pm, in local time.',
+      ThemeStage.weather => 'Drifting weather with daylight from 6 am and moonlight from 6 pm, in local time.',
     };
     return Theme(
       data: p.theme,
@@ -113,10 +110,7 @@ class _MasteryState extends State<ThemeMasteryView> {
                                         if (m.ownsTheme(t))
                                           'Using ${active.title} · ${rank.index} of ${ThemeStage.values.length - 1} upgrades unlocked.',
                                         if (!owned)
-                                          'Unlock for ${formatCoins(cost)} coins.' +
-                                              (cost < stage.price
-                                                  ? ' Your first unlock is 90% off. Other themes cost ${formatCoins(stage.price)} coins each.'
-                                                  : ''),
+                                          'Unlock for ${formatCoins(cost)} coins.',
                                         'Each upgrade includes the previous effects. Switch back for free.',
                                         if (MediaQuery.highContrastOf(context)) 'High contrast turns off effects during play.',
                                         if (MediaQuery.disableAnimationsOf(
@@ -198,7 +192,7 @@ class _MasteryState extends State<ThemeMasteryView> {
                                         ),
                                       ),
                                       const Spacer(),
-                                      if (stage == ThemeStage.dusk)
+                                      if (stage.hasWeather)
                                         _control(
                                           p,
                                           night
@@ -221,9 +215,11 @@ class _MasteryState extends State<ThemeMasteryView> {
                           builder: (context, box) {
                             final unit = MediaQuery.textScalerOf(context)
                                 .scale(12);
-                            final columns = (box.maxWidth / (unit * 5.3))
-                                .floor()
-                                .clamp(1, 5);
+                            final columns = box.maxWidth >= unit * 22
+                                ? 4
+                                : box.maxWidth >= unit * 11
+                                ? 2
+                                : 1;
                             return Wrap(
                               alignment: WrapAlignment.center,
                               runSpacing: 6,
@@ -264,7 +260,9 @@ class _MasteryState extends State<ThemeMasteryView> {
                         else if (owned)
                           GameButton(
                             label: active == stage
-                                ? 'Applied'
+                                ? (stage.hasWeather
+                                      ? 'Fully mastered'
+                                      : 'Applied')
                                 : 'Apply for free',
                             onPressed: busy || active == stage
                                 ? null
@@ -333,10 +331,9 @@ class _MasteryState extends State<ThemeMasteryView> {
   Widget _option(BoardPalette p, ThemeStage s, bool selected) {
     final (label, glyph) = switch (s) {
       ThemeStage.original => ('Base', PathGlyph.scenery),
-      ThemeStage.living => ('Motion', PathGlyph.motion),
+      ThemeStage.living => ('Scenery', PathGlyph.motion),
       ThemeStage.craft => ('Tiles', PathGlyph.tiles),
       ThemeStage.weather => ('Weather', PathGlyph.cloud),
-      ThemeStage.dusk => ('Light', PathGlyph.daylight),
     };
     final color = selected ? p.onRoute : p.ink;
     return Semantics(
