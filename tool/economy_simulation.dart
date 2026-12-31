@@ -234,7 +234,7 @@ const profiles = <Profile>[
     minutes: 30,
     attendance: .90,
     secondsPerBoard: 25,
-    crateRate: 0,
+    crateRate: .65,
     videos: 0,
     strategic: true,
     pay: false,
@@ -332,6 +332,7 @@ class SimPlayer {
 
   final Profile profile;
   final Random random;
+  Crate? pendingCrate;
   final progression = Progression({});
   final ownedThemes = <PathwiseTheme>{
     for (final t in PathwiseTheme.values)
@@ -471,20 +472,34 @@ class SimPlayer {
       }
     }
 
-    // Crates during active online campaign play
-    if (remaining > 0 && (limit == null || level < limit)) {
-      for (var second = elapsed + 10; second <= sessionSeconds; second += 10) {
+    // Catch rate is independent of video budget. Take the free amount
+    // when there is no spare video, including offline.
+    void collect(String source, RewardChoice choice, bool video) {
+      if (video) remaining--;
+      final amount = video ? choice.enhanced : choice.free;
+      if (choice.hints) {
+        hints += amount;
+      } else {
+        credit(source, amount);
+      }
+    }
+
+    if (limit == null || level < limit) {
+      final playSeconds = dailyOnly
+          ? min(sessionSeconds, profile.secondsPerBoard.round())
+          : sessionSeconds;
+      for (var second = elapsed + 10; second <= playSeconds; second += 10) {
         progression.accrueCrateTime(10000);
-        final crate = progression.considerCrate((
+        if (progression.crateWait > 0) continue;
+        if (pendingCrate != null) progression.resetCrateWait();
+        final crate = pendingCrate ??= progression.considerCrate((
           boot: 1,
           milliseconds: start + second * 1000,
         ), () => random.nextInt(100));
-        if (crate != null &&
-            remaining > 1 &&
-            random.nextDouble() <= profile.crateRate) {
-          remaining--;
-          credit('crates', crate.coins);
-          if (crate.coins == crateTopPrize) progression.legendary++;
+        if (crate != null && random.nextDouble() <= profile.crateRate) {
+          pendingCrate = null;
+          collect('crates', crate.reward, remaining > 1);
+          if (crate.reward.enhanced == crateTopPrize) progression.legendary++;
         }
       }
     }
@@ -619,7 +634,7 @@ class SimPlayer {
         }
 
         // Mystery reward every 10 eligible campaign clears
-        if (remaining > 0 && journeyClears % discoveryInterval == 0) {
+        if (journeyClears % discoveryInterval == 0) {
           final cycle = journeyClears ~/ discoveryInterval;
           final reward = selectMysteryReward(
             cycle: cycle,
@@ -627,10 +642,13 @@ class SimPlayer {
             ownedThemes: ownedThemes,
             hasThemePass: profile.premium,
           );
+          if (reward.choice case final choice?) {
+            collect('mystery_rewards', choice, remaining > 0);
+            continue;
+          }
+          if (remaining == 0) continue;
           remaining--;
-          if (reward.isCoins) {
-            credit('mystery_rewards', reward.coinAmount);
-          } else if (reward.boost case final b?) {
+          if (reward.boost case final b?) {
             progression.inventory.update(
               b.name,
               (v) => v + 1,
@@ -932,21 +950,29 @@ void main(List<String> args) {
     0.0,
     (sum, p) => sum + p.coins * p.weight / 100,
   );
-  final crateEv =
-      List.generate(100, crateCoins).reduce((a, b) => a + b) / 100.0;
-  final mysteryCoinEv = mysteryCoinWeights.fold(
-    0.0,
-    (sum, e) => sum + e.coins * e.weight / 100.0,
-  );
+  String averages(List<RewardChoice> choices, bool video) {
+    double average(bool hints) =>
+        choices
+            .where((c) => c.hints == hints)
+            .fold<int>(0, (sum, c) => sum + (video ? c.enhanced : c.free)) /
+        choices.length;
+    return '${average(false).toStringAsFixed(2)} coins + ${average(true).toStringAsFixed(2)} hints';
+  }
+
+  final crates = List.generate(100, crateReward);
+  final consumables = [
+    for (final entry in mysteryConsumables)
+      ...List.filled(entry.weight, Discovery(0, entry.item).choice!),
+  ];
 
   print(
     'Economy Summary:\n'
     '  Research ($researchRanks ranks): $researchCost coins\n'
     '  Coin Themes (${coinThemes.length}): $themeCost coins\n'
     '  Paid Tips (${paidTips.length}): $tipCost coins\n'
-    '  Wheel EV: ${wheelEv.toStringAsFixed(2)} coins/spin | '
-    'Crate EV: ${crateEv.toStringAsFixed(2)} coins/crate | '
-    'Mystery Coin EV: ${mysteryCoinEv.toStringAsFixed(2)} coins',
+    '  Wheel EV: ${wheelEv.toStringAsFixed(2)} coins/spin\n'
+    '  Crates: ${averages(crates, false)} free, ${averages(crates, true)} with video\n'
+    '  Mystery consumables: ${averages(consumables, false)} free, ${averages(consumables, true)} with video',
   );
 
   final drops = StringBuffer()..writeln("profile,seed,month,spareCoins");

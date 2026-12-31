@@ -43,6 +43,12 @@ enum PathTip {
   }
 }
 
+/// Both amounts are fixed before showing a consumable offer.
+typedef RewardChoice = ({bool hints, int free, int enhanced});
+
+const hintChoice = (hints: true, free: 1, enhanced: 3);
+RewardChoice coinChoice(int coins) => (hints: false, free: 10, enhanced: coins);
+
 const economy = EconomyRules();
 
 class EconomyRules {

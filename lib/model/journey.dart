@@ -66,12 +66,14 @@ const mysteryCategoryWeights = <MysteryCategory, int>{
   MysteryCategory.theme: 10,
 };
 
-/// Weighted coin reward sizes (EV = 55.00 coins).
-const mysteryCoinWeights = <({int coins, int weight})>[
-  (coins: 35, weight: 50),
-  (coins: 55, weight: 30),
-  (coins: 90, weight: 15),
-  (coins: 150, weight: 5),
+/// The existing 40-weight consumable slot. Keep the other categories
+/// and their deterministic selection unchanged.
+const mysteryConsumables = <({String item, int weight})>[
+  (item: 'coins/35', weight: 50),
+  (item: 'coins/55', weight: 25),
+  (item: 'hints/3', weight: 5),
+  (item: 'coins/90', weight: 15),
+  (item: 'coins/150', weight: 5),
 ];
 
 /// Weighted boost reward tiers.
@@ -162,8 +164,7 @@ Discovery selectMysteryReward({
 
   final category = _pickWeighted(categories, cycle, 1 + salt);
   final item = switch (category) {
-    MysteryCategory.coins =>
-      'coins/${_pickWeighted([for (final entry in mysteryCoinWeights) (item: entry.coins, weight: entry.weight)], cycle, 2 + salt)}',
+    MysteryCategory.coins => _pickWeighted(mysteryConsumables, cycle, 2 + salt),
     MysteryCategory.boost =>
       'boost/${_pickWeighted([for (final entry in mysteryBoostWeights) (item: entry.boost.name, weight: entry.weight)], cycle, 3 + salt)}',
     MysteryCategory.tip =>
@@ -181,6 +182,12 @@ class Discovery {
   static const fallback = 'coins';
 
   bool get isCoins => item == fallback || item.startsWith('coins/');
+  bool get isHints => item.startsWith('hints/');
+  RewardChoice? get choice => isHints
+      ? hintChoice
+      : isCoins
+      ? coinChoice(coinAmount)
+      : null;
   bool get isBoost => item.startsWith('boost/');
   bool get isTip => item.startsWith('tip/');
   bool get isTheme => item.startsWith('theme/');

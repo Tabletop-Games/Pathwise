@@ -121,8 +121,14 @@ void main() {
     final offer1 = model.latestDiscovery;
     expect(offer1, isNotNull);
     expect(offer1!.item, cycle1Item);
-    expect(await model.claimMysteryReward(offer1), isTrue);
-    expect(await model.claimMysteryReward(offer1), isFalse);
+    expect(
+      await model.mysteryRewardCallback(offer1)?.call("earned") ?? false,
+      isTrue,
+    );
+    expect(
+      await model.mysteryRewardCallback(offer1)?.call("earned") ?? false,
+      isFalse,
+    );
     final wrapped = CloudEnvelope.wrap(
       await storage.load(),
       revision: 1,
@@ -132,7 +138,10 @@ void main() {
       storage,
       CloudEnvelope.decode(wrapped.encode()).payload,
     );
-    expect(await restored.claimMysteryReward(offer1), isFalse);
+    expect(
+      await restored.mysteryRewardCallback(offer1)?.call("earned") ?? false,
+      isFalse,
+    );
     model.dispose();
     restored.dispose();
   });
@@ -204,27 +213,30 @@ void main() {
     model.dispose();
   });
 
-  test(
-    'exhausted owned catalogue falls back to coins or boosts and skip discards',
-    () async {
-      final model = journeyModel(MemoryStorage(), {
-        'themePass': true,
-        'ownedTips': PathTip.values.map((tip) => tip.name).toList(),
-        'journey': {
-          'clears': 9,
-          'pending': {'1': 'tip/crystal'},
-        },
-      });
-      await clear(model, 1);
-      final offer = model.latestDiscovery!;
-      expect(offer.isCoins || offer.isBoost, isTrue);
-      model.skipLatestDiscovery();
-      expect(model.latestDiscovery, isNull);
-      expect(await model.claimMysteryReward(offer), isTrue);
-      expect(await model.claimMysteryReward(offer), isFalse);
-      model.dispose();
-    },
-  );
+  test('exhausted owned catalogue falls back to coins or boosts and skip preserves the offer', () async {
+    final model = journeyModel(MemoryStorage(), {
+      'themePass': true,
+      'ownedTips': PathTip.values.map((tip) => tip.name).toList(),
+      'journey': {
+        'clears': 9,
+        'pending': {'1': 'tip/crystal'},
+      },
+    });
+    await clear(model, 1);
+    final offer = model.latestDiscovery!;
+    expect(offer.isCoins || offer.isBoost, isTrue);
+    model.skipLatestDiscovery();
+    expect(model.latestDiscovery, isNull);
+    expect(
+      await model.mysteryRewardCallback(offer)?.call("earned") ?? false,
+      isTrue,
+    );
+    expect(
+      await model.mysteryRewardCallback(offer)?.call("earned") ?? false,
+      isFalse,
+    );
+    model.dispose();
+  });
 
   test(
     'upcoming discovery persists across snapshot save and restore',

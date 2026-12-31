@@ -518,28 +518,41 @@ class _StatGroupItem extends StatelessWidget {
                 ? CrossAxisAlignment.center
                 : CrossAxisAlignment.start,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
+              Stack(
                 alignment: centered ? Alignment.center : Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      item.value,
-                      maxLines: 1,
-                      style: GameText.numeric(
-                        GameText.heading(p).copyWith(
-                          color: item.highlight ? p.route : p.ink,
-                          fontWeight: FontWeight.w800,
+                children: [
+                  SizedBox(
+                    width: centered ? double.infinity : null,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: centered
+                          ? Alignment.center
+                          : Alignment.centerLeft,
+                      child: Text(
+                        item.value,
+                        maxLines: 1,
+                        style: GameText.numeric(
+                          GameText.heading(p).copyWith(
+                            color: item.highlight ? p.route : p.ink,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ),
-                    if (item.rewardDelta > 0) ...[
-                      const SizedBox(width: GameTokens.space2xs),
-                      _AnimatedRewardDelta(item: item, palette: p),
-                    ],
-                  ],
-                ),
+                  ),
+                  // Keep the count centered even while the bonus fades out.
+                  if (item.rewardDelta > 0)
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        widthFactor: .31,
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _AnimatedRewardDelta(item: item, palette: p),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               Text(
                 item.label,
@@ -625,6 +638,9 @@ class AchievementBanner extends StatelessWidget {
     super.key,
   });
 
+  static const double _artSize = 44;
+  static const double minHeight = _artSize + 2 * GameTokens.spaceSm;
+
   final String title, description;
   final SemanticAsset asset;
   final VoidCallback onTap;
@@ -639,7 +655,7 @@ class AchievementBanner extends StatelessWidget {
       padding: const EdgeInsets.all(GameTokens.spaceSm),
       child: Row(
         children: [
-          SemanticAssetImage(asset, size: 44),
+          SemanticAssetImage(asset, size: _artSize),
           const SizedBox(width: GameTokens.spaceSm),
           Expanded(
             child: Column(
@@ -675,7 +691,7 @@ class ResultNavigation extends StatelessWidget {
 
   final Widget primary;
 
-  /// Build these with `GameButton(compact: true, variant: secondary)`.
+  /// Build these with `GameButton(compact: true, variant: tertiary)`.
   final List<Widget> secondary;
   final Widget? centeredAction;
 
@@ -735,7 +751,7 @@ class ResultNavigation extends StatelessWidget {
 /// navigation stays reachable.
 class ResultsScaffold extends StatelessWidget {
   const ResultsScaffold({
-    required this.title,
+    this.title,
     required this.navigation,
     this.subtitle,
     this.hero,
@@ -745,7 +761,7 @@ class ResultsScaffold extends StatelessWidget {
     super.key,
   });
 
-  final String title;
+  final String? title;
   final String? subtitle;
   final Widget? hero;
   final Widget? summary;
@@ -770,24 +786,24 @@ class ResultsScaffold extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hero != null) ...[
-          Center(child: hero),
+        if (hero != null) Center(child: hero),
+        if (hero != null && title != null)
           const SizedBox(height: GameTokens.spaceSm),
-        ],
-        Semantics(
-          header: true,
-          liveRegion: true,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style:
-                compactResults &&
-                    (MediaQuery.textScalerOf(context).scale(14) > 18 ||
-                        MediaQuery.sizeOf(context).height < 600)
-                ? GameText.heading(p)
-                : GameText.display(p),
+        if (title case final heading?)
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              heading,
+              textAlign: TextAlign.center,
+              style:
+                  compactResults &&
+                      (MediaQuery.textScalerOf(context).scale(14) > 18 ||
+                          MediaQuery.sizeOf(context).height < 600)
+                  ? GameText.heading(p)
+                  : GameText.display(p),
+            ),
           ),
-        ),
         if (subtitle != null) ...[
           const SizedBox(height: GameTokens.space2xs),
           Text(
@@ -814,13 +830,11 @@ class ResultsScaffold extends StatelessWidget {
               if (rewards != null) rewards!,
             ],
           );
-    final actions = compactResults
-        ? GameCard(
-            color: p.surface,
-            padding: const EdgeInsets.all(GameTokens.spaceXs),
-            child: navigation,
-          )
-        : navigation;
+    final actions = GameCard(
+      color: p.surface,
+      padding: const EdgeInsets.all(GameTokens.spaceXs),
+      child: navigation,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final window = constraints.biggest;
@@ -1076,6 +1090,7 @@ class WeeklyCalendarCell extends StatelessWidget {
     required this.state,
     required this.date,
     required this.isToday,
+    this.showCheck = true,
     super.key,
   });
 
@@ -1083,6 +1098,7 @@ class WeeklyCalendarCell extends StatelessWidget {
   final WeeklyCellState state;
   final DateTime date;
   final bool isToday;
+  final bool showCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -1112,7 +1128,7 @@ class WeeklyCalendarCell extends StatelessWidget {
     // Keep the date and its status in a vertical layout. A corner badge made
     // the check mark collide with two-digit dates on narrow calendar cells.
     final Widget mark = switch (state) {
-      WeeklyCellState.done => Column(
+      WeeklyCellState.done when showCheck => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           dateText,

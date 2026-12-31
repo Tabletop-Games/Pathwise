@@ -1478,7 +1478,8 @@ void main() {
       expect(find.text('1-day streak'), findsOneWidget);
       expect(find.text('Streak started!'), findsOneWidget);
       expect(find.text('Personal best'), findsOneWidget);
-      expect(find.text('Daily · +7 coins'), findsOneWidget);
+      expect(find.text('Coins earned'), findsOneWidget);
+      expect(find.text('+7'), findsOneWidget);
       await tester.tap(find.text('Replay'));
       await tester.pumpAndSettle();
       expect(model.activeId?.key, model.daily.key);
@@ -1553,8 +1554,8 @@ void main() {
       await tester.tap(find.text('Share score'));
       await tester.pumpAndSettle();
       expect(find.byType(SelectableText), findsNothing);
-      expect(find.bySemanticsLabel('Return Home'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Return Home'));
+      expect(find.byType(GameNavigation), findsNothing);
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(model.activeId, isNull);
       await tester.pumpWidget(const SizedBox.shrink());

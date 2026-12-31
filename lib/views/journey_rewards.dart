@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../logic/ad_service.dart';
 import '../logic/billing_service.dart';
-import '../logic/connectivity_service.dart';
 import '../model/app_model.dart';
 import '../model/app_themes.dart';
 import '../model/economy.dart';
@@ -14,6 +13,7 @@ import '../ui/game_components.dart';
 import '../ui/game_ui.dart';
 import '../ui/path_icon.dart';
 import 'components/puzzle_board.dart';
+import 'components/reward_actions.dart';
 import 'components/tip_art.dart';
 
 class CompletionBonus extends StatefulWidget {
@@ -141,31 +141,47 @@ class _CompletionBonusState extends State<CompletionBonus>
     final model = widget.model;
     final palette = context.palette;
     final collected = model.completionBonusCoins;
-    if (collected > 0) {
-      // Collected: no track, heading or ad button, and no leftover space.
+    if (collected > 0 && !_busy) {
       final multiplier = model.completionCoins > 0
           ? collected ~/ model.completionCoins + 1
           : model.selectedMultiplier ?? accessibleMultiplier;
       return _BonusCard(
-        child: Semantics(
-          liveRegion: true,
-          child: Row(
-            children: [
-              const CoinMark(size: 20),
-              const SizedBox(width: GameTokens.spaceXs),
-              Expanded(
-                child: Text(
-                  '$multiplier× bonus collected! '
-                  '$collected extra ${collected == 1 ? 'coin' : 'coins'} added.',
-                  style: GameText.numeric(GameText.label(palette)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: GameTokens.minTouch),
+              child: Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    const CoinMark(size: 20),
+                    const SizedBox(width: GameTokens.spaceXs),
+                    Expanded(
+                      child: Text(
+                        '$multiplier× bonus collected! '
+                        '$collected extra ${collected == 1 ? 'coin' : 'coins'} added.',
+                        style: GameText.numeric(GameText.label(palette)),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ),
+            if (!_reduced && model.selectedMultiplier != null) ...[
+              const SizedBox(height: GameTokens.space2xs),
+              _MultiplierTrack(
+                _visiblePosition,
+                stopped: true,
+                palette: palette,
+              ),
             ],
-          ),
+            const SizedBox(height: GameTokens.space2xs),
+          ],
         ),
       );
     }
-    if (!model.canMultiplyCompletion) return const SizedBox.shrink();
+    if (!model.canMultiplyCompletion && !_busy) return const SizedBox.shrink();
     final ads = context.read<AdService>();
     final selected = model.selectedMultiplier;
     final mult = selected ?? accessibleMultiplier;
@@ -603,7 +619,10 @@ class ProgressiveDiscoveryArt extends StatelessWidget {
             borderRadius: themePreviewRadius,
             child: ThemeThumbnail(theme),
           )
-        : SemanticAssetImage(SemanticAsset.coinPackSilver, size: size);
+        : SemanticAssetImage(
+            parsed.isHints ? SemanticAsset.hint : SemanticAsset.coinPackSilver,
+            size: size,
+          );
     final Widget silhouette = tip != null
         ? TipArtwork(tip: tip, palette: palette, concealed: true)
         : theme != null
@@ -774,19 +793,16 @@ class DiscoveryRow extends StatefulWidget {
 }
 
 class _DiscoveryRowState extends State<DiscoveryRow> {
-  bool _busy = false;
-  bool _unavailable = false;
-  Discovery? _claimed;
   bool _justApplied = false;
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<AppModel>();
-    final ads = context.watch<AdService>();
-    final billing = context.watch<BillingService>();
     final palette = BoardPalette.palettes[model.theme]!;
-    final discovery = _claimed ?? model.displayedDiscovery(widget.discovery);
-    final isClaimed = _claimed != null || model.latestDiscoveryClaimed;
+    final isClaimed = model.latestDiscoveryClaimed;
+    final discovery = isClaimed
+        ? widget.discovery
+        : model.displayedDiscovery(widget.discovery);
     final tip = discovery.tip;
     final theme = discovery.theme;
     final boost = discovery.boost;
@@ -812,7 +828,9 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
               child: ThemeThumbnail(theme),
             )
           : SemanticAssetImage(
-              SemanticAsset.coinPackSilver,
+              discovery.isHints
+                  ? SemanticAsset.hint
+                  : SemanticAsset.coinPackSilver,
               size: widget.reveal ? 84 : 52,
             ),
     );
@@ -838,7 +856,7 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                     child: art,
                   ),
                 ),
-                if (!isClaimed && widget.onSkip != null && !_busy)
+                if (!isClaimed && widget.onSkip != null)
                   Align(
                     alignment: Alignment.topRight,
                     child: TextButton(
@@ -864,19 +882,18 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
               children: [
                 if (!isClaimed)
                   Text('New discovery', style: GameText.caption(palette)),
-                Text(
-                  tip?.label ??
-                      theme?.label ??
-                      (boost != null
-                          ? '${boost.multiplier}× ${boost.title}'
-                          : '${discovery.coinAmount} ${discovery.coinAmount == 1 ? 'coin' : 'coins'}'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: palette.ink,
-                    fontWeight: FontWeight.w800,
-                    fontSize: widget.reveal ? 17 : 15,
+                if (discovery.choice == null)
+                  Text(
+                    tip?.label ??
+                        theme?.label ??
+                        '${boost!.multiplier}× ${boost.title}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: palette.ink,
+                      fontWeight: FontWeight.w800,
+                      fontSize: widget.reveal ? 17 : 15,
+                    ),
                   ),
-                ),
                 if (isClaimed) ...[
                   const SizedBox(height: 4),
                   Wrap(
@@ -885,7 +902,11 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                       PathIcon(PathGlyph.check, size: 16, color: palette.route),
                       const SizedBox(width: 4),
                       Text(
-                        discovery.isCoins
+                        discovery.isHints
+                            ? (discovery.item == 'hints/1'
+                                  ? '+1 hint added!'
+                                  : '+3 hints added!')
+                            : discovery.isCoins
                             ? '+${discovery.coinAmount} ${discovery.coinAmount == 1 ? 'coin' : 'coins'} added!'
                             : boost != null
                             ? 'Added to Boosts!'
@@ -927,68 +948,11 @@ class _DiscoveryRowState extends State<DiscoveryRow> {
                   ],
                 ] else ...[
                   const SizedBox(height: 6),
-                  GameButton(
-                    label: _busy
-                        ? 'Preparing video…'
-                        : !model.onlineReady
-                        ? 'Reconnect to claim'
-                        : _unavailable
-                        ? 'Try video again'
-                        : 'Watch ad to claim',
-                    variant: GameButtonVariant.rewarded,
-                    expand: false,
-                    loading: _busy,
-                    onPressed: !_busy && !billing.buying && !model.storageError
-                        ? () async {
-                            final callback = model.mysteryRewardCallback();
-                            if (callback == null) return;
-                            setState(() {
-                              _busy = true;
-                              _unavailable = false;
-                            });
-                            var shown = false;
-                            try {
-                              if (!model.onlineReady && mounted) {
-                                await context
-                                    .read<ConnectivityService?>()
-                                    ?.retry();
-                              }
-                              if (mounted &&
-                                  model.onlineReady &&
-                                  !ads.videoReady) {
-                                await ads.prepareRewardVideo(
-                                  RewardPlacement.coins,
-                                  canPresent: () =>
-                                      mounted &&
-                                      model.onlineReady &&
-                                      ModalRoute.isCurrentOf(context) == true,
-                                );
-                              }
-                              if (mounted &&
-                                  model.onlineReady &&
-                                  ads.videoReady) {
-                                shown = await ads.watchVideo(
-                                  callback,
-                                  waitForReward: true,
-                                  canPresent: () =>
-                                      mounted &&
-                                      model.onlineReady &&
-                                      ModalRoute.isCurrentOf(context) == true,
-                                );
-                              }
-                            } finally {
-                              if (mounted) {
-                                setState(() {
-                                  _busy = false;
-                                  _unavailable = !shown;
-                                  if (shown && model.latestDiscoveryClaimed) {
-                                    _claimed = model.latestDiscovery;
-                                  }
-                                });
-                              }
-                            }
-                          }
-                        : null,
+                  RewardActions(
+                    placement: RewardPlacement.coins,
+                    choice: discovery.choice,
+                    onFree: () => model.claimFreeMystery(widget.discovery),
+                    onEarned: model.mysteryRewardCallback(widget.discovery),
                   ),
                 ],
               ],

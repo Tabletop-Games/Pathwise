@@ -756,135 +756,188 @@ void main() {
     await loadMaterialFont();
   });
 
-  testWidgets('round results, streak protection and cloud recovery render', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final ads = AdService();
-    final billing = BillingService(persist: (_) async => true);
-    addTearDown(ads.dispose);
-    addTearDown(billing.dispose);
-    final key = GlobalKey();
-    var tick = 100;
-    var date = DateTime.utc(2026, 11, 23);
-    late VerifiedPuzzle board;
-    final model = AppModel(
-      storage: MemoryStorage(),
-      snapshot: {
-        'archivedCoins': 500,
-        'mechanicTutorials': {
-          for (final mechanic in MechanicTutorial.values)
-            mechanic.id: 'completed',
-        },
+  for (final theme in [PathwiseTheme.field, PathwiseTheme.blackwater]) {
+    testWidgets(
+      'round results, streak protection and cloud recovery render $theme',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final ads = AdService();
+        final billing = BillingService(persist: (_) async => true);
+        addTearDown(ads.dispose);
+        addTearDown(billing.dispose);
+        final key = GlobalKey();
+        var tick = 100;
+        var date = DateTime.utc(2026, 11, 23);
+        late VerifiedPuzzle board;
+        final model = AppModel(
+          storage: MemoryStorage(),
+          snapshot: {
+            'preferences': {'theme': theme.name},
+            'ownedThemes': [theme.name],
+            'archivedCoins': 500,
+            'mechanicTutorials': {
+              for (final mechanic in MechanicTutorial.values)
+                mechanic.id: 'completed',
+            },
+          },
+          today: () => date,
+          bootTime: () => (boot: 7, milliseconds: tick),
+          loader: (spec) async => board = generatePuzzle(spec),
+        )..setHaptics(false);
+        Future<void> mount(Widget view, {CloudSyncService? cloud}) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(
+            _shell(key, model, ads, billing, view, cloud: cloud),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> capture(String name, Finder evidence) async {
+          await tester.pumpAndSettle();
+          expect(evidence, findsWidgets, reason: name);
+          await _snap(
+            tester,
+            key,
+            theme == PathwiseTheme.field ? name : 'dark-$name',
+          );
+          expect(tester.takeException(), isNull, reason: name);
+        }
+
+        Future<void> solve() async {
+          final route = board.solution;
+          model.begin(route.first);
+          model.addElapsedForTest(const Duration(seconds: 14));
+          while (!model.complete && model.path.length < route.length) {
+            final previous = model.path.length;
+            model.step(route[previous]);
+            if (model.activeId?.mode == PlayMode.attack &&
+                model.attack!.clears.isNotEmpty)
+              break;
+            expect(model.path.length, greaterThan(previous));
+          }
+          model.end();
+          await model.flush();
+          await tester.pumpAndSettle();
+        }
+
+        await model.open(model.daily);
+        await mount(const PuzzleView());
+        if (_captureDir != null) {
+          await tester.runAsync(() => _warmBadges(key.currentContext!));
+        }
+        await capture('daily-gameplay', find.byType(PuzzleBoard));
+        await solve();
+        await capture('daily-completion', find.text('1-day streak'));
+        expect(find.text('Daily Challenge complete!'), findsNothing);
+        expect(find.byType(GameNavigation), findsNothing);
+        Finder stats() => find
+            .ancestor(
+              of: find.text('Coins earned'),
+              matching: find.byType(GameCard),
+            )
+            .first;
+        final firstPanel = tester.getRect(stats());
+        expect(find.byType(AchievementBanner), findsOneWidget);
+        expect(
+          tester.getCenter(find.byType(WeeklyCalendarCell).first).dy,
+          lessThan(tester.getTopLeft(stats()).dy),
+        );
+        final dailyActions = tester.getRect(find.byType(ResultNavigation));
+        await tester.tap(find.text('Replay'));
+        await tester.pumpAndSettle();
+        model.addElapsedForTest(const Duration(seconds: 5));
+        await solve();
+        await capture(
+          'daily-replay',
+          find.descendant(of: stats(), matching: find.text('0')),
+        );
+        expect(model.completionCoins, 0);
+        expect(tester.getRect(stats()), firstPanel);
+        expect(tester.getRect(find.byType(ResultNavigation)), dailyActions);
+        model.close();
+        await mount(const StreakView());
+        await capture('active-streak', find.text('Current streak'));
+        expect(await model.buyFreeze(), isTrue);
+        date = date.add(const Duration(days: 2));
+        model.refreshDate();
+        expect(model.streak.days['2026-11-24'], 'protected');
+        await capture('frozen-streak', find.byType(WeeklyCalendarCell));
+
+        await mount(const PlayGamesView());
+        await capture('claimable-achievement', find.text('Claim'));
+        await tester.tap(find.text('Claim').first);
+        await tester.pumpAndSettle();
+        await capture('claimed-achievement', find.text('Reward claimed'));
+
+        model.selectAttackMinutes(1);
+        expect(await model.openAttack(), isTrue);
+        await mount(const PuzzleView());
+        await capture('time-attack-gameplay', find.text('Score '));
+        tick += 14000;
+        await solve();
+        tick += 60000;
+        model.refreshAttackClock();
+        await capture('time-attack-results', find.text('New personal best!'));
+        expect(find.byType(GameNavigation), findsNothing);
+        expect(tester.getRect(find.byType(ResultNavigation)), dailyActions);
+        expect(find.text('Coins earned'), findsOneWidget);
+        final play = find.widgetWithText(GameButton, 'Play again');
+        final card = find
+            .ancestor(of: play, matching: find.byType(GameCard))
+            .first;
+        final inner = tester.getRect(play);
+        final outer = tester.getRect(card);
+        expect(inner.left, greaterThan(outer.left));
+        expect(inner.top, greaterThan(outer.top));
+        expect(
+          outer.right - inner.right,
+          closeTo(inner.left - outer.left, .01),
+        );
+
+        await tester.tap(play);
+        await tester.pumpAndSettle();
+        tick += 14000;
+        await solve();
+        tick += 60000;
+        model.refreshAttackClock();
+        await capture('time-attack-repeat', find.text('Previous best'));
+        expect(find.text('Run complete'), findsNothing);
+        expect(find.text('New personal best!'), findsNothing);
+        expect(find.byType(GameNavigation), findsNothing);
+
+        final store = MemoryKeyValueStore();
+        final cloud = CloudSyncService(
+          provider: FakeCloudSaves(store: store, key: 'recovery'),
+          store: store,
+          prefix: 'recovery',
+          snapshot: model.snapshotMap,
+          apply: (_) async => true,
+          isOnline: () => true,
+          isDeviceSaveReadable: () => false,
+          now: () => date,
+        );
+        await cloud.signIn();
+        await mount(const SettingsView(), cloud: cloud);
+        final entry = find.byKey(const ValueKey('cloud-save-entry'));
+        await tester.ensureVisible(entry);
+        await tester.tap(entry);
+        await capture(
+          'cloud-recovery',
+          find.textContaining('restore a cloud save'),
+        );
+        await tester.tap(find.byKey(const ValueKey('cloud-restore')));
+        await capture(
+          'cloud-restore-confirmation',
+          find.text('Restore from cloud?'),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        cloud.dispose();
+        await model.flush();
+        model.dispose();
       },
-      today: () => date,
-      bootTime: () => (boot: 7, milliseconds: tick),
-      loader: (spec) async => board = generatePuzzle(spec),
-    )..setHaptics(false);
-    Future<void> mount(Widget view, {CloudSyncService? cloud}) async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(
-        _shell(key, model, ads, billing, view, cloud: cloud),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> capture(String name, Finder evidence) async {
-      await tester.pumpAndSettle();
-      expect(evidence, findsWidgets, reason: name);
-      await _snap(tester, key, name);
-      expect(tester.takeException(), isNull, reason: name);
-    }
-
-    Future<void> solve() async {
-      final route = board.solution;
-      model.begin(route.first);
-      model.addElapsedForTest(const Duration(seconds: 14));
-      while (!model.complete && model.path.length < route.length) {
-        final previous = model.path.length;
-        model.step(route[previous]);
-        if (model.activeId?.mode == PlayMode.attack &&
-            model.attack!.clears.isNotEmpty)
-          break;
-        expect(model.path.length, greaterThan(previous));
-      }
-      model.end();
-      await model.flush();
-      await tester.pumpAndSettle();
-    }
-
-    await model.open(model.daily);
-    await mount(const PuzzleView());
-    if (_captureDir != null) {
-      await tester.runAsync(() => _warmBadges(key.currentContext!));
-    }
-    await capture('daily-gameplay', find.byType(PuzzleBoard));
-    await solve();
-    await capture('daily-completion', find.text('Daily Challenge complete!'));
-    model.close();
-    await mount(const StreakView());
-    await capture('active-streak', find.text('Current streak'));
-    expect(await model.buyFreeze(), isTrue);
-    date = date.add(const Duration(days: 2));
-    model.refreshDate();
-    expect(model.streak.days['2026-11-24'], 'protected');
-    await capture('frozen-streak', find.byType(WeeklyCalendarCell));
-
-    await mount(const PlayGamesView());
-    await capture('claimable-achievement', find.text('Claim'));
-    await tester.tap(find.text('Claim').first);
-    await tester.pumpAndSettle();
-    await capture('claimed-achievement', find.text('Reward claimed'));
-
-    model.selectAttackMinutes(1);
-    expect(await model.openAttack(), isTrue);
-    await mount(const PuzzleView());
-    await capture('time-attack-gameplay', find.text('Score '));
-    tick += 14000;
-    await solve();
-    tick += 60000;
-    model.refreshAttackClock();
-    await capture('time-attack-results', find.text('New personal best!'));
-    final play = find.widgetWithText(GameButton, 'Play again');
-    final card = find.ancestor(of: play, matching: find.byType(GameCard)).first;
-    final inner = tester.getRect(play);
-    final outer = tester.getRect(card);
-    expect(inner.left, greaterThan(outer.left));
-    expect(inner.top, greaterThan(outer.top));
-    expect(outer.right - inner.right, closeTo(inner.left - outer.left, .01));
-
-    final store = MemoryKeyValueStore();
-    final cloud = CloudSyncService(
-      provider: FakeCloudSaves(store: store, key: 'recovery'),
-      store: store,
-      prefix: 'recovery',
-      snapshot: model.snapshotMap,
-      apply: (_) async => true,
-      isOnline: () => true,
-      isDeviceSaveReadable: () => false,
-      now: () => date,
     );
-    await cloud.signIn();
-    await mount(const SettingsView(), cloud: cloud);
-    final entry = find.byKey(const ValueKey('cloud-save-entry'));
-    await tester.ensureVisible(entry);
-    await tester.tap(entry);
-    await capture(
-      'cloud-recovery',
-      find.textContaining('restore a cloud save'),
-    );
-    await tester.tap(find.byKey(const ValueKey('cloud-restore')));
-    await capture(
-      'cloud-restore-confirmation',
-      find.text('Restore from cloud?'),
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-    cloud.dispose();
-    await model.flush();
-    model.dispose();
-  });
-
+  }
   testWidgets('screenshot-only states', (tester) async {
     if (_captureDir == null) return;
     await tester.binding.setSurfaceSize(const Size(390, 844));
